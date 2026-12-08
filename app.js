@@ -1689,7 +1689,7 @@ function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const 
 function camReset() { const c = CAMV; c.shot = null; c.cue = null; c.z = 1; c.tx = c.ty = 0; c.else_ = 0; c.mark.live = false; c.mark.a = 0; zoomBtn() }
 const FOCUS_D = [{ z: 1.6, hold: 75, when: () => true, at: () => [960, 800] }, { z: 1.6, hold: 75, when: () => true, at: () => [960, 760] }], zb = $('zoom'), zw = $('zwrap'); let zbKey = '';
 function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0), hot = !NOZOOM && state === 'live' && (inn ? T < (c.else_ || 0) : c.mark.live), key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
-  zb.textContent = inn ? 'Zoom out' : 'Zoom in'; zb.setAttribute('aria-pressed', String(inn)); zb.classList.toggle('hot', hot); zw.classList.toggle('hot', hot); zb.hidden = NOZOOM }
+  zb.textContent = inn ? 'Zoom out' : 'Zoom in'; zb.setAttribute('aria-pressed', String(inn)); zb.classList.toggle('hot', hot); zw.classList.toggle('hot', hot); zw.classList.toggle('in', inn); zb.hidden = NOZOOM }          /* the button stays in view while the camera is close, so there is always a way back out */
 function zoomIn() { const c = CAMV; if (NOZOOM || c.shot || switching || state !== 'live') return false; const live = c.mark.live && c.cue, f = live ? c.cue.f : FOCUS_D[cur] || FOCUS_D[0]; let p = null; try { p = f.at() } catch (e) {} if (!p) return false;
   c.x = p[0]; c.y = p[1]; c.shot = { f, t: 0, out: -1, lost: -1 }; if (live) c.cue = null; c.mark.live = false; c.else_ = 0; c.n++; snd.chime(PENT[4] * 2, 0, .35, .03); zoomBtn(); return true }
 function zoomOut() { const s = CAMV.shot; if (s && s.out < 0) { s.out = s.t; zoomBtn() } }
