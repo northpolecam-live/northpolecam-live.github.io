@@ -369,7 +369,7 @@ function bitsFlipped() { if (!bitsF && A.bits) { bitsF = mk(A.bits.width, A.bits
 const POSE_E = { scoop: 0, pack: 1, wind: 2, throw: 3, duck: 4, flinch: 5, lift: 6 };
 function drawElf(e, n) {
   const d = dir16(e), o = e.o; let idx, sheet = X.elves; e.bf = 0; e.bz = 0; e.rk = 0; e.bimg = null;
-  if (e.mv && A.elvesm && e.state !== 'walk' && e.kind !== 'skate') { const M = MVS[e.mv.k], W = A.elvesm, nf = M[1], base = M[0] + (o % M[3]) * 16 * nf + d * nf; let i0, i1;
+  if (e.mv && A[MVS[e.mv.k][5] || 'elvesm'] && e.state !== 'walk' && e.kind !== 'skate') { const M = MVS[e.mv.k], W = A[M[5] || 'elvesm'], nf = M[1], base = M[0] + (o % M[3]) * 16 * nf + d * nf; let i0, i1;
     if (M[2]) { const ff = ((e.mv.f % nf) + nf) % nf; i0 = Math.floor(ff) % nf; i1 = (i0 + 1) % nf; e.bf = ff - Math.floor(ff) } else { const ff = clamp(e.mv.f, 0, nf - 1); i0 = Math.min(Math.floor(ff), nf - 2); i1 = i0 + 1; e.bf = ff - i0 }
     if (M[4]) { if (e.bf >= .5) i0 = i1; e.bf = 0 } else e.bf = smooth((e.bf - .2) / .6);          /* two different poses half-mixed look see-through, so a quick move shows whole pictures and a slow one changes over only in the middle */
     i0 += base; i1 += base; e.bimg = W; e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; blit(W, (i0 % 48) * X.EW, Math.floor(i0 / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, .26); return }
@@ -1087,7 +1087,7 @@ const dirT = Director([['tree', 3, treeShow], ['parade', 3, () => !santaDue() &&
   ['run', 3, () => { if (strainT > 0 || skaters.length < 3) return false; strainT = 24; snd.jingle(4, .03); return true }, 10], ['eve', 3, () => { if (visitors.length) return false; startVisit(true, 6); return true }, 24]]
   .concat(dayEv(C1, tconvoy, rev => santaDue() ? null : lanePath(rev), tring, troll, tbell, thares, NPXD.townSpots)), [15, 24], '0');
 function populate() {
-  tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear(); strainT = 0; fly.length = 0; hikers.length = 0; hikeNext = T + rnd(25, 55);
+  tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear(); strainT = 0; fly.length = 0; hikers.length = 0; hikeNext = T + rnd(25, 55); benchers.length = 0; bstack.length = 0; bcour = null;
   xlT.setDay(XD, !xseen['0:' + XD]); if (tprops.some(p => p.decor && p.grow < 1) || !tprops.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt = xlT.pending || tprops.concat(hillT).some(p => p.fresh) ? T + 9 : 1e9;
   tplay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); tparade.clear(); carol.clear(); mkt = null; hdo = null; hdNext = 0; steam.length = 0; csparks.length = 0; chimeT = -1; expressT = 0; trainV = .3; dirT.reset(rnd(7, 11)); hdNear = T + 2; after(.05, () => dirT.script(openList(OPEN_T), 13.5)); if (tprops.some(p => p.grow !== 1 || p.live)) setProps();
   santa = null; elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; tsparks.length = 0; parcels.length = 0; nextVisit = T + rnd(8, 13); flyNext = false; for (const s of SPOTS) s.busy = false;
@@ -1114,9 +1114,52 @@ function drawHiker(e, n) {
   g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, k * .75); let r = s * 1.5; g.drawImage(warm, lx - r, ly - r, 2 * r, 2 * r); g.globalAlpha = Math.min(1, k); r = s * .6; g.drawImage(warm, lx - r, ly - r, 2 * r, 2 * r); g.drawImage(warm, lx - r, ly - r, 2 * r, 2 * r);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
+/* ---- the toy workbench, where the merry-go-round used to stand: two elves hammer, one saws, and one carries each finished, wrapped toy round to the sled at the front and
+   sets it down. Now and then an elf from the square comes over, picks one up and takes it to the sleigh. The bench, rack and sled are the rendered piece (alt 3); the elves are
+   the same rendered elves as everywhere. Places come from the 3D scene: local x runs along the bench, and the workers face the camera. ---- */
+const BN = { hammer: [-10.859, -2.717], hammer2: [-9.116, -2.41], saw: [-8.11, -2.354], take: [-11.809, -3.088], turn: [-11.771, -4.168], give: [-11.015, -4.136], sled: [-10.899, -4.796] }, BNF = -1.3963, BNX = .1745;
+const benchers = [], bstack = []; let bcour = null, bcourNext = 0;
+function bparcel(i, from) { const dx = [-.42, 0, .42, -.21, .21, 0][i % 6], lay = i < 3 ? 0 : i < 5 ? 1 : 2, x = BN.sled[0] + dx * Math.cos(BNX), y = BN.sled[1] + dx * Math.sin(BNX), p = { kind: 'gift', P: {}, draw: drawBParcel, x, y, z: .215 + lay * .2, k: Math.floor(R() * 3), rot: rnd(-.1, .1) };
+  if (from) { p.x0 = from[0]; p.y0 = from[1]; p.z0 = .12; p.t0 = T } return p }
+function drawBParcel(a, n) { bitDraw(BITK.parcel + a.k, a.P.x, a.P.y, a.P.s * .6, a.rot, n, 1, false, .545) }
+function benchMake() {
+  const mk_ = (o, p, h, job, per) => ({ kind: 'elf', P: {}, draw: drawElf, o, x: p[0], y: p[1], h, v: .8, sp: 0, seed: R() * 9, talk: false, wave: false, carry: false, state: 'idle', t: 0, dist: R(), busy: true, temp: true, bench: job, per, ph: R(), n: Math.floor(rnd(4, 9)), rest: 0, waveT: 0, tm: -1, tr: 0, tg: 0, tb: 0, face: null, mv: null });
+  benchers.push(mk_(0, BN.hammer, BNF, 'hammer', 1.1), mk_(1, BN.hammer2, BNF, 'hammer', 1.32), mk_(2, BN.saw, BNF, 'saw', .74));
+  const c = mk_(2, BN.take, BNX, 'carry', 0); c.o = Math.floor(R() * 2); c.step = 0; c.t = rnd(3, 7); benchers.push(c); for (let i = 0; i < 2; i++) bstack.push(bparcel(i)); bcourNext = T + rnd(30, 50) }
+function bwalk(e, dt) { const w = e.wp[e.wi], dx = w[0] - e.x, dy = w[1] - e.y, d = Math.hypot(dx, dy), st = e.v * dt; e.state = 'walk'; e.sp = e.v; turn(e, Math.atan2(dy, dx), dt);
+  if (d <= st) { e.x = w[0]; e.y = w[1]; if (++e.wi >= e.wp.length) { e.state = 'idle'; e.sp = 0; return true } } else { e.x += dx / d * st; e.y += dy / d * st; e.dist += st } return false }
+function stepBench(dt) {
+  if (ALT !== 3) { benchers.length = 0; bstack.length = 0; if (bcour) { bcour.e.mv = null; freeElf(bcour.e); bcour = null } return } if (!benchers.length) benchMake();
+  for (const e of benchers) {
+    if (e.waveT > T && e.state === 'idle' && !(e.mv && e.mv.k === 'bend')) { e.mv = null; e.wave = true; continue } e.wave = false;
+    if (e.bench !== 'carry') {          // so many blows or strokes, then a breather: straighten up, sometimes a word with the others
+      if (e.rest > 0) { e.rest -= dt; e.mv = null; e.talk = !!e.restTalk && e.rest > .5; if (e.rest <= 0) { e.n = Math.floor(e.bench === 'saw' ? rnd(8, 16) : rnd(4, 9)); e.ph = 0; e.talk = false } continue }
+      e.ph += dt / e.per; if (e.ph >= 1) { e.ph -= 1; if (--e.n <= 0) { e.rest = rnd(1.6, 3.4); e.restTalk = R() < .5; e.mv = null; continue } } e.mv = { k: e.bench, f: e.ph * 12 }; continue }
+    if (e.step === 0) { e.mv = null; e.carry = false; turn(e, BNX, dt); e.t -= dt; if (e.t <= 0 && bstack.length < 6 && mvOK()) { e.carry = true; e.step = 1; e.t = 1 } }          // takes a wrapped toy from the end of the bench
+    else if (e.step === 1) { e.t -= dt; if (e.t <= 0) { e.step = 2; e.wp = [BN.turn, BN.give]; e.wi = 0; if (!CAMV.cue && !CAMV.shot) camCue('0', 'bench') } }          /* the Zoom button may glow for the delivery */
+    else if (e.step === 2) { if (bwalk(e, dt)) { e.step = 3; e.t = .7 } }
+    else if (e.step === 3) { turn(e, BNF, dt); e.t -= dt; if (e.t <= 0) { e.step = 4; e.carry = false; e.mv = { k: 'bend', f: 0, t0: T }; e.gave = false } }
+    else if (e.step === 4) { const u = T - e.mv.t0; e.mv.f = u / 1.9 * 11; if (!e.gave && u > .86) { e.gave = true; bstack.push(bparcel(bstack.length, [e.x + .3 * Math.cos(BNF), e.y + .3 * Math.sin(BNF)])); snd.chime(PENT[2 + bstack.length % 5], 0, .5, .03) } if (u > 2.05) { e.mv = null; e.step = 5; e.wp = [BN.turn, BN.take]; e.wi = 0 } }
+    else if (e.step === 5) { if (bwalk(e, dt)) { e.step = 0; e.t = rnd(9, 17) } }
+  }
+  /* an elf from the square fetches a parcel for the sleigh: walks up to the front of the sled, bends, lifts the top one and carries it off */
+  const spot = [BN.sled[0] + .78 * Math.cos(BNF), BN.sled[1] + .78 * Math.sin(BNF)];
+  if (!bcour && bstack.length >= 3 && T > bcourNext && mvOK() && !santaDue()) { bcourNext = T + rnd(24, 44); const P = spare(elves).filter(e => e.o < 3 && !e.spot).sort((a, b) => Math.hypot(a.x - spot[0], a.y - spot[1]) - Math.hypot(b.x - spot[0], b.y - spot[1]))[0];
+    if (P && sendElfK(C1, P, spot[0], spot[1], BNF + Math.PI, 0)) bcour = { e: P, ph: 0, t: 0 } }
+  if (bcour) { const q = bcour, e = q.e; q.t += dt;
+    if (e.kill || !elves.includes(e) || (q.ph === 0 && q.t > 70)) { e.mv = null; if (elves.includes(e)) freeElf(e); bcour = null }
+    else if (q.ph === 0) { if (e.state === 'idle') { q.back = [e.x, e.y]; q.ph = 1; go(e, [spot]) } }          /* the last step or two to the sled are off the paths the others keep to */
+    else if (q.ph === 1) { if (e.state === 'idle') { q.ph = 2; q.t0 = T + .6 } }
+    else if (q.ph === 2) { turn(e, BNF + Math.PI, dt); const u = (T - q.t0) / 1.9; if (u >= 0) { e.mv = { k: 'bend', f: 11 * (1 - clamp(u, 0, 1)) }; const top = bstack[bstack.length - 1];
+        if (!q.took && u > .32 && top) { q.took = top; top.x0 = top.x; top.y0 = top.y; top.z0 = top.z; top.x = e.x - .3 * Math.cos(BNF); top.y = e.y - .3 * Math.sin(BNF); top.z = .12; top.t0 = T }          /* the top parcel is drawn toward the hands, then it is in them */
+        if (q.took && u > .56 && bstack.includes(q.took)) bstack.splice(bstack.indexOf(q.took), 1);
+        if (u >= 1) { e.mv = null; e.carry = !!q.took; q.ph = 3; go(e, [q.back]) } } }
+    else if (q.ph === 3) { if (e.state === 'idle') { freeElf(e); e.t = .3; bcour = null } }
+  }
+}
 let trainPhi = 4;
 function stepActors(dt) {
-  for (const e of elves) stepElf(e, dt); stepVisitors(dt); stepSanta(dt); tplay.step(dt); tparade.step(dt); carol.step(dt); stepMarket(dt); stepDeco(dt); stepHike(dt); dirT.step(); xlT.step(dt, tsparks); stepDecor([tprops, hillT], dt, tsparks);
+  for (const e of elves) stepElf(e, dt); stepVisitors(dt); stepSanta(dt); tplay.step(dt); tparade.step(dt); carol.step(dt); stepMarket(dt); stepDeco(dt); stepHike(dt); stepBench(dt); dirT.step(); xlT.step(dt, tsparks); stepDecor([tprops, hillT], dt, tsparks);
   if (T > xrevAt && !santaDue()) { xrevAt = 1e9; xseen['0:' + XD] = true; const a = xlT.start(), b = growDecor([tprops, hillT]); if (a || b) snd.arp(); if (DAILY[XD]) after(10, () => { try { if (!dirT.ran(DAILY[XD][0], 90)) dirT.soon(DAILY[XD][0]) } catch (e) {} }) }          // today's new lights and decorations are switched on
   if (chimeT >= 0) { chimeT += dt; if (chimeT > 8.2) chimeT = -1 }
   tconvoy.step(dt); thares.step(dt); tring.step(dt); troll.step(dt); tbell.step(dt);
@@ -1133,6 +1176,8 @@ function drawActors(n) {
   for (const p of tprops) { proj(p.x, p.y, groundZ(p.x, p.y), p.P); acts.push(p) }
   for (const p of hillT) { proj(p.x, p.y, p.z, p.P); acts.push(p) }
   for (const e of hikers) if (e.on) { proj(e.x, e.y, e.z, e.P); acts.push(e) }
+  for (const e of benchers) { proj(e.x, e.y, 0, e.P); acts.push(e) }
+  for (const p of bstack) { const sl = p.t0 === undefined ? 1 : smooth(clamp((T - p.t0) / .45, 0, 1)); if (sl >= 1) proj(p.x, p.y, p.z, p.P); else proj(lerp(p.x0, p.x, sl), lerp(p.y0, p.y, sl), lerp(p.z0, p.z, sl), p.P); acts.push(p) }
   for (const u of tconvoy.units) if (u.on) { proj(u.x, u.y, groundZ(u.x, u.y), u.P); acts.push(u) }
   for (const h of thares.hs) if (!h.hid) { proj(h.x, h.y, 0, h.P); acts.push(h) }
   for (const q of troll.balls) { proj(q.x, q.y, 0, q.P); acts.push(q) }
@@ -1149,9 +1194,10 @@ function drawGlitter(dt) {          // the sparkle trail of a flying reindeer
 function sheetCell(img, i, bx, alpha) { const w = bx[2] - bx[0], h = bx[3] - bx[1], sw = img.width / 8, sh = img.height / 6; g.globalAlpha = alpha; g.drawImage(img, (i % 8) * sw, Math.floor(i / 8) * sh, sw, sh, bx[0], bx[1], w, h) }
 /* The square's centre-piece takes turns by the date: merry-go-round, Ferris wheel (1), snow globe (2). It is chosen while "connecting", so a swap is only ever seen when the picture comes on.
    The part of the wheel or globe above `top` is drawn after the elves, so anyone walking behind it shows between the spokes and through the glass; below it the depth picture hides them as usual. */
-const ALTS = { 2: { box: [699, 742.5, 828, 913.5], dbox: [670, 738, 848, 922], nf: 40, rows: 5, fps: 8.6, top: 855, c: [764.1, 826.8], r: 50.4, floor: 858.6 } };
+const ALTS = { 2: { box: [699, 742.5, 828, 913.5], dbox: [670, 738, 848, 922], nf: 40, rows: 5, fps: 8.6, top: 855, c: [764.1, 826.8], r: 50.4, floor: 858.6 },
+  3: { box: [699.75, 796.5, 828.75, 913.5], dbox: [692, 788, 836, 920], nf: 1, rows: 1, fps: 0, top: 796.5 } };          // 3: the elves' toy workbench, a still piece; its elves are sprites like all the others
 let ALT = 0, forceAlt = null, depKeep = null; const altSheets = {}, DEPALL = [656, 676, 864, 922], SHB = [630, 660, 900, 945];          // SHB: where each piece's shadow and its light on the snow are laid
-const altFor = d => { if (forceAlt != null) return forceAlt; const q = /[?&]alt=(\d)/.exec(location.search); if (q) return +q[1]; return 0 };          // the snow globe is retired (Dec 8): the merry-go-round stays every day until something the elves do takes that spot; ?alt=2 still shows the globe for a look
+const altFor = d => { if (forceAlt != null) return forceAlt; const q = /[?&]alt=(\d)/.exec(location.search); if (q) return +q[1]; return 3 };          // the toy workbench has that spot every day now (Dec 8); the snow globe is retired (?alt=2 still shows it for a look) and the merry-go-round only comes back if the workbench's pictures fail to load
 function depRegion(bx, src) {
   const D = C1.DEP, w = bx[2] - bx[0], h = bx[3] - bx[1], o = src || new Uint16Array(w * h);
   for (let j = 0; j < h; j++) { const r = (bx[1] + j - DY0) * BW + bx[0]; if (src) for (let i = 0; i < w; i++) D[r + i] = src[j * w + i]; else for (let i = 0; i < w; i++) o[j * w + i] = D[r + i] }
@@ -1182,9 +1228,9 @@ function altPhase(a) { const dt = clamp(T - altUT, 0, .1); altUT = T; altU += dt
 const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, shb: [930, 210, 1380, 525] }; let fwS = null, fwU = 0, fwUT = 0; const fwMix = [null, null], altStop = { next: 30, at: -1, hold: 0, go: -99 };
 /* Moves taken from recordings of real people (elvesm.webp): climbing a ladder, reaching up to hang something, bending to set a parcel down.
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
-const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0] }, CLIMB_RISE = .34;          // one climbing cycle (both feet up a step) lifts the elf this many metres
+const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
-function mvLoad() { if (A.elvesm) return; loadImg('elvesm' + SFX + '.webp').then(im => { A.elvesm = im }).catch(() => {}) }
+function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp').then(im => { A[k] = im }).catch(() => {}) }
 async function fwLoad() {
   if (fwS) return;
   try { const FV = '?f=1&', opt = f => loadImg(f + FV).catch(() => null), [n, d, shn, shd, gln] = await Promise.all([loadImg('fw_n' + SFX + '.webp' + FV), loadImg('fw_d' + SFX + '.webp' + FV), opt('fw_sh_n.jpg'), opt('fw_sh_d.jpg'), opt('fw_gl_n.jpg')]); fwS = { n, d, shn, shd, gln } }
@@ -1678,7 +1724,7 @@ const turning = []; let tapN = 0;
 function tapAt(cx, cy) {
   if (state !== 'live' || switching) return null; const r = cv.getBoundingClientRect(), s = Math.max(r.width / BW, r.height / BH); let x = (cx - r.left - (r.width - BW * s) / 2) / s, y = (cy - r.top - (r.height - BH * s) / 2) / s;
   if (!(x >= 0 && x <= BW && y >= 0 && y <= BH)) return null; x = (x - CAMV.tx) / CAMV.z; y = (y - CAMV.ty) / CAMV.z; for (let k = 0; k < 10; k++) fsp.push([x + rnd(-7, 7), y + rnd(-7, 7), rnd(-36, 36), rnd(-50, 12), 0, rnd(.5, 1.1), R() < .5 ? 2 : 0]);
-  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait')); let best = null, bd = 1e9;
+  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors, benchers) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait')); let best = null, bd = 1e9;
   for (const a of L) { if (a.state === 'gone' || !a.P || !(a.P.s > 0)) continue; const hgt = a.P.s * (a.kind === 'deer' ? 1.15 * (a.sc || 1) : .95), d = Math.hypot(a.P.x - x, a.P.y - hgt * .5 - y); if (d < Math.max(40, hgt * .85) && d < bd) { bd = d; best = a } }
   snd.chime(PENT[(tapN++) % 7] * 2, 0, .3, .025); if (!best) return 'sparkle';
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
@@ -1687,6 +1733,7 @@ function tapAt(cx, cy) {
     if (best.pose || best.gift || best.fed || best.zoom > 0 || best.leaving || best.air) return 'busy';
     if (cur === 1 && best.parent && sc.zoomOne(best)) { snd.jingle(3, .025); return 'calf' }
     if (best.state !== 'idle') return 'busy'; best.graze = false; best.look = 0; best.pt = 3.8; best.t = Math.max(best.t, 3.8); turning.push([best, toCam, T + 2.4]); snd.jingle(2, .03); return 'deer' }
+  if (best.bench) { if (best.state !== 'idle' || (best.mv && best.mv.k === 'bend')) return 'busy'; best.waveT = T + 2.8; if (best.bench !== 'carry') best.rest = Math.max(best.rest, .2); return 'elf' }          /* a worker at the toy bench looks up from the job and waves */
   if (best.busy || best.carry || best.leaving || best.temp || best.drop || best.kind !== 'elf' || best.path === undefined) return 'busy';
   if (best.state === 'walk') { best.sp = 0; best.state = 'idle' } best.t = Math.max(best.state === 'idle' ? 3.2 : 0, 3.2); best.wave = true; best.talk = false; best.face = toCam; return 'elf';
 }
@@ -1698,6 +1745,7 @@ const NOZOOM = /[?&]nozoom\b/.test(location.search), CAMV = { z: 1, x: BW / 2, y
 const cenP = L => { let x = 0, y = 0, n = 0; for (const a of L) if (a && a.P && a.P.s > 0 && a.state !== 'gone') { x += a.P.x; y += a.P.y - a.P.s * .5; n++ } return n ? [x / n, y / n] : null };
 const FOCUS = { '0': {
     decor: { z: 1.9, hold: 24, when: () => hdo && hdo.phase >= 1, at: () => { if (!hdo) return null; const sw = hdo.h.rows[hdo.row].sw, s_ = sw[sw.length >> 1]; return [s_.cx, s_.cy + 34] } },
+    bench: { z: 2.2, hold: 14, when: () => ALT === 3 && benchers.length > 3 && (benchers[3].step >= 1 || !!bcour), at: () => [764, 866] },
     market: { z: 1.8, hold: 16, when: () => mkt && mkt.phase > 0, at: () => mkt ? cenP(mkt.who) : null },
     parade: { z: 1.7, hold: 18, when: () => tparade.now && tparade.now.who.some(e => !e.q && e.state === 'idle'), at: () => { const q = tparade.now, b = NP.slbox; return q && q.phase < 2 ? [(b[0] + b[2]) / 2 - 30, (b[1] + b[3]) / 2 + 10] : null } },
     carol: { z: 1.7, hold: 13, when: () => !!carol.there(), at: () => { const w = carol.there(); return w ? cenP(w) : null } },
@@ -1821,7 +1869,7 @@ function buildTicker() {
   const d = daysToXmas(), sleeps = Math.max(0, Math.ceil(d)), pct = Math.round((sleighShown() + 1) * 10);
   let base = d <= 0 ? ['Merry Christmas from the North Pole', 'Sleigh is home safe', 'Reindeer are having a long nap', 'Cocoa for everyone']
     : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
-  if (d > 0 && ALT) base.unshift('The giant snow globe is in the square today');
+  if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
   if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
   const items = ['Nice List update: new names were added today', ...base];
@@ -1896,7 +1944,7 @@ $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $(
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
 touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(); if (hint) hint.hidden = false } }).catch(() => {});
-window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
+window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
 /* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
 try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
 })();
