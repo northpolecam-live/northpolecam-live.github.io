@@ -940,7 +940,7 @@ function lanternsNow(c, spots) {          // a handful of paper lanterns let go 
 const PERCH = [[[1437, 590], [1164, 512], [712, 535], [1560, 600], [640, 430], [830, 520], [1700, 640], [400, 640]], [[720, 480], [345, 485], [1530, 575], [1150, 470]]], OWLK = 2.6, BSO = 288, BPMO = 180, perchC = [null, null];
 function perches() {
   if (perchC[cur]) return perchC[cur]; const out = [], D = X.DEP, o = {}; if (!D) return out; X.proj(0, 0, 0, o); const F = o.s * o.d, at = (x, y) => D[(y - X.DY0) * BW + x] / 65535 * 1500;
-  for (const [sx, sy] of PERCH[cur] || []) { const d0 = at(sx, sy); if (!(d0 > 5 && d0 < 400)) continue; let y = sy; while (y > X.DY0 + 2) { const d = at(sx, y - 1); if (d < d0 * .85 || d > d0 * 1.3) break; y-- } if (sy - y > 120) continue; out.push({ x: sx, y: y + 1, s: Math.max(30, F / at(sx, y) * OWLK) }) }
+  for (const [sx, sy] of PERCH[cur] || []) { const d0 = at(sx, sy); if (!(d0 > 5 && d0 < 400)) continue; let y = sy; while (y > X.DY0 + 2) { const d = at(sx, y - 1); if (d < d0 * .85 || d > d0 * 1.3) break; y-- } if (sy - y > 120) continue; out.push({ x: sx, y: y + 1, s: clamp(F / at(sx, y) * OWLK, 30, 44) }) }
   return perchC[cur] = out;
 }
 function owlNow() {
