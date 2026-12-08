@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
 async function loadImg(src0, raw) {
@@ -1541,7 +1541,41 @@ const stable = (() => {
   function launchRuns(n) { const S0 = [C0[0] - CDX * 8.6, C0[1] - CDY * 8.6], o = BARN.out, rt = K.route(BARN.gate[0], BARN.gate[1], S0[0], S0[1]) || [S0];
     for (let i = 0; i < n; i++) { const r = runs[i]; r.on = true; r.wait = i * 2.6; r.s = -8.6; r.tf = 0; r.air = 0; r.fade = 1; r.tm = -1; r.v = R() < .5 ? 3 : Math.floor(R() * 3);
       r.pre = []; for (let k = o.length - 2; k >= 0; k--) r.pre.push(o[k]); r.pre.push(BARN.gate); for (const w of rt) r.pre.push(w); r.pre[r.pre.length - 1] = S0; r.pi = 0; r.x = o[o.length - 1][0]; r.y = o[o.length - 1][1]; r.h = Math.atan2(r.pre[0][1] - r.y, r.pre[0][0] - r.x) } snd.jingle(3, .03) }
-  const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on)) return false; launchRuns(3); return true }], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()],
+  /* ---- the sledding lane, up in the right-hand corner: elves ride sleds down the lantern-lit lane out of the trees, glide out on the flat and brake with their heels,
+     then get up and pull the sled back up the side of the lane and in among the trees, where they turn round out of sight. Heights along both lines come from the 3D hill.
+     Three riders keep it going; now and then all of them wait at the top and come down one behind the other. ---- */
+  const SLD = [[54.5,70,5.74],[54.75,68.5,5.37],[55,67,5.02],[55.25,65.5,4.69],[55.5,64,4.38],[56,62.5,4.11],[56.5,61,3.87],[57,59.5,3.63],[57.5,58,3.41],[57.25,56.33,3.13],[57,54.67,2.85],[56.75,53,2.58],[56.5,51.33,2.33],[56.25,49.67,2.09],[56,48,1.85],[55.26,46.6,1.64],[54.52,45.2,1.43],[53.78,43.8,1.23],[53.04,42.4,1.04],[52.3,41,.87],[51.38,39.7,.72],[50.46,38.4,.59],[49.54,37.1,.48],[48.62,35.8,.38],[47.7,34.5,.3],[46.63,33,.21],[45.57,31.5,.14],[44.5,30,.08],[43.4,28.5,.03],[42.3,27,0]], SLU = [[44.8,26.5,.04],[45.9,28.25,.07],[47,30,.13],[48.07,31.5,.19],[49.13,33,.26],[50.2,34.5,.35],[51.16,35.9,.45],[52.12,37.3,.57],[53.08,38.7,.7],[54.04,40.1,.86],[55,41.5,1.04],[55.8,42.9,1.23],[56.6,44.3,1.43],[57.4,45.7,1.64],[58.2,47.1,1.86],[59,48.5,2.09],[59.4,50.2,2.35],[59.8,51.9,2.62],[60.2,53.6,2.9],[60.6,55.3,3.19],[61,57,3.5],[60.25,58.5,3.69],[59.5,60,3.9],[58.75,61.5,4.11],[58,63,4.34],[57.17,64.67,4.61],[56.33,66.33,4.92],[55.5,68,5.27],[55,69.5,5.62],[54.5,71,5.99]];
+  const pathLen = L => { const o = [0]; for (let i = 1; i < L.length; i++) o.push(o[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); return o }, SLDL = pathLen(SLD), SLUL = pathLen(SLU);
+  const pathAt = (L, LL, q, o) => { let k = 1; while (k < L.length - 1 && LL[k] < q) k++; const a = L[k - 1], b = L[k], u = clamp((q - LL[k - 1]) / Math.max(1e-6, LL[k] - LL[k - 1]), 0, 1); o.x = a[0] + (b[0] - a[0]) * u; o.y = a[1] + (b[1] - a[1]) * u; o.z = a[2] + (b[2] - a[2]) * u; o.th = Math.atan2(b[1] - a[1], b[0] - a[0]); o.sl = (a[2] - b[2]) / Math.max(1e-6, LL[k] - LL[k - 1]); return o };
+  const sleds = [], spray = [], slo = {}; let sledRaceAt = 0;
+  function drawSled(a, n) { const up = a.upT > T || (a.v > 4.6 && a.cheer), i = (a.o * 2 + (up ? 1 : 0)) * 16 + dir16(a); a.bf = 0; a.rk = 0; a.bz = a.v > 1 ? .02 * a.P.s * Math.abs(Math.sin(a.dist * 2.3)) : 0; blit(A.sled, (i % 16) * 128, Math.floor(i / 16) * 112, 128, 112, a, 64, .8, 1, n, .55) }
+  function drawPull(a, n) { drawElf(a, n); const q = a.S, i = 96 + dir16(q); q.bf = 0; q.rk = 0; q.bz = 0; blit(A.sled, (i % 16) * 128, Math.floor(i / 16) * 112, 128, 112, q, 64, .8, 1, n, .5); if (a.P.s > 0 && q.P.s > 0) { g.strokeStyle = 'rgba(70,50,36,.7)'; g.lineWidth = Math.max(.6, a.P.s * .012); g.beginPath(); g.moveTo(a.P.x, a.P.y - a.P.s * .42); g.lineTo(q.P.x, q.P.y - q.P.s * .2); g.stroke() } }
+  function sledInit() {
+    sleds.length = 0; spray.length = 0; sledRaceAt = 0; if (!A.sled) return;
+    for (let i = 0; i < 3; i++) { const e = newElf(i, ctx); Object.assign(e, { o: i % 3, ph: 'wait', t: 2 + i * rnd(7, 11), s: 0, v: 0, sdist: 0, upT: 0, cheer: R() < .5, state: 'idle', busy: true, temp: true, path: undefined, S: { kind: 'sledS', P: {}, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 } }); e.kind = 'sled'; e.draw = drawSled; sleds.push(e) }
+    const w = sleds[2]; w.ph = 'up'; w.s = SLUL[SLUL.length - 1] * rnd(.25, .5); w.kind = 'sledw'; w.draw = drawPull; w.state = 'walk';          // one is already on the way back up, so the lane is never empty when the picture comes on
+  }
+  function sledRace() { if (!sleds.length || sledRaceAt > T || sleds.filter(e => e.ph === 'wait' || (e.ph === 'up' && e.s > SLUL[SLUL.length - 1] * .55)).length < 2) return false; sledRaceAt = T + 45; snd.jingle(4, .03); return true }
+  function stepSleds(dt) {
+    const LD = SLDL[SLDL.length - 1], LU = SLUL[SLUL.length - 1], racing = sledRaceAt > T;
+    for (const e of sleds) {
+      if (e.ph === 'wait') { e.t -= dt; const ready = sleds.filter(q => q.ph === 'wait').length, busy = sleds.some(q => q.ph === 'down' && q.s < 9);
+        if (racing ? (ready === sleds.length || sledRaceAt - T < 22) && !busy : e.t <= 0 && !busy) { e.ph = 'down'; e.s = 0; e.v = 1.3; e.kind = 'sled'; e.draw = drawSled; e.cheer = R() < .6; if (!CAMV.cue && !CAMV.shot) camCue('1', 'sled') } continue }
+      if (e.ph === 'down') { pathAt(SLD, SLDL, e.s, slo); const left = LD - e.s; let a = 9.8 * slo.sl * .62 - .22 - .011 * e.v * e.v; if (left < 9) a = Math.min(a, -e.v * e.v / (2 * Math.max(.4, left - .3)));          // gravity down the slope, drag, and heels in the snow at the end
+        e.v = Math.max(0, e.v + a * dt); if (left < .5 || (left < 9 && e.v < .12)) { e.v = 0; e.ph = 'stop'; e.t = rnd(1.2, 2.2) } e.s = Math.min(LD, e.s + e.v * dt); e.dist += e.v * dt; pathAt(SLD, SLDL, e.s, slo); e.x = slo.x; e.y = slo.y; e.z = slo.z; e.h = ang(e.h, slo.th, Math.min(1, dt * 6));
+        e.sdist += e.v * dt; if (e.P.s > 0 && e.sdist > .28 && e.v > .4) { e.sdist = 0; const px = -Math.sin(e.h), py = Math.cos(e.h), o1 = {}, o2 = {}; P2(e.x + px * .25, e.y + py * .25, e.z, o1); P2(e.x - px * .25, e.y - py * .25, e.z, o2); for (const o of [o1, o2]) prints.push({ x: o.x, y: o.y, r: Math.max(.8, o.s * .035), t: T }); while (prints.length > 520) prints.shift()          // two runner lines in the snow
+          if (e.v > 2.2 || left < 8) for (let k = 0; k < (left < 8 ? 3 : 1); k++) spray.push([e.P.x + rnd(-3, 3), e.P.y - 1, rnd(-9, 9) - Math.cos(facing(e) + Math.PI / 2) * 8, rnd(-16, -5), 0, rnd(.35, .7), Math.max(1.2, e.P.s * .09)]) }
+        continue }
+      if (e.ph === 'stop') { e.t -= dt; if (e.t <= 0) { e.ph = 'up'; e.s = 0; e.kind = 'sledw'; e.draw = drawPull; e.state = 'walk'; e.wave = false; e.talk = false; e.carry = false; e.pose2 = null; e.h += Math.PI } continue }
+      const sp = 1.3; e.s += sp * dt; e.dist += sp * dt; pathAt(SLU, SLUL, e.s, slo); e.x = slo.x; e.y = slo.y; e.z = slo.z; e.h = ang(e.h, slo.th, Math.min(1, dt * 4)); e.state = 'walk'; e.sp = sp;
+      e.sdist += sp * dt; if (e.P.s > 0 && e.sdist > .4) { e.sdist = 0; e.foot = !e.foot; prints.push({ x: e.P.x + (e.foot ? 1 : -1) * e.P.s * .07, y: e.P.y, r: Math.max(.9, e.P.s * .05), t: T }) }          // footprints up the side of the lane
+      const q = e.S; pathAt(SLU, SLUL, Math.max(0, e.s - 1.25), slo); q.x = slo.x; q.y = slo.y; q.z = slo.z; q.h = slo.th;
+      if (e.s >= LU) { e.ph = 'wait'; e.t = racing ? 0 : rnd(3, 16) }
+    }
+    for (let j = spray.length - 1; j >= 0; j--) { const p = spray[j]; p[4] += dt; if (p[4] > p[5]) { spray.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; p[3] += 34 * dt }
+  }
+  function drawSpray(n) { if (!spray.length) return; for (const p of spray) { const u = p[4] / p[5]; g.globalAlpha = (1 - u) * (.75 - .25 * n); const z = p[6] * (1 + 1.4 * u); g.drawImage(flake, p[0] - z, p[1] - z, 2 * z, 2 * z) } g.globalAlpha = 1 }
+  const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on)) return false; launchRuns(3); return true }], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()], ['sledrace', 2.2, sledRace],
     ['team', 2, teamFly], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
     ['run', 3, stampede, 10], ['eve', 3, () => { if (runs.some(r => r.on)) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots)), [14, 22], '1');
   function stepRun(dt) {          // one to three in a row, a few seconds apart
@@ -1553,7 +1587,7 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; fireBoost = 0; for (const d of deer) d.gift = 0; dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(STORY.stable.calves, nh);
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
@@ -1562,7 +1596,7 @@ const stable = (() => {
       deer.push(d) }
     for (const r of runs) r.on = false; nextRun = T + rnd(12, 25);
   }
-  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
   const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
   const SPK = N2.sparkle || [];
@@ -1589,15 +1623,16 @@ const stable = (() => {
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
     for (const p of props2) { P2(p.x, p.y, 0, p.P); acts2.push(p) }
     for (const p of gifts) { P2(p.x, p.y, 0, p.P); acts2.push(p) }
+    for (const e of sleds) if (e.ph !== 'wait') { P2(e.x, e.y, e.z, e.P); if (e.ph === 'up') P2(e.S.x, e.S.y, e.S.z, e.S.P); acts2.push(e) }
     for (const p of hillS) { P2(p.x, p.y, p.z, p.P); acts2.push(p) }
     for (const u of sconvoy.units) if (u.on) { P2(u.x, u.y, 0, u.P); acts2.push(u) }
     for (const h of shares.hs) if (!h.hid) { P2(h.x, h.y, 0, h.P); acts2.push(h) }
     for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) }
-    acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n);
+    acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
     drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -1606,11 +1641,12 @@ const turning = []; let tapN = 0;
 function tapAt(cx, cy) {
   if (state !== 'live' || switching) return null; const r = cv.getBoundingClientRect(), s = Math.max(r.width / BW, r.height / BH); let x = (cx - r.left - (r.width - BW * s) / 2) / s, y = (cy - r.top - (r.height - BH * s) / 2) / s;
   if (!(x >= 0 && x <= BW && y >= 0 && y <= BH)) return null; x = (x - CAMV.tx) / CAMV.z; y = (y - CAMV.ty) / CAMV.z; for (let k = 0; k < 10; k++) fsp.push([x + rnd(-7, 7), y + rnd(-7, 7), rnd(-36, 36), rnd(-50, 12), 0, rnd(.5, 1.1), R() < .5 ? 2 : 0]);
-  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors) : sc.els.concat(sc.deer); let best = null, bd = 1e9;
+  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait')); let best = null, bd = 1e9;
   for (const a of L) { if (a.state === 'gone' || !a.P || !(a.P.s > 0)) continue; const hgt = a.P.s * (a.kind === 'deer' ? 1.15 * (a.sc || 1) : .95), d = Math.hypot(a.P.x - x, a.P.y - hgt * .5 - y); if (d < Math.max(40, hgt * .85) && d < bd) { bd = d; best = a } }
   if (!CAMV.shot && CAMV.mark.live && CAMV.mark.a > .3 && Math.hypot(x - CAMV.mark.x, y - CAMV.mark.y) < 90 && zoomIn()) return 'zoom';
   snd.chime(PENT[(tapN++) % 7] * 2, 0, .3, .025); if (!best) return 'sparkle';
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
+  if (best.ph) { if (best.ph === 'down') { best.upT = T + 3; return 'sled' } return 'busy' }
   if (best.kind === 'deer') {
     if (best.pose || best.gift || best.fed || best.zoom > 0 || best.leaving || best.air) return 'busy';
     if (cur === 1 && best.parent && sc.zoomOne(best)) { snd.jingle(3, .025); return 'calf' }
@@ -1634,6 +1670,8 @@ const FOCUS = { '0': {
   '1': stable ? {
     carrot: { z: 1.9, hold: 13, when: () => stable.treat && stable.treat.phase >= 1, at: () => { const q = stable.treat; return q ? cenP([q.e, q.d]) : null } },
     parade: { z: 1.7, hold: 17, when: () => { const q = stable.sparade.now; return q && q.who.some(e => !e.q && e.state === 'idle') }, at: () => { const q = stable.sparade.now; return q && (q.phase < 2 || q.t < 4) ? cenP(q.who.map(e => e.to && e.to[4]).filter(Boolean)) : null } },
+    sled: { z: 2.3, hold: 40, when: () => stable.sleds.some(e => e.ph === 'down' && e.s > 7), at: () => { const L = stable.sleds.filter(e => e.ph === 'down' || e.ph === 'stop'); return L.length ? cenP(L) : null } },
+    sledrace: { z: 2.2, hold: 40, when: () => stable.sleds.some(e => e.ph === 'down' && e.s > 7), at: () => { const L = stable.sleds.filter(e => e.ph === 'down' || e.ph === 'stop'); return L.length ? cenP(L) : null } },
     feed: { z: 1.5, hold: 14, when: () => stable.feed && stable.feed.phase === 1, at: () => stable.feed ? cenP([stable.feed.e]) : null },
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     fire: { z: 1.7, hold: 12, when: () => !!stable.camp.there(), at: () => { const w = stable.camp.there(); return w ? cenP(w) : null } },
