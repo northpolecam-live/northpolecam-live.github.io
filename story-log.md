@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-08 05:38 PT: herd now gathers by the barn door and the east paddock; hay bales in the east paddock replaced the west-paddock buckets; flight training a little more often; a little more snow.
 - 2026-12-07 17:38 PT: herd now gathers in the meadow and by the gate; a lantern in the west meadow replaced the east-paddock bell arch; gentler snow.
 - 2026-12-07 13:38 PT: a ninth reindeer joined the herd; herd now gathers by the snowman and the west paddock; buckets in the west paddock replaced the west-meadow sled; a little more snow.
 - 2026-12-07 09:38 PT: herd now gathers in the school yard and the near meadow; an igloo in the school yard replaced the west-paddock hay bales; up to 4 reindeer visit the Town Square.
