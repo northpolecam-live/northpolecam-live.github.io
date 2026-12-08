@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="North Pole Cam">
+<meta name="theme-color" content="#040c24">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>North Pole Cam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* One world: a film-style view of the North Pole town square, with bright candy colors only on the tune-in card and readouts.
+     Layout: full-bleed camera view with the readouts pinned to its edges; on a phone the readouts stack under a 16:9 feed. */
+  --night:#061230; --snow:#f6fbff; --berry:#ff2d46; --pine:#0e9f5b; --gold:#ffcf3f; --aurora:#3dffb5;
+  --display:"Berkshire Swash",Georgia,"Times New Roman",serif;
+  --hud:"Share Tech Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--snow);font-family:var(--body);overflow:hidden}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" class="off">
+
+<style>
+#app{position:relative;height:100%;overflow:hidden;background:#020716}
+#view{position:absolute;inset:0;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:#050d24}
+#top{position:absolute;z-index:2;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding:clamp(8px,1.8vw,22px) clamp(16px,2.4vw,30px);font-family:var(--hud);font-size:clamp(10px,1.3vw,19px);letter-spacing:.07em;
+  text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7);pointer-events:none;line-height:1.5}
+#top .r{text-align:right;font-variant-numeric:tabular-nums}
+.live{display:inline-flex;align-items:center;gap:.45em;background:var(--berry);color:#fff;padding:.05em .55em;border-radius:4px;text-shadow:none}
+#top .l{display:flex;flex-wrap:wrap;align-items:center;gap:.4em .55em}
+/* the camera switch sits beside LIVE and never fades, so it is always clear there are two cameras */
+#cams{display:flex;flex-wrap:wrap;gap:.4em;pointer-events:auto}
+#cams button{font-family:var(--hud);font-size:1em;letter-spacing:.07em;text-transform:uppercase;line-height:inherit;text-shadow:none;background:rgba(6,18,48,.78);
+  border:1.5px solid rgba(255,255,255,.85);border-radius:4px;padding:.05em .6em}
+#cams button:hover{background:rgba(255,255,255,.25)}
+#cams button[aria-pressed="true"]{background:#fff;color:#0b1c44;border-color:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.live i{width:.6em;height:.6em;border-radius:50%;background:#fff;animation:blink 1.4s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:.15}}
+#static{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;padding:16px;opacity:0;pointer-events:none;
+  transition:opacity .16s;background-color:#03050b;font-family:var(--hud);letter-spacing:.14em;text-transform:uppercase;
+  font-size:clamp(12px,1.5vw,20px);color:#aebbd6}
+#static.on{opacity:1}
+#app.off #top,#app.off #low{visibility:hidden}
+#app.quiet{cursor:none}
+#hint{position:absolute;left:50%;bottom:4.2em;transform:translateX(-50%);z-index:6;pointer-events:none;font-family:var(--hud);font-size:.95em;letter-spacing:.06em;color:#fff;background:rgba(6,18,48,.72);border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:.3em 1em;white-space:nowrap}
+#app.off #hint{display:none}
+</style>
+<div id="view">
+  <canvas id="c" width="2560" height="1440" aria-label="Live view of the North Pole town square"></canvas>
+  <div id="top">
+    <div class="l"><span class="live"><i></i>Live</span>
+      <div id="cams" role="group" aria-label="Choose a camera"><button type="button" id="cam1" aria-pressed="true">Cam 1 · Town Square</button><button type="button" id="cam2" aria-pressed="false">Cam 2 · Reindeer Stables</button></div>
+      <span id="cam-label" class="sr" role="status">North Pole Cam 1 · Town Square</span></div>
+    <div class="r"><span id="clock">--:--:--</span><br><span id="date"></span><br><span id="temp"></span></div>
+  </div>
+  <div id="static"><span id="static-text"></span></div>
+</div>
+
+<style>
+#low{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:6px;padding-top:26px;
+  background:linear-gradient(transparent,rgba(2,7,22,.72) 70%);font-family:var(--hud);pointer-events:none}
+#low .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:0 clamp(16px,2.4vw,30px)}
+#count{font-size:clamp(13px,1.6vw,22px);color:var(--gold);letter-spacing:.06em;text-transform:uppercase;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+.btns{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto;transition:opacity .5s}
+#app.quiet .btns:not(:focus-within){opacity:0;pointer-events:none}
+.btns button{background:rgba(6,18,48,.72);border:1.5px solid rgba(255,255,255,.75);border-radius:6px;padding:.35em .7em;
+  font-size:clamp(11px,1.1vw,15px);letter-spacing:.06em;text-transform:uppercase}
+.btns button:hover{background:rgba(255,255,255,.2)}
+#ticker{overflow:hidden;white-space:nowrap;background:var(--berry);color:#fff;border-top:1.5px solid #fff;
+  font-family:"Mountains of Christmas",var(--display);font-weight:700;font-size:clamp(12px,1.12vw,17px);letter-spacing:.04em;line-height:1.15;padding:.14em 0 .2em}
+#tick-in{display:inline-block;animation:tick 90s linear infinite}
+#tick-in span{padding:0 1.1em}
+#tick-in span::after{content:"\2726";padding-left:2.2em;color:var(--gold);font-size:.8em}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#ticker{white-space:normal;padding:.5em 1em}}
+@media (max-aspect-ratio:1/1){
+  #app{display:flex;flex-direction:column;overflow:auto}
+  #view{position:relative;inset:auto;flex:none;width:100%;aspect-ratio:16/9}
+  #low{position:static;background:none;padding-top:14px;gap:12px}
+  #app.quiet .btns:not(:focus-within){opacity:1;pointer-events:auto}
+  #low .row{justify-content:center}
+}
+</style>
+<div id="hint" hidden>Tap the picture for music and full screen</div>
+<div id="low">
+  <div class="row">
+    <div id="count">Christmas countdown</div>
+    <div class="btns">
+      <button type="button" id="snd" aria-pressed="false">Music on</button>
+      <button type="button" id="fs" aria-pressed="false">Full screen</button>
+    </div>
+  </div>
+  <div id="ticker"><div id="tick-in"></div></div>
+</div>
+
+<style>
+#gate{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(4,12,36,.55);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);overflow:auto}
+.card{background:repeating-linear-gradient(-45deg,var(--berry) 0 14px,#fff 14px 28px);padding:10px;border-radius:30px;
+  box-shadow:0 22px 70px rgba(0,0,0,.55);width:min(470px,100%);box-sizing:border-box}
+.card-in{background:var(--snow);color:#0b1c44;border-radius:21px;padding:26px 24px 22px;text-align:center}
+.card .eyebrow{font-family:var(--hud);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#0a7a45;margin:0}
+.card h1{font-family:var(--display);font-weight:400;font-size:clamp(38px,9vw,60px);line-height:1;margin:.12em 0 0;color:#e0142d;text-wrap:balance}
+.card p{margin:.7em 0 0;font-weight:600;font-size:17px;line-height:1.35}
+#go{margin-top:18px;border:0;border-radius:999px;background:#0a8a4e;color:#fff;font-weight:800;font-size:21px;
+  padding:15px 30px;box-shadow:0 6px 0 #076b3b,0 0 0 0 rgba(14,159,91,.5);animation:pulse 2.2s ease-out infinite}
+#go:hover{background:#0c9a58}
+#go:active{transform:translateY(4px);box-shadow:0 2px 0 #076b3b}
+@keyframes pulse{70%{box-shadow:0 6px 0 #076b3b,0 0 0 20px rgba(14,159,91,0)}100%{box-shadow:0 6px 0 #076b3b,0 0 0 0 rgba(14,159,91,0)}}
+#dial{margin-top:18px}
+#dial-text{font-family:var(--hud);letter-spacing:.06em;font-size:16px;min-height:1.4em}
+.bar{height:14px;border-radius:999px;background:#d6e6f7;overflow:hidden;margin-top:10px}
+#dial-bar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--pine),var(--aurora));transition:width .85s ease}
+</style>
+<div id="gate">
+  <div class="card"><div class="card-in">
+    <p class="eyebrow">Channel 25 · 90° North</p>
+    <h1>North Pole Cam</h1>
+    <p id="gate-note">The elves left cameras running above the town square and the reindeer stables. Tap to see what is happening right now.</p>
+    <button type="button" id="go">Tap to connect</button>
+    <div id="dial" hidden><div id="dial-text" role="status"></div><div class="bar"><div id="dial-bar"></div></div></div>
+  </div></div>
+</div>
+
+</div>
+<script src="data.js"></script>
+<script src="data2.js"></script>
+<script src="xmas.js"></script>
+<script src="story.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

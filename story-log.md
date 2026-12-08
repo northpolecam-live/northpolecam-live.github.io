@@ -1,0 +1,12 @@
+# Story log (newest first)
+
+- 2026-12-07 17:38 PT: herd now gathers in the meadow and by the gate; a lantern in the west meadow replaced the east-paddock bell arch; gentler snow.
+- 2026-12-07 13:38 PT: a ninth reindeer joined the herd; herd now gathers by the snowman and the west paddock; buckets in the west paddock replaced the west-meadow sled; a little more snow.
+- 2026-12-07 09:38 PT: herd now gathers in the school yard and the near meadow; an igloo in the school yard replaced the west-paddock hay bales; up to 4 reindeer visit the Town Square.
+- 2026-12-07 05:38 PT: herd now gathers by the fire and the east paddock; flight training in teams of two and a little more often; a sled in the west meadow replaced the school-yard snow fort; a little more snow.
+- 2026-12-06 17:38 PT: an eighth reindeer joined the herd; herd now gathers by the gate and the middle paddock; carrot crates moved to the middle paddock and a bell arch replaced the lantern in the east paddock; lighter snow.
+- 2026-12-06 13:38 PT: herd now gathers by the barn door and the west paddock; hay bales moved to the west paddock and a snow fort built in the school yard for the calves; flight training a little more often; up to 3 reindeer visit the Town Square.
+- 2026-12-06 09:38 PT: a third calf joined the herd; herd now gathers by the snowman and the near meadow; carrot crates moved to the near meadow and a lantern hung in the east paddock; a little more snow.
+- 2026-12-06 10:00 PT: calmer Town Square (11 elves, 5 skaters, nothing put down, 2 reindeer at a time); elves now have snowball fights and build snowmen.
+- 2026-12-06 08:50 PT: reindeer now fly in and land in the Town Square, up to 3 at a time, every 50 seconds or so.
+- 2026-12-06 08:20 PT: first story. Herd of 7 with 2 calves by the fire, hay bales and carrot crates in the paddock, a snowman in the west yard of the square, up to 2 reindeer strolling the square.

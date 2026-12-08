@@ -1,0 +1,42 @@
+# How the North Pole changes between visits
+
+`story.js` is the one file that decides what is different each time a child looks. The page reads it when someone taps to connect and every ten minutes after. Change only `story.js` (and add a line to `story-log.md`); never touch `app.js`, the pictures or anything else for a routine change.
+
+The file must stay exactly this shape: `window.NP_STORY = { ...JSON... };` with valid JSON inside (double quotes, no trailing commas, no comments).
+
+| Key | What it does | Allowed values |
+|---|---|---|
+| `updated` | Any new text makes open pages pick the change up | Date and time of the change, always different from last time |
+| `ticker` | Extra news lines in the red strip, shown first | 0 to 6 short lines, at most 90 characters each |
+| `snow` | How hard it snows | 0.3 (a few flakes) to 2.2 (heavy); 1 is normal |
+| `pace` | How often something happens (a parade of parcels, carol singers, the clock striking, a snowball fight, the dinner bell, calves racing about, and so on). The page starts these by itself; this only speeds them up or slows them down | 0.5 (calm) to 2 (busy); 1 is normal, about one every 20 seconds |
+| `stable.herd` | Grown reindeer in the paddock | 3 to 12 |
+| `stable.calves` | Calves that follow a grown reindeer | 0 to 4 |
+| `stable.gather` | Where the herd mostly stands | 0 to 3 of: `fire`, `barn-door`, `snowman`, `gate`, `meadow`, `paddock-west`, `paddock-mid`, `paddock-east`, `meadow-west`, `meadow-near`, `school-yard` |
+| `stable.flightEvery` | Seconds between flight-training runs | 20 to 600 |
+| `stable.flightTeam` | Reindeer per training run | 1 to 3 |
+| `stable.elves` | Elves at the stables | 3 to 12 |
+| `stable.props` | Things put down at the stables | up to 4 of `{ "k": thing, "at": place }`; places: `paddock-west`, `paddock-mid`, `paddock-east`, `meadow-west`, `meadow-near`, `school-yard` |
+| `town.visitors` | Most reindeer that visit the Town Square at once. They fly in over the river and land, or walk in, stroll about, then walk off or take off again | 2 to 4 |
+| `town.visitEvery` | Seconds between visits | 20 to 90 |
+| `town.elves` | Elves walking in the square. Keep it calm: 9 to 13 | 6 to 24 |
+| `town.skaters` | Elves skating on the rink | 0 to 9 (5 is calm) |
+| `town.play` | How often the elves have a snowball fight or build a snowman: 1 is every few minutes, 2 twice as often, 0 never | 0 to 3 |
+| `town.props` | Things put down in the square. Usually none, at most one: she asked for a calmer square with room for the eye to rest | up to 2 of `{ "k": thing, "at": place }`; places: `west-yard`, `west-lane`, `far-west`, `east-yard`, `east-lane`, `far-east`, `by-the-sleigh` |
+
+The page also changes by itself every day until Christmas, with no help from this file: more trees get lights, new decorations go up around the village and on the hills, and a new kind of happening joins in. Each day's new lights are switched on shortly after someone connects. Ticker lines may say that more lights went up or that the elves have been decorating, but must not promise a particular new thing on a particular day.
+
+Things (`k`): `snowman`, `haybales`, `carrots`, `sled`, `gifts`, `minitree`, `lantern`, `snowfort`, `igloo`, `buckets`, `bellarch`, `cocoa`. An optional `"s"` between 0.7 and 1.3 makes one smaller or larger. One thing per place. Anything the page does not recognise is ignored, so a typo makes a thing vanish rather than break the page.
+
+## Rules that never change
+
+- Reindeer are the favourite: every change must alter something at the stables (where the herd gathers, how many, calves, a new thing in the paddock, flight training), and say so in a ticker line.
+- Santa is never mentioned as being seen, and is never added. No Rudolph, no red noses, no names or characters from films, shows, songs or books. The reindeer names on the stable doors (Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen) are fine.
+- Ticker lines are for a seven-year-old: kind, cheerful, nothing scary, no real people, places or brands, and no children's names.
+- She loves watching the reindeer fly off from the stables and then finding them in the Town Square, so reindeer must always be visiting the square: keep `town.visitors` at 2 or more and `town.visitEvery` at 90 or less.
+- The Town Square stays uncluttered: 9 to 13 elves, about 5 skaters, usually nothing put down there. Put new things at the stables instead.
+- Do not repeat the arrangement from the last three entries in `story-log.md`.
+
+## The log
+
+Add one line at the top of the list in `story-log.md` for every change: date and time (Pacific), then what changed in a few words.

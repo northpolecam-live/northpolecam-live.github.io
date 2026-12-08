@@ -1,0 +1,1666 @@
+/* North Pole Cam: two cameras, the town square and the reindeer stables.
+   Each place is a pre-rendered picture (night and day). Everything that moves is drawn live on top of it:
+   sky and aurora, lights, elves, reindeer, skaters, the toy train, the carousel, smoke, snow, the clock and the sleigh that fills up day by day. */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), NP = window.NP;
+const CAM_SWITCH_S = 180;                  // seconds on one camera before it switches to the other by itself
+const IDLE_MS = 15 * 60 * 1000;            // back to the tap-to-connect screen after this long with no touch
+const DAY_START = 9.5, DAY_END = 14.25;    // local hours: the dusky daylight fades in from 9:30 to 10:30 and out from 2:15 to 3:15 pm; the rest is night
+const BW = 1920, BH = 1080, TAU = Math.PI * 2, R = Math.random;
+const rnd = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) };
+const app = $('app'), cv = $('c'), g = cv.getContext('2d'); let Q = 1, HD = true;
+/* tablets, phones and TVs get a lighter set of pictures and a smaller canvas, so they stay smooth */
+const UA = navigator.userAgent || '', LITE = /[?&]lite\b/.test(location.search) || /iPad|iPhone|iPod|Android|Silk|Tizen|Web0S|webOS|SmartTV|SMART-TV|AppleTV|CrKey|AFT|Roku|BRAVIA|TV Safari/i.test(UA) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1) || (navigator.deviceMemory && navigator.deviceMemory < 4), SFX = LITE ? '_s' : '';
+const RES = [[2560, 1440], [1920, 1080], [1280, 720]]; let resI = LITE || /[?&]sd\b/.test(location.search) ? 1 : 0, tier = 0;
+const ASSET_V = '?v=22';          // goes on every picture address: raise it when pictures change, so the saved copies are replaced
+try { const q = JSON.parse(localStorage.getItem('np-q') || 'null'); if (q && Date.now() - q.t < 864e5 && LITE) { resI = clamp(q.r | 0, resI, 2); tier = clamp(q.k | 0, 0, 2) } } catch (e) {}
+function easeOff() {          // the picture is not keeping up: first a smaller picture, then fewer effects
+  if (resI < 2) setRes(resI + 1); else if (tier < 2) tier++; else return false;
+  try { localStorage.setItem('np-q', JSON.stringify({ t: Date.now(), r: resI, k: tier })) } catch (e) {} return true;
+}
+/* the picture is drawn at 2560x1440; a computer that cannot keep up is switched down to 1920x1080 by itself (see frame) */
+function setRes(i) { resI = Math.min(2, i); HD = resI < 2; cv.width = RES[resI][0]; cv.height = RES[resI][1]; Q = cv.width / 1920; g.setTransform(Q, 0, 0, Q, 0, 0); g.imageSmoothingQuality = LITE ? 'medium' : 'high' }
+setRes(resI);
+/* ---------- the story file: what is different from one visit to the next (story.js, changed a few times a day) ---------- */
+const STORY = { updated: '', ticker: [], snow: 1, pace: 1, stable: { herd: 7, calves: 2, gather: [], flightEvery: 65, flightTeam: 1, elves: 8, props: [] }, town: { visitors: 2, visitEvery: 60, elves: 11, skaters: 5, play: 1, props: [] } };
+const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
+function applyStory(s) {
+  if (!s || typeof s !== 'object') return false; const st = s.stable || {}, tw = s.town || {}, lst = v => Array.isArray(v) ? v.slice(0, 12) : [];
+  STORY.updated = String(s.updated || ''); STORY.ticker = lst(s.ticker).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().slice(0, 90)); STORY.snow = num(s.snow, .3, 2.2, 1); STORY.pace = num(s.pace, .5, 2, 1);
+  Object.assign(STORY.stable, { herd: Math.round(num(st.herd, 3, 12, 7)), calves: Math.round(num(st.calves, 0, 4, 2)), gather: lst(st.gather), flightEvery: num(st.flightEvery, 20, 600, 65), flightTeam: Math.round(num(st.flightTeam, 1, 3, 1)), elves: Math.round(num(st.elves, 3, 12, 8)), props: lst(st.props) });
+  Object.assign(STORY.town, { visitors: Math.round(num(tw.visitors, 0, 4, 2)), visitEvery: num(tw.visitEvery, 20, 900, 60), elves: Math.round(num(tw.elves, 6, 24, 11)), skaters: Math.round(num(tw.skaters, 0, 9, 5)), play: num(tw.play, 0, 3, 1), props: lst(tw.props).slice(0, 2) });
+  return true;
+}
+try { applyStory(window.NP_STORY) } catch (e) {}
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c };
+let T = 0, wind = 0.3, forceNight = null, forceDate = null;
+const now = () => forceDate ? new Date(forceDate) : new Date();
+
+/* ---------- per-camera core: projection, and the grid of where figures can walk ---------- */
+function Core(NP) {
+  const Mi = NP.cam, F = NP.f, CAMX = NP.campos[0], CAMY = NP.campos[1];
+  function proj(x, y, z, o) {
+    const xc = Mi[0][0] * x + Mi[0][1] * y + Mi[0][2] * z + Mi[0][3], yc = Mi[1][0] * x + Mi[1][1] * y + Mi[1][2] * z + Mi[1][3], d = -(Mi[2][0] * x + Mi[2][1] * y + Mi[2][2] * z + Mi[2][3]);
+    o.x = BW / 2 + F * xc / d; o.y = BH / 2 - F * yc / d; o.d = d; o.s = F / d; return o;
+  }
+  const WG = NP.walk, NX = WG.nx, NY = WG.ny, CELL = WG.cell, walk = new Uint8Array(NX * NY), crowd = new Uint8Array(NX * NY);
+  { const b = atob(WG.bits); for (let i = 0; i < NX * NY; i++) walk[i] = (b.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+  }
+  const walk0 = walk.slice();
+  function recrowd() { for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= NX || Y >= NY || !walk[Y * NX + X]) n++ } crowd[y * NX + x] = n } }
+  recrowd();
+  function block(list) {          // things put down by the story file: nobody walks through them
+    walk.set(walk0);
+    for (const [x, y, r] of list) { if (!(r > 0)) continue; const i0 = cellX(x), j0 = cellY(y), q = Math.ceil(r / CELL) + 1; for (let j = j0 - q; j <= j0 + q; j++) for (let i = i0 - q; i <= i0 + q; i++) { if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const c = j * NX + i; if (Math.hypot(wx(c) - x, wy(c) - y) <= r) walk[c] = 0 } }
+    recrowd();
+  }
+  const cellX = x => Math.floor((x - WG.x0) / CELL), cellY = y => Math.floor((y - WG.y0) / CELL), wx = c => WG.x0 + ((c % NX) + .5) * CELL, wy = c => WG.y0 + (((c / NX) | 0) + .5) * CELL;
+  const isWalk = (x, y) => { const i = cellX(x), j = cellY(y); return i >= 0 && j >= 0 && i < NX && j < NY && walk[j * NX + i] === 1 };
+  function nearest(x, y) {
+    const i0 = cellX(x), j0 = cellY(y); let best = -1, bd = 1e9;
+    for (let r = 0; r < 40 && best < 0; r++) for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) {
+      if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== r || i < 0 || j < 0 || i >= NX || j >= NY || !walk[j * NX + i]) continue;
+      const c = j * NX + i, d = (wx(c) - x) ** 2 + (wy(c) - y) ** 2; if (d < bd) { bd = d; best = c }
+    }
+    return best;
+  }
+  const gS = new Float32Array(NX * NY), came = new Int32Array(NX * NY), stamp = new Uint32Array(NX * NY), shut = new Uint32Array(NX * NY), hI = [], hF = []; let sid = 0;
+  function hpush(i, f) { let n = hI.length; hI.push(i); hF.push(f); while (n > 0) { const p = (n - 1) >> 1; if (hF[p] <= f) break; hI[n] = hI[p]; hF[n] = hF[p]; n = p } hI[n] = i; hF[n] = f }
+  function hpop() { const top = hI[0], li = hI.pop(), lf = hF.pop(), n = hI.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hF[c + 1] < hF[c]) c++; if (hF[c] >= lf) break; hI[i] = hI[c]; hF[i] = hF[c]; i = c } hI[i] = li; hF[i] = lf } return top }
+  const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  function astar(a, b) {
+    if (a < 0 || b < 0) return null; if (a === b) return [a];
+    sid++; hI.length = 0; hF.length = 0; const bx = b % NX, by = (b / NX) | 0; gS[a] = 0; stamp[a] = sid; came[a] = -1; hpush(a, 0); let n = 0;
+    while (hI.length && n++ < 80000) {
+      const c = hpop(); if (c === b) break; if (shut[c] === sid) continue; shut[c] = sid; const x = c % NX, y = (c / NX) | 0;
+      for (let q = 0; q < 8; q++) {
+        const dx = DIRS[q][0], dy = DIRS[q][1], X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= NX || Y >= NY) continue; const k = Y * NX + X; if (!walk[k] || shut[k] === sid) continue;
+        if (dx && dy && (!walk[y * NX + X] || !walk[Y * NX + x])) continue;
+        const ng = gS[c] + DIRS[q][2] * (1 + .4 * crowd[k]); if (stamp[k] !== sid || ng < gS[k]) { gS[k] = ng; stamp[k] = sid; came[k] = c; hpush(k, ng + Math.hypot(X - bx, Y - by)) }
+      }
+    }
+    if (stamp[b] !== sid) return null; const out = []; for (let c = b; c !== -1; c = came[c]) out.push(c); return out.reverse();
+  }
+  function los(x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2); for (let i = 1; i < n; i++) { const t = i / n; if (!isWalk(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false } return true }
+  function route(x0, y0, x1, y1) {
+    const p = astar(nearest(x0, y0), nearest(x1, y1)); if (!p) return null;
+    const pts = p.map(c => [wx(c), wy(c)]), out = []; let i = 0;
+    while (i < pts.length - 1) { let j = Math.min(pts.length - 1, i + 40); while (j > i + 1 && !los(pts[i][0], pts[i][1], pts[j][0], pts[j][1])) j--; out.push(pts[j]); i = j }
+    if (!out.length) out.push(pts[pts.length - 1]);
+    if (isWalk(x1, y1)) out[out.length - 1] = [x1, y1];
+    return out;
+  }
+  function standNear(list, px, py, dist, max) {
+    let n = 0; for (let k = 0; k < 18 && n < max; k++) { const a = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35, x = px + dist * Math.cos(a), y = py + dist * Math.sin(a), c = isWalk(x, y) ? cellY(y) * NX + cellX(x) : -1;
+      if (c >= 0 && crowd[c] <= 2) { list.push([x, y, Math.atan2(py - y, px - x)]); n++ } }
+  }
+  const gateOf = (x, y) => { const c = nearest(x, y); return [wx(c), wy(c)] };
+  return { Mi, F, CAMX, CAMY, proj, WG, NX, NY, CELL, walk, walk0, crowd, cellX, cellY, wx, wy, isWalk, nearest, astar, route, standNear, gateOf, block };
+}
+
+/* ---------- Cam 1, the town square ---------- */
+const K1 = Core(NP), { Mi, F, CAMX, CAMY, proj, NX, NY, walk, crowd, cellX, cellY, wx, wy, isWalk, nearest, route } = K1, CX = NP.C[0], CY = NP.C[1], CELLS = [];
+const riverY = x => -12 + 1.6 * Math.sin(x / 13);
+function groundZ(x, y) { if (Math.abs(x) < 2.1 && y > -16.6 && y < -7.4) { const u = (y + 12) / 4.6; return 1.35 * (1 - u * u) + .12 } return 0 }
+for (let c = 0; c < NX * NY; c++) if (walk[c] && crowd[c] === 0 && wy(c) > -9) { const w = Math.hypot(wx(c) - CX, wy(c) - CY) < 18 ? 3 : 1; for (let k = 0; k < w; k++) CELLS.push(c) }
+
+/* ---------- places elves like to stop ---------- */
+const SPOTS = [], SL = (() => { const M = NP.sleighM; return { x: M[0][3], y: M[1][3], c: M[0][0], s: M[1][0] } })();
+const standNear = (px, py, dist, max) => K1.standNear(SPOTS, px, py, dist, max);
+for (let az = 200; az <= 340; az += 10) { const a = az * Math.PI / 180, x = CX + 11.7 * Math.cos(a), y = CY + 11.7 * Math.sin(a); if (isWalk(x, y)) SPOTS.push([x, y, a + Math.PI]) }          // watching the tree and the skaters
+standNear(-6, -6.6, 1.9, 2); standNear(-8.6, -6.4, 1.2, 1); standNear(-14.2, 3.8, 1.9, 2); standNear(SL.x, SL.y, 3.1, 2); standNear(6, -4.4, 1.5, 1); standNear(-9.77, -2.85, 4.4, 3);
+standNear(4.7, -6.3, 1.5, 1); standNear(-4.7, -6.3, 1.5, 1);
+for (const x of [-22, -16, -11, 10, 15, 21, 26]) { const y = riverY(x) + 3.85; if (isWalk(x, y)) SPOTS.push([x, y, -Math.PI / 2]) }                                                       // leaning on the river railing
+SPOTS.push([.75, -12, 0], [-.75, -12.6, Math.PI]);                                                                                                                                        // on the bridge
+const SLEIGH_SPOTS = [[-.4, -1.7], [1.0, -1.9], [.3, -2.3], [-1.3, -1.9]].map(([lx, ly]) => { const x = SL.x + SL.c * lx - SL.s * ly, y = SL.y + SL.s * lx + SL.c * ly, c = nearest(x, y); return isWalk(x, y) ? [x, y] : [wx(c), wy(c)] });
+const gateOf = K1.gateOf;
+const EXITS = [
+  { gate: gateOf(-24.5, riverY(-24.5) + 4.6), out: [[-30, riverY(-30) + 4.6], [-39, riverY(-39) + 4.6]] },
+  { gate: gateOf(28, riverY(28) + 4.6), out: [[34, riverY(34) + 4.6], [42, riverY(42) + 4.6]] },
+  { gate: gateOf(0, -18.6), out: [[0, -25.5]] },
+];
+/* what the shared figure code needs to know about whichever camera is showing */
+const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: null, EW: 0, EH: 0, halo: null, SPOTS, EXITS, CELLS, DROPS: SLEIGH_SPOTS.map(p => [p[0], p[1], SL.x, SL.y]), route, wx, wy, carryP: .6, elfSize: 1, proj, gz: groundZ };
+let X = C1;
+
+/* ---------- pictures ---------- */
+const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
+const DY0 = NP.depthY0;
+async function loadImg(src0, raw) {
+  const src = src0 + ASSET_V;
+  for (let k = 0; k < 2; k++) { try { const r = await fetch(src); if (!r.ok) throw new Error(src); const b = await r.blob(); return await createImageBitmap(b, raw ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : undefined) } catch (e) { await new Promise(res => setTimeout(res, 700 + 900 * k)) } }
+  try { const r = await fetch(src); if (!r.ok) throw new Error(src); const b = await r.blob(); return await createImageBitmap(b, raw ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : undefined) }
+  catch (e) { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('could not load ' + src)); i.src = src }) }
+}
+function cutout(img, bx) { const c = mk(img.width, img.height), x = c.getContext('2d'), q = A.mask.width / BW; x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; if (bx) x.drawImage(A.mask, -bx[0] * q, -bx[1] * q); else x.drawImage(A.mask, 0, 0, img.width, img.height); return c }
+function lightMap(src) { const c = mk(480, 270), x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillRect(0, 0, 480, 270); x.drawImage(src, 0, 0, 480, 270); return x.getImageData(0, 0, 480, 270).data }
+function loadAll() {
+  if (loading) return loading;
+  const keys = Object.keys(FILES); let done = 0;
+  loading = Promise.all(keys.map(async k => { A[k] = await loadImg(FILES[k], k === 'depth'); done++; loadFrac = done / keys.length })).then(() => {
+    A.plateN = cutout(A.night); A.plateD = cutout(A.day); A.treeOff = cutout(A.treeoff, NP.treebox); if (LITE) bakeDusk(A.plateD, A.plateN);
+    EW = A.elves.width / 48; EH = A.elves.height / 58; TW = A.train.width / 36; THh = A.train.height / 5; DW = A.deer.width / 16; DH = A.deer.height / 48; PW = A.props.width / 20; PH = A.props.height;
+    try {
+      const c = mk(BW, BH - DY0), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(A.depth, 0, 0);
+      const d = x.getImageData(0, 0, BW, BH - DY0).data, n = BW * (BH - DY0); DEP = new Uint16Array(n); for (let i = 0; i < n; i++) DEP[i] = d[i * 4] << 8 | d[i * 4 + 1];
+      LN = lightMap(A.night); LD = lightMap(A.day); buildWater();
+    } catch (e) { DEP = null; LN = LD = null }
+    C1.DEP = DEP; C1.LN = LN; C1.LD = LD; C1.elves = A.elves; C1.EW = EW; C1.EH = EH; C1.halo = A.halo;
+    for (const k of ['night', 'day', 'treeoff', 'mask', 'depth']) { try { A[k].close && A[k].close() } catch (e) {} A[k] = null }
+    buildStatic(); ready = true; setProps();
+  });
+  loading.catch(() => { loading = null });
+  return loading;
+}
+
+/* ---------- small reusable sprites ---------- */
+const GC = [[255, 244, 214], [255, 70, 60], [255, 196, 70], [80, 255, 120], [90, 150, 255], [210, 110, 255], [255, 250, 225]];   // bulb colors: white red gold green blue purple star
+const glint = GC.map(([r, gg, b]) => { const c = mk(32, 32), x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, `rgba(${r},${gg},${b},.85)`); gr.addColorStop(.5, `rgba(${r},${gg},${b},.22)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return c });
+function blob(r, gg, b, hard) { const c = mk(64, 64), x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(hard, `rgba(${r},${gg},${b},.6)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c }
+const puffN = blob(150, 166, 196, .35), puffD = blob(250, 252, 255, .35), flake = blob(255, 255, 255, .5), warm = blob(255, 190, 110, .2);
+const starGlow = (() => { const c = mk(256, 256), x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(.12, 'rgba(255,240,190,.7)'); gr.addColorStop(.4, 'rgba(255,220,150,.16)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  x.globalCompositeOperation = 'lighter'; for (let k = 0; k < 4; k++) { x.save(); x.translate(128, 128); x.rotate(k * Math.PI / 4); const lg = x.createLinearGradient(-128, 0, 128, 0); lg.addColorStop(0, 'rgba(255,245,210,0)'); lg.addColorStop(.5, `rgba(255,245,210,${k % 2 ? .35 : .7})`); lg.addColorStop(1, 'rgba(255,245,210,0)'); x.fillStyle = lg; x.fillRect(-128, -1.6, 256, 3.2); x.restore() } return c })();
+function deerSprite(fr, col) {
+  const c = mk(104, 80), x = c.getContext('2d'); x.scale(2, 2); x.fillStyle = col; x.strokeStyle = col; x.lineCap = 'round'; x.lineJoin = 'round';
+  x.beginPath(); x.ellipse(22, 20, 11.5, 5.2, -.08, 0, TAU); x.fill();
+  x.lineWidth = 4.2; x.beginPath(); x.moveTo(30, 18); x.quadraticCurveTo(34, 14, 37, 9); x.stroke();
+  x.beginPath(); x.ellipse(39.5, 8, 4.3, 2.5, .3, 0, TAU); x.fill();
+  x.lineWidth = 1.2; x.beginPath(); x.moveTo(37, 6); x.lineTo(34, 1); x.moveTo(35.4, 3.4); x.lineTo(32, 2.6); x.moveTo(38, 6); x.lineTo(39, .5); x.moveTo(38.6, 3); x.lineTo(41.6, 1.4); x.stroke();
+  x.lineWidth = 1.5; x.beginPath(); x.moveTo(11, 18); x.lineTo(8, 16); x.stroke();
+  x.lineWidth = 2; x.beginPath();
+  if (fr) { x.moveTo(29, 23); x.lineTo(34, 27); x.lineTo(41, 26); x.moveTo(26, 24); x.lineTo(31, 29); x.lineTo(37, 30); x.moveTo(14, 23); x.lineTo(8, 27); x.lineTo(2, 26); x.moveTo(16, 24); x.lineTo(11, 29); x.lineTo(5, 30) }
+  else { x.moveTo(29, 23); x.lineTo(28, 29); x.lineTo(24, 32); x.moveTo(26, 24); x.lineTo(27, 30); x.lineTo(30, 33); x.moveTo(14, 23); x.lineTo(16, 29); x.lineTo(20, 32); x.moveTo(16, 24); x.lineTo(14, 30); x.lineTo(11, 33) }
+  x.stroke(); return c;
+}
+const deerN = [deerSprite(0, '#0c1630'), deerSprite(1, '#0c1630')], deerD = [deerSprite(0, '#5b4638'), deerSprite(1, '#5b4638')];
+
+/* ---------- sky ---------- */
+const skyN = mk(BW, 600), skyD = mk(BW, 600), clouds = mk(1024, 256), vig = mk(480, 270), twk = [];
+const AW = 384, AH = 108, aC = mk(AW, AH), aG = aC.getContext('2d'), aI = aG.createImageData(AW, AH), acc = new Float32Array(AW * AH * 3);
+const BANDS = [[.235, .26, .0042, .3, .035, 1], [.165, .2, .0061, 2.1, .03, .75], [.29, .17, .0033, 4, .025, .55]];
+let builtStatic = false;
+function buildStatic() {
+  if (builtStatic) return; builtStatic = true;
+  let x = skyN.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 600); gr.addColorStop(0, '#02040f'); gr.addColorStop(.45, '#061434'); gr.addColorStop(.76, '#123f5c'); gr.addColorStop(1, '#16506a'); x.fillStyle = gr; x.fillRect(0, 0, BW, 600);
+  for (let i = 0; i < 1500; i++) { const sx = R() * BW, sy = Math.pow(R(), 1.3) * 480, b = Math.pow(R(), 5), a = .14 + .86 * b; x.fillStyle = `rgba(${225 + R() * 30 | 0},${235 + R() * 20 | 0},255,${a})`; const s = b > .55 ? 1.9 : 1.2; x.fillRect(sx, sy, s, s);
+    if (b > .5) { x.globalAlpha = .5 * b; x.drawImage(glint[0], sx - 6, sy - 6, 13, 13); x.globalAlpha = 1; if (twk.length < 70) twk.push([sx, sy, R() * TAU, rnd(.6, 2.2)]) } }
+  x = skyD.getContext('2d'); gr = x.createLinearGradient(0, 0, 0, 600); gr.addColorStop(0, '#2466cc'); gr.addColorStop(.5, '#7fb6ea'); gr.addColorStop(.8, '#c6e4f8'); gr.addColorStop(1, '#d4ecfb'); x.fillStyle = gr; x.fillRect(0, 0, BW, 600);
+  x = clouds.getContext('2d'); for (let k = 0; k < 26; k++) { const cx = R() * 1024, cy = 40 + R() * 150, n = 5 + R() * 7 | 0; for (let j = 0; j < n; j++) { const r = 20 + R() * 46, px = cx + rnd(-90, 90), py = cy + rnd(-12, 12); x.globalAlpha = .1 + R() * .12; for (const o of [-1024, 0, 1024]) x.drawImage(puffD, px + o - r * 1.6, py - r * .55, r * 3.2, r * 1.1) } }
+  x = vig.getContext('2d'); const im = x.createImageData(480, 270); for (let j = 0; j < 270; j++) for (let i = 0; i < 480; i++) { const u = i / 480 - .5, v = (j / 270 - .5) * .5625, r2 = u * u + v * v * 1.4; im.data[(j * 480 + i) * 4 + 3] = 255 * .75 * clamp(r2 - .1, 0, 1) } x.putImageData(im, 0, 0);
+  for (let i = 3; i < aI.data.length; i += 4) aI.data[i] = 255;
+}
+let auroraT = -1; const AUR0 = R() * 900, auroraBoost = { rainbow: 0 };
+/* five colourings, each from the foot of the curtain to its top: green into violet, ice blue, pink into violet, purple, gold-green into red; green comes round most often */
+const APAL = [[.15, .5, 1, .25, .5, .95], [.05, .2, .75, .35, 1, 1], [1, .55, .35, .2, .7, 1], [.6, .35, .3, .2, 1, .9], [.7, 1, 1, .15, .15, .2]], ASEQ = [0, 1, 0, 2, 3, 0, 4];
+function aurora(t0) {          // the lights keep changing: how bright, how tall, where they hang, how fast they ripple, and what colour each curtain is
+  if (t0 - auroraT < (tier ? .14 : .066)) return; auroraT = t0; acc.fill(0); const t = t0 + AUR0, rb = auroraBoost.rainbow;
+  const sw = .5 + .5 * Math.sin(t * .047 + 1.8 * Math.sin(t * .019)), swell = .52 + .78 * sw * sw + .12 * Math.sin(t * .113 + 1) + .35 * rb, live = .6 + .9 * sw;
+  for (let b = 0; b < 3; b++) { const B = BANDS[b], ph = B[3] + t * .028 * live, hgt = B[1] * (.7 + .55 * (.5 + .5 * Math.sin(t * .037 + b * 2.1))), act = B[5] * (.5 + .5 * (.5 + .5 * Math.sin(t * .031 + b * 2.4 + Math.sin(t * .013)))) * swell * 1.15, drift = .034 * Math.sin(t * .023 + b * 2);
+    let m = rb > .01 ? t * .5 + b * 1.7 : 3.5 + 4 * Math.sin(t * .04 + b * 2.1 + 2.2 * Math.sin(t * .017 + b)); m = ((m % 7) + 7) % 7; const mi = Math.floor(m), mf = smooth((m - mi) * 1.6 - .3), PA = APAL[rb > .01 ? mi % 5 : ASEQ[mi]], PB = APAL[rb > .01 ? (mi + 1) % 5 : ASEQ[(mi + 1) % 7]];
+    const c = [0, 0, 0, 0, 0, 0]; for (let k = 0; k < 6; k++) c[k] = PA[k] + (PB[k] - PA[k]) * mf;
+    for (let x = 0; x < AW; x++) { const xs = x * 5;
+      const base = B[0] + drift + B[4] * Math.sin(xs * B[2] + ph) + B[4] * .4 * Math.sin(xs * B[2] * 2.7 + ph * 2 + t * .06);
+      let ray = .35 + .4 * (.5 + .5 * Math.sin(xs * .011 + B[3] * 3 + t * .19)) + .25 * (.5 + .27 * Math.sin(xs * .083 + B[3] * 5 - t * .8 * live) + .23 * Math.sin(xs * .19 - B[3] * 3 + t * 1.3 * live));
+      const s = Math.sin(xs * .0016 + B[3] + t * .017); ray *= (.55 + .45 * s * s) * act;
+      const y0 = Math.max(0, Math.floor((base - 2.2 * hgt) * 2 * AH)), y1 = Math.min(AH - 1, Math.ceil((base + .2 * hgt) * 2 * AH));
+      for (let y = y0; y <= y1; y++) { const dy = (base - y / AH * .5) / hgt, val = (dy >= 0 ? Math.exp(-dy * 2.6) : Math.exp(dy * 30)) * ray, tn = dy < 0 ? 0 : dy > 1 ? 1 : dy, i = (y * AW + x) * 3;
+        acc[i] += val * (c[0] + (c[1] - c[0]) * tn); acc[i + 1] += val * (c[2] + (c[3] - c[2]) * tn); acc[i + 2] += val * (c[4] + (c[5] - c[4]) * tn) } } }
+  const d = aI.data; for (let i = 0, j = 0; i < acc.length; i += 3, j += 4) { d[j] = acc[i] * 255; d[j + 1] = acc[i + 1] * 255; d[j + 2] = acc[i + 2] * 255 }
+  aG.putImageData(aI, 0, 0);
+}
+/* ---------- little happenings shared by both cameras: things that follow on a moment later, a flare of the northern lights, a gust of snow ---------- */
+const later = [], after = (sec, fn) => later.push([T + sec, fn]);
+let flareT = 0, flareA = 0, gustT = 0, gustE = 0;
+function auroraFlare() { if (flareT > 0) return false; flareT = 12; snd.chime(PENT[4], 0, 3, .028); snd.chime(PENT[7], .5, 3, .022); return true }
+function snowGust() { if (gustT > 0) return false; gustT = 8; return true }
+function starShower() { const k = 3 + Math.floor(R() * 3); for (let i = 0; i < k; i++) after(i * rnd(.35, .75), shoot); return true }
+function treeShow() { if (tree.mode) return false; tree.next = T; return true }
+function stepFx(dt) {
+  for (let i = later.length - 1; i >= 0; i--) if (T >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); try { f() } catch (e) {} }
+  if (flareT > 0) flareT = Math.max(0, flareT - dt); flareA = flareT > 0 ? Math.sin(Math.PI * (1 - flareT / 12)) : 0;
+  if (gustT > 0) gustT = Math.max(0, gustT - dt); gustE = gustT > 0 ? Math.pow(Math.sin(Math.PI * (1 - gustT / 8)), .7) : 0; snd.wb = gustE * .2;
+}
+const skyEv = []; let nextShoot = 25, nextDeer = 150;
+function drawSky(n, t, dt) {
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(skyN, 0, 0);
+  if (n > .02) {
+    g.globalCompositeOperation = 'lighter';
+    for (const s of twk) { const a = .5 + .5 * Math.sin(t * s[3] + s[2]); g.globalAlpha = a * a * .8; g.drawImage(glint[0], s[0] - 7, s[1] - 7, 15, 15) }
+    aurora(t); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.drawImage(aC, 0, 0, BW, 540);
+    g.globalCompositeOperation = 'source-over';
+  }
+  if (n < .98) {
+    g.globalAlpha = 1 - n; g.drawImage(skyD, 0, 0);
+    g.globalAlpha = (1 - n) * .9; const off = (t * 3) % 2048; g.drawImage(clouds, -off, 0, 2048, 430); g.drawImage(clouds, 2048 - off, 0, 2048, 430);
+    const k = 4 * n * (1 - n); if (k > .02) { const gr = g.createLinearGradient(0, 120, 0, 600); gr.addColorStop(0, 'rgba(255,150,90,0)'); gr.addColorStop(.58, `rgba(255,150,100,${.5 * k})`); gr.addColorStop(.83, `rgba(255,186,128,${.66 * k})`); gr.addColorStop(1, `rgba(255,196,140,${.66 * k})`); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 120, BW, 480) }
+  }
+  if (flareA > .01 && tier < 2) { g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true; g.globalAlpha = flareA * .95; g.drawImage(aC, 0, 0, BW, 540); g.globalAlpha = flareA * .55; g.drawImage(aC, -70, -24, BW + 140, 600); g.globalCompositeOperation = 'source-over' }          // a flare of the northern lights, bright enough to show in the dusky daytime too
+  g.globalAlpha = 1;
+  for (let i = skyEv.length - 1; i >= 0; i--) { const e = skyEv[i]; e.t += dt; if (e.t > e.life) { skyEv.splice(i, 1); continue }
+    if (e.k === 'star') { const u = e.t / e.life, x = e.x + e.vx * e.t, y = e.y + e.vy * e.t, a = Math.sin(Math.PI * u) * Math.min(1, n * 1.7); g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(x, y, x - e.vx * .16, y - e.vy * .16); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(180,220,255,0)'); g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - e.vx * .16, y - e.vy * .16); g.stroke(); g.globalAlpha = a; g.drawImage(glint[0], x - 9, y - 9, 18, 18); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+    else if (e.k !== 'deer') skyX(e, n, dt);
+    else { const u = e.t / e.life, im = n > .5 ? deerN : deerD;
+      for (let k = 0; k < 3; k++) { const uu = u - k * .028 * e.dir * e.dir, x = e.dir > 0 ? lerp(-90, BW + 90, uu) : lerp(BW + 90, -90, uu), y = e.y - 95 * Math.sin(Math.PI * clamp(uu, 0, 1)) + 5 * Math.sin(e.t * 5 + k), fr = (Math.floor(e.t * 5 + k * .5) & 1);
+        g.save(); g.translate(x, y); g.scale(e.dir * .62, .62); g.rotate(-.18 * Math.cos(Math.PI * clamp(uu, 0, 1))); g.drawImage(im[fr], -26, -20, 52, 40); g.restore();
+        if (k === 2 && R() < .9) e.sp.push([x - e.dir * 12, y + 4, rnd(-12, 12) - e.dir * 20, rnd(4, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]) }
+      g.globalCompositeOperation = 'lighter'; for (let j = e.sp.length - 1; j >= 0; j--) { const p = e.sp[j]; p[4] += dt; if (p[4] > p[5]) { e.sp.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; const a = 1 - p[4] / p[5]; g.globalAlpha = a * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 5, p[1] - 5, 10, 10) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' } }
+  if (n > .02 && X.halo && tier < 2) { g.globalCompositeOperation = 'screen'; g.globalAlpha = Math.min(1, n * 1.25); g.drawImage(X.halo, 0, 0, 960, 300, 0, 0, BW, 600); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+}
+function shoot() { const d = R() < .5 ? 1 : -1; skyEv.push({ k: 'star', t: 0, life: rnd(.7, 1.2), x: rnd(200, BW - 200), y: rnd(20, 170), vx: d * rnd(420, 760), vy: rnd(120, 260) }) }
+function deerFly() { if (skyEv.some(e => e.k === 'deer')) return; skyEv.push({ k: 'deer', t: 0, life: 17, dir: R() < .5 ? 1 : -1, y: rnd(205, 250), sp: [] }); snd.jingle(5, .035) }
+
+/* ---------- the big tree ---------- */
+const TB = NP.tbulbs, BU = NP.bulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length), tph = new Float32Array(TB.length);
+for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) } for (let i = 0; i < TB.length; i++) tph[i] = R() * TAU;
+const tree = { L: 1, mode: 0, t: 0, next: 22, flare: 0 };
+function treeStep(dt) {
+  tree.flare = Math.max(0, tree.flare - dt * .5);
+  if (!tree.mode) { tree.L += (1 - tree.L) * Math.min(1, dt * 1.6); if (T > tree.next) { tree.mode = 1 + Math.floor(R() * 4); tree.t = 0; snd.arp() } return }
+  tree.t += dt; const end = tree.mode === 1 ? 7.5 : tree.mode === 2 ? 10 : tree.mode === 4 ? 9.5 : 7;
+  tree.L += (.1 - tree.L) * Math.min(1, dt * 2.2);
+  if (tree.mode === 1 && tree.t > 4.3 && tree.t - dt <= 4.3) { tree.flare = 1; snd.chime(1567.98, 0, 2.4, .06); snd.chime(2093, .12, 2.2, .04) }
+  if (tree.t > end) { tree.mode = 0; tree.next = T + rnd(70, 130) }
+}
+function showBulb(i, hn) {          // returns [color index, brightness] for one tree bulb while a light show is running
+  const t = tree.t;
+  if (tree.mode === 1) { const front = (t - .8) / 3.4; if (hn > front) return null; const settle = clamp((front - hn) * 6, 0, 1); return [1 + ((Math.floor(hn * 7 + t * 1.2) % 5) + 5) % 5, settle * (.75 + .25 * Math.sin(t * 9 + tph[i]))] }
+  if (tree.mode === 2) { const ph = t / 1.6 - hn * .9, k = Math.floor(ph), f = ph - k; if (ph < 0) return null; return [[1, 3, 2, 4, 5, 0][((k % 6) + 6) % 6], Math.min(1, f * 5) * .95] }
+  if (tree.mode === 4) { const ph = hn * 9 - t * 2.3, k = Math.floor(ph), f = ph - k; return [1 + (((k % 5) + 5) % 5), Math.min(1, t * 1.5) * (.5 + .5 * Math.sin(Math.PI * f))] }          // bands of colour climbing the tree
+  const v = Math.sin(t * 7 + tph[i] * 3); return v > .2 ? [((i * 7) % 3) ? 0 : 2, (v - .2) * 1.25] : null;
+}
+function drawLights(n, t) {
+  const k = Math.min(1, .3 + .95 * n); g.globalCompositeOperation = 'lighter';
+  const th_ = .88 - .7 * shimE; for (let i = 0; i < BU.length; i++) { const v = Math.sin(t * bsp[i] * (1 + 2 * shimE) + bph[i]); if (v < th_) continue; const b = BU[i], a = (v - th_) / (1 - th_), r = 2.6 + b[3] * 1.5; g.globalAlpha = a * a * .85 * k; g.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+  const show = tree.mode && n > .3, dim = 1 - tree.L;
+  for (let i = 0; i < TB.length; i++) { const b = TB[i]; let ci = b[2], a = 0; const v = Math.sin(t * (1.1 + (i % 7) * .23) + tph[i]); if (v > .8) a = (v - .8) * 5 * .8;
+    if (show) { const s = showBulb(i, b[4]); if (s) { ci = s[0]; a = Math.max(a * .3, s[1] * dim * 1.15) } else a *= .25 }
+    if (a < .03) continue; const r = (show ? 4.1 : 3.4) + b[3] * 1.6; g.globalAlpha = Math.min(.9, a) * k; g.drawImage(glint[ci], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+  const sx = NP.star[0], sy = NP.star[1], fl = tree.flare, rs = 30 + 5 * Math.sin(t * 1.7) + 150 * fl * fl;
+  g.globalAlpha = (.34 + .1 * Math.sin(t * 2.3) + .6 * fl) * k; g.save(); g.translate(sx, sy); g.rotate(t * .05); g.drawImage(starGlow, -rs, -rs, 2 * rs, 2 * rs); g.restore();
+  for (let i = 0; i < NP.lamps.length; i++) { const l = NP.lamps[i], r = l[2] * 1.5; g.globalAlpha = (.1 + .035 * Math.sin(t * 5.3 + i * 2.1) + .02 * Math.sin(t * 13.7 + i)) * n; g.drawImage(warm, l[0] - r, l[1] - r, 2 * r, 2 * r) }
+  for (let i = 0; i < NP.water.length; i++) { const w = NP.water[i], v = Math.sin(t * (1 + (i % 5) * .3) + i * 1.7); if (v < .3) continue; g.globalAlpha = (v - .3) * .55 * (.5 + .5 * n); const x = w[0] + 4 * Math.sin(t * .6 + i); g.drawImage(glint[i % 3 ? 0 : 4], x - 7, w[1] - 2, 14, 4) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- elves, skaters and the toy train ---------- */
+const SCS = [240, 440].map(w => { const c = mk(w, w), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x] });
+const MC = mk(440, 440), MX = MC.getContext('2d'), MI = MX.createImageData(440, 440);
+/* tablets and TVs: figures are drawn straight from the sheet. At night a darker copy of the sheet is used instead of lighting each figure by itself. */
+const dusk = new Map();
+function nightSheet(img, n) {
+  if (n < .78) { if (dusk.size && n < .7) { for (const c of dusk.values()) c.width = 0; dusk.clear() } return img }
+  let c = dusk.get(img); if (!c) { c = mk(img.width, img.height); const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = .27; x.fillStyle = 'rgb(26,32,56)'; x.fillRect(0, 0, c.width, c.height); dusk.set(img, c) }
+  return c;
+}
+const elves = [], skaters = [], cars = [], acts = [], visitors = []; let tprops = [], nextVisit = 1e9;
+/* named places in the town square where the story file may put something down */
+const SLOT1 = { 'west-yard': [-18, 1], 'west-lane': [-16.5, -4.5], 'far-west': [-31, -1.5], 'east-yard': [21.5, -2], 'east-lane': [25.5, -4.5], 'far-east': [30, -1], 'by-the-sleigh': [18.5, -1] };
+function setProps() {
+  if (!ready) return;
+  if (!DSP1) DSP1 = decorPlan(C1, K1, SLEIGH_SPOTS[0], EXITS.map(e => [e.gate[0], e.gate[1], 4.5]).concat(SPOTS.map(s_ => [s_[0], s_[1], 1.8]), SLEIGH_SPOTS.map(s_ => [s_[0], s_[1], 3.2]), [[SL.x, SL.y, 6.5], [CX, CY, 13]]), [[19.5, 32, -6, 3.5], [-25, -15.5, -6.8, 1.5]], 1225, 5.5);
+  tprops = buildProps(K1, STORY.town.props, SLOT1); addDecor(tprops, DSP1, 0); hillT = hillDecor(C1, NPXD.townSpots, 2, 0); K1.block(tprops.map(q => [q.x, q.y, q.br]).concat(STALLB)); if (stable) stable.setProps();
+}
+function light(a, n) {
+  const P = a.P, i = (clamp((P.y + 3) >> 2, 0, 269) * 480 + clamp(P.x >> 2, 0, 479)) * 4; let r, gg, b;
+  const LN = X.LN, LD = X.LD;
+  if (LN) { r = lerp(LD[i], LN[i], n); gg = lerp(LD[i + 1], LN[i + 1], n); b = lerp(LD[i + 2], LN[i + 2], n) } else { r = lerp(235, 80, n); gg = lerp(238, 90, n); b = lerp(245, 130, n) }
+  let m = clamp(.36 + 1.0 * (.3 * r + .59 * gg + .11 * b) / 255, .4, .96);
+  if (a.air > 0) { const k = clamp(a.air / 5, 0, 1); m = lerp(m, Math.max(m, .78), k); r = lerp(r, 200, k); gg = lerp(gg, 210, k); b = lerp(b, 240, k) }
+  if (a.tm < 0) { a.tm = m; a.tr = r; a.tg = gg; a.tb = b } else { a.tm += (m - a.tm) * .1; a.tr += (r - a.tr) * .1; a.tg += (gg - a.tg) * .1; a.tb += (b - a.tb) * .1 }
+}
+function blit(img, sx, sy, sw, sh, a, ppm, anchor, mul, n, shw) {
+  const DEP = X.DEP, DY0 = X.DY0, P = a.P, k = P.s / ppm * mul, dw = sw * k, dh = sh * k, dx = P.x - dw / 2, dy = P.y - dh * anchor;
+  a.vz = 1; if (P.d < 8 || dx > BW || dy > BH || dx + dw < 0 || dy + dh < 0 || dw > 320 || dh > 320) return;
+  const ox = Math.floor(dx), oy = Math.floor(dy), iw = Math.ceil(dw) + 2, ih = Math.ceil(dh) + 2, dv = (P.d - .45) / 1500 * 65535;
+  let hid = 0, tot = 0;
+  if (DEP) { const x0 = Math.max(0, ox), y0 = Math.max(DY0, oy), x1 = Math.min(BW, ox + iw), y1 = Math.min(BH, oy + ih); for (let y = y0; y < y1; y += 2) { const row = (y - DY0) * BW; for (let x = x0; x < x1; x += 2) { tot++; if (DEP[row + x] < dv) hid++ } } if (tot && hid === tot) return }
+  a.vz = tot ? hid / tot : 0;
+  if (a.G) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) * clamp(1 - a.air / 7, 0, 1) + ')'; g.beginPath(); g.ellipse(a.G.x, a.G.y, a.G.s * shw * mul, a.G.s * .12 * mul, 0, 0, TAU); g.fill() }
+  else if (shw > 0 && (!hid || hid < tot * .6)) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y, P.s * shw * mul, P.s * .12 * mul, 0, 0, TAU); g.fill() }
+  if (LITE) { img = nightSheet(img, n); if (!hid) { if (a.fade < 1) g.globalAlpha = a.fade; g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.globalAlpha = 1; return } }
+  const W2 = Math.ceil(iw * Q), H2 = Math.ceil(ih * Q), sc = SCS[W2 > 238 || H2 > 238 ? 1 : 0], SC = sc[0], S = sc[1];
+  S.setTransform(1, 0, 0, 1, 0, 0); S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1; S.clearRect(0, 0, W2 + 2, H2 + 2); S.setTransform(Q, 0, 0, Q, 0, 0); S.drawImage(img, sx, sy, sw, sh, dx - ox, dy - oy, dw, dh);
+  if (!LITE) { light(a, n); S.globalCompositeOperation = 'source-atop'; S.globalAlpha = 1 - a.tm; S.fillStyle = 'rgb(' + (a.tr * .3 | 0) + ',' + (a.tg * .32 | 0) + ',' + (a.tb * .38 | 0) + ')'; S.fillRect(0, 0, iw, ih) }
+  if (hid) {          // hide the part that is behind a wall, a tree or a post
+    const ms = LITE ? 1 : Q, mw = Math.min(440, Math.ceil(iw * ms)), mh = Math.min(440, Math.ceil(ih * ms)), p = MI.data;
+    for (let y2 = 0; y2 < mh; y2++) { const ly = oy + Math.floor(y2 / ms), ok = ly >= DY0 && ly < BH, row = (ly - DY0) * BW; let j = y2 * 1760 + 3; for (let x2 = 0; x2 < mw; x2++, j += 4) { const lx = ox + Math.floor(x2 / ms); p[j] = ok && lx >= 0 && lx < BW && DEP[row + lx] < dv ? 0 : 255 } }
+    MX.putImageData(MI, 0, 0, 0, 0, mw, mh); S.setTransform(1, 0, 0, 1, 0, 0); S.globalCompositeOperation = 'destination-in'; S.globalAlpha = 1; S.imageSmoothingEnabled = LITE; S.drawImage(MC, 0, 0, mw, mh, 0, 0, mw * Q / ms, mh * Q / ms); S.imageSmoothingEnabled = true }
+  if (a.fade < 1) g.globalAlpha = a.fade; g.drawImage(SC, 0, 0, W2, H2, ox, oy, W2 / Q, H2 / Q); g.globalAlpha = 1;
+}
+const facing = a => a.h - (Math.atan2(a.y - X.CAMY, a.x - X.CAMX) - Math.PI / 2);
+const dir16 = a => ((Math.round((facing(a) + Math.PI / 2) / (Math.PI / 8)) % 16) + 16) % 16;
+const ELF_STRIDE = .763, DEER_STRIDE = .84;
+/* Small rendered pieces (bits.webp: 17 cells of 192 px at 120 px to the metre, the ground or water line 60% of the way down; ladder.webp: one tall cell).
+   They are built and lit in 3D like everything else; here each one takes the light of the spot where it is, then is turned and scaled into place. */
+const BITK = { sealR: 0, sealC: 1, sealUp: 2, sealSwim: 3, sealDive: 4, sealTail: 5, fish: 6, parcel: 8, carrot: 11, mug: 14, swag: 15 }, BS = 192, BPM = 120;
+const bitC = mk(BS, BS), bitX = bitC.getContext('2d'), bitL = { P: {}, tm: -1, tr: 0, tg: 0, tb: 0 }, ladC = mk(64, 352), ladX = ladC.getContext('2d'); let bitsF = null;
+function bitTint(x_, cw, ch, px, py, n, L_) { const a = L_ || bitL; a.P.x = px; a.P.y = py; a.tm = -1; light(a, n); x_.globalCompositeOperation = 'source-atop'; x_.globalAlpha = 1 - a.tm; x_.fillStyle = 'rgb(' + (a.tr * .3 | 0) + ',' + (a.tg * .32 | 0) + ',' + (a.tb * .38 | 0) + ')'; x_.fillRect(0, 0, cw, ch); x_.globalCompositeOperation = 'source-over'; x_.globalAlpha = 1 }
+/* the second sheet of rendered pieces: a snowy owl in four wing beats, the gift balloon, a snow hare in three poses, the giant snowball turning, a sky lantern */
+const BITK2 = { owl: 0, bal: 4, hare: 5, sball: 8, lant: 16 }, BS2 = 288, BPM2 = 180, bit2C = mk(BS2, BS2), bit2X = bit2C.getContext('2d');
+function bitAny(img, bs, bpm, k, x, y, ppm, rot, n, alpha, flip, ay, sky) {          // sky >= 0: a thing in the air, dimmed by that much at night; otherwise it takes the light of the ground it stands on
+  if (!img) return false; bit2X.globalCompositeOperation = 'source-over'; bit2X.globalAlpha = 1; bit2X.clearRect(0, 0, BS2, BS2); bit2X.drawImage(img, k * bs, 0, bs, bs, 0, 0, bs, bs);
+  if (sky >= 0) { if (sky > 0) { bit2X.globalCompositeOperation = 'source-atop'; bit2X.globalAlpha = sky; bit2X.fillStyle = 'rgb(8,14,40)'; bit2X.fillRect(0, 0, bs, bs); bit2X.globalCompositeOperation = 'source-over'; bit2X.globalAlpha = 1 } } else bitTint(bit2X, bs, bs, x, y, n);
+  const sc = ppm / bpm; g.save(); g.translate(x, y); g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.globalAlpha = alpha; g.drawImage(bit2C, 0, 0, bs, bs, -bs / 2, -bs * ay, bs, bs); g.restore(); g.globalAlpha = 1; return true;
+}
+const bit2Draw = (k, x, y, ppm, rot, n, alpha, flip, ay, sky) => bitAny(A.bits2, BS2, BPM2, k, x, y, ppm, rot, n, alpha, flip, ay, sky === undefined ? -1 : sky);
+function bitDraw(k, x, y, ppm, rot, n, alpha, flip, ay) {          // (x, y) is where the point of the cell `ay` of the way down its middle goes
+  if (!A.bits) return; bitX.clearRect(0, 0, BS, BS); bitX.drawImage(A.bits, k * BS, 0, BS, BS, 0, 0, BS, BS); bitTint(bitX, BS, BS, x, y, n);
+  const sc = ppm / BPM; g.save(); g.translate(x, y); g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.globalAlpha = alpha; g.drawImage(bitC, -BS / 2, -BS * ay); g.restore(); g.globalAlpha = 1;
+}
+function bitsFlipped() { if (!bitsF && A.bits) { bitsF = mk(A.bits.width, A.bits.height); const x_ = bitsF.getContext('2d'); for (let k = 0; k * BS < A.bits.width; k++) { x_.save(); x_.translate((k + 1) * BS, 0); x_.scale(-1, 1); x_.drawImage(A.bits, k * BS, 0, BS, BS, 0, 0, BS, BS); x_.restore() } } return bitsF }
+/* the moves of a snowball fight and the parcel lift (elves2.webp: for each of 5 outfits, 7 poses in 16 directions) */
+const POSE_E = { scoop: 0, pack: 1, wind: 2, throw: 3, duck: 4, flinch: 5, lift: 6 };
+function drawElf(e, n) {
+  const d = dir16(e), o = e.o; let idx;
+  if (e.pose2 && e.state !== 'walk' && e.kind !== 'skate' && A.elves2) { const i2 = (o % 5) * 112 + POSE_E[e.pose2] * 16 + d, w = A.elves2.width / 48, h = A.elves2.height / 12; blit(A.elves2, (i2 % 48) * w, Math.floor(i2 / 48) * h, w, h, e, w * .75, .86, X.elfSize, n, .26); return }
+  if (e.kind === 'skate') idx = 2256 + o * 96 + d * 6 + (Math.floor(e.ph / 1.25 * 6) % 6);
+  else if (e.state === 'walk') idx = (e.carry ? 960 : 0) + o * 192 + d * 12 + (Math.floor(e.dist / (ELF_STRIDE * X.elfSize) * 12) % 12);
+  else if (e.wave) idx = 1616 + o * 64 + d * 4 + (Math.floor(T * 5 + e.seed) & 3);
+  else if (e.carry) idx = 2736 + o * 16 + d;
+  else if (e.talk) idx = 1936 + o * 64 + d * 4 + (Math.floor(T * 3.4 + e.seed) & 3);
+  else idx = 1536 + o * 16 + d;
+  blit(X.elves, (idx % 48) * X.EW, Math.floor(idx / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, .26);
+}
+/* ---------- small signs of life: breath in the cold air, and footprints that slowly fill with snow ---------- */
+const breaths = [], prints = [], LP = {};
+function life(list, dt) {
+  const maxP = LITE ? 180 : 520, DEP = X.DEP, DY0 = X.DY0;
+  for (const a of list) {
+    const k = a.kind; if (k !== 'elf' && k !== 'deer' && k !== 'santa' && k !== 'skate') continue; const deer = k === 'deer', sc = deer ? a.sc : k === 'santa' ? SANTA_SIZE : 1, gz = X.gz ? X.gz(a.x, a.y) : 0, ch = Math.cos(a.h), sh = Math.sin(a.h);
+    a.bt = (a.bt === undefined ? rnd(0, 3.5) : a.bt) - dt;
+    if (a.bt <= 0) { a.bt = rnd(2.6, 4.6) * (a.state === 'walk' ? .7 : 1); if (!(a.vz > .35) && !(a.air > 1) && breaths.length < (tier ? 20 : 60)) {          // a little cloud at the mouth
+        const fw = deer ? .95 * sc : k === 'santa' ? .3 : .13, hz = deer ? (a.pose === 'sleep' ? .24 : a.pose === 'lie' ? 1.0 : a.pose ? 1.3 : a.graze && a.state !== 'walk' ? .32 : 1.52) * sc : k === 'santa' ? 2.0 : .98;
+        breaths.push({ x: a.x + ch * fw, y: a.y + sh * fw, z: gz + hz, vx: ch * .22 + wind * .25, vy: sh * .22, t: 0, k: deer ? 1.5 * sc : k === 'santa' ? 1.5 : 1 }) } }
+    if (k === 'skate' || tier > 1 || a.air > 0 || a.state !== 'walk') { a.fd = a.dist; continue }
+    if (a.fd === undefined || a.dist < a.fd) a.fd = a.dist; const step = deer ? .42 * sc : k === 'santa' ? .6 : .38;
+    if (a.dist - a.fd >= step) { a.fd = a.dist; a.fs = !a.fs; const w = (deer ? .16 * sc : k === 'santa' ? .12 : .07) * (a.fs ? 1 : -1), r = deer ? .055 * sc : k === 'santa' ? .085 : .05;
+      for (const off of deer ? [.45 * sc, -.45 * sc] : [0]) { const x = a.x + ch * off - sh * w, y = a.y + sh * off + ch * w; X.proj(x, y, X.gz ? X.gz(x, y) : 0, LP); const px = Math.round(LP.x), py = Math.round(LP.y);
+        if (px < 0 || px >= BW || py < DY0 || py >= BH || (DEP && DEP[(py - DY0) * BW + px] < (LP.d - .5) / 1500 * 65535)) continue;          // only where the ground itself is in view
+        prints.push({ x: LP.x, y: LP.y, r: Math.max(1.1, LP.s * r * 1.2), t: T }); if (prints.length > maxP) prints.shift() } }
+  }
+}
+function drawPrints(n) {
+  while (prints.length && T - prints[0].t > 50) prints.shift(); if (!prints.length) return; const c = n > .6 ? '10,18,46' : '40,58,96';
+  for (let b = 0; b < 4; b++) { g.fillStyle = 'rgba(' + c + ',' + (.08 + .075 * b) + ')'; g.beginPath(); let any = false;
+    for (const p of prints) { const age = (T - p.t) / 50; if (Math.min(3, Math.floor((1 - age) * 4)) !== b) continue; any = true; g.moveTo(p.x + p.r, p.y); g.ellipse(p.x, p.y, p.r, p.r * .55, 0, 0, TAU) } if (any) g.fill() }
+}
+function drawBreaths(dt, n) {
+  for (let i = breaths.length - 1; i >= 0; i--) { const b = breaths[i]; b.t += dt; if (b.t > 1.5) { breaths.splice(i, 1); continue } const u = b.t / 1.5; b.x += b.vx * dt; b.y += b.vy * dt; b.z += .28 * dt;
+    X.proj(b.x, b.y, b.z, LP); const r = LP.s * (.07 + .26 * u) * b.k; g.globalAlpha = (.3 + .12 * n) * (1 - u) * Math.min(1, u * 8); g.drawImage(flake, LP.x - r, LP.y - r, 2 * r, 2 * r) }
+  g.globalAlpha = 1;
+}
+function giveWay(list, ok, dt) {          // a walking reindeer is nudged sideways off any other that is too close, as long as the ground there is walkable
+  for (const a of list) { if (a.state !== 'walk' || a.air > 0) continue;
+    for (const b of list) { if (b === a || b.state === 'gone' || b.state === 'wait' || b.air > 0) continue; const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy), lim = (a.parent === b || b.parent === a || a.lead === b || b.lead === a) ? .9 : 1.5;
+      if (d < lim && d > .01) { const f = (lim - d) * 1.6 * dt, x = a.x + dx / d * f, y = a.y + dy / d * f; if (ok(x, y)) { a.x = x; a.y = y } } } }
+}
+/* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
+const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
+function drawDeer(d, n) { if (d.pose && d.state === 'idle' && !d.air && A.deer2) { const idx = d.v * 80 + POSE2[d.pose] + dir16(d), w = A.deer2.width / 16, h = A.deer2.height / 20, down = d.pose === 'lie' || d.pose === 'sleep';
+    blit(A.deer2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .013 * Math.sin(T * 1.2 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
+  const k = dir16(d), local = d.state === 'walk' || d.air ? k * 8 + (Math.floor(d.dist / (DEER_STRIDE * d.sc) * 8) % 8) : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = d.v * 192 + local; blit(A.deer, (idx % 16) * DW, Math.floor(idx / 16) * DH, DW, DH, d, DW / 3.4, .8, d.sc, n, .62) }
+/* props the story file can put down: [cell on the sheet, shadow half-width in metres, how much ground it closes off] */
+const PROPK = { snowman: [0, .45, .6], haybales: [1, .95, 1.0], carrots: [2, .7, .8], sled: [3, .75, .9], gifts: [4, .7, .8], minitree: [5, .55, .7], lantern: [6, .15, .3], snowfort: [7, 1.3, 1.4], igloo: [8, 1.1, 1.3], buckets: [9, .45, .6], bellarch: [10, 0, 0], cocoa: [11, .7, .8] };
+function drawProp(p, n) {          // grow < 1: only the lower part shows yet (a snowman being built)
+  if (p.grow >= 1) { blit(A.props, p.k * PW, 0, PW, PH, p, PW / 3.4, .8, p.sc, n, p.shw); return } if (p.grow <= 0) return;
+  const cut = Math.round(PH * (.17 + (1 - p.grow) * .63)), sh = PH - cut; blit(A.props, p.k * PW, cut, PW, sh, p, PW / 3.4, (.8 * PH - cut) / sh, p.sc, n, p.shw);
+}
+function buildProps(K, list, slots) {          // only at named places that were checked by eye, at most four to a camera
+  const out = [], bl = []; K.block([]);
+  for (const q of list) { if (out.length >= 4 || !q || !PROPK[q.k] || !slots[q.at]) continue; const s = slots[q.at], k = PROPK[q.k], sc = num(q.s, .7, 1.3, 1); let x = s[0], y = s[1];
+    if (!K.isWalk(x, y)) { const c = K.nearest(x, y); if (c < 0 || Math.hypot(K.wx(c) - x, K.wy(c) - y) > 2) continue; x = K.wx(c); y = K.wy(c) }
+    if (out.some(o => Math.hypot(o.x - x, o.y - y) < 2.2)) continue;
+    out.push({ kind: 'prop', P: {}, draw: drawProp, k: k[0], sc, shw: k[1], br: k[2] * sc, grow: 1, x, y, tm: -1, tr: 0, tg: 0, tb: 0 }) }
+  K.block(out.map(p => [p.x, p.y, p.br])); return out;
+}
+function drawCar(c, n) { const col = ((Math.round(facing(c) / (Math.PI / 18)) % 36) + 36) % 36; blit(A.train, col * TW, c.row * THh, TW, THh, c, 36, .8, 1, n, .55) }
+
+/* ---------- Advent: every day until Christmas there are more lights and more decorations. All of it is worked out ahead of time and switched on by the date. ---------- */
+Object.assign(PROPK, { canes: [12, .9, .9], gifttower: [13, .55, .6], starpole: [14, .25, .35], wreathstand: [15, .5, .55], toys: [16, .7, .8], lightarch: [17, 0, 0], snowfamily: [18, 1.0, 1.1], lanternrow: [19, .9, .5] });
+const EDK = ['minitree', 'lanternrow', 'gifttower', 'canes', 'wreathstand', 'toys', 'starpole', 'snowfamily', 'minitree', 'gifttower', 'lanternrow', 'canes', 'starpole', 'wreathstand', 'toys', 'minitree', 'snowfamily', 'lanternrow'];
+const HLK = ['starpole', 'minitree', 'lightarch', 'canes', 'snowfamily', 'minitree', 'starpole', 'gifttower', 'lightarch', 'minitree', 'canes', 'starpole', 'wreathstand', 'minitree', 'lightarch', 'snowfamily', 'starpole', 'minitree'];
+const DGLOW = { minitree: 1, starpole: 1, lanternrow: 1, lightarch: 1, lantern: 1, canes: .45, wreathstand: .6 };
+const xday = d => { const m = d.getMonth(), q = d.getDate(); return m === 11 ? q : m === 0 && q <= 6 ? 31 : 0 };          // the December date; the first days of January still show everything
+let XD = xday(now()); const NPXD = window.NPX || {}, xseen = {};
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+/* the added lights of one camera: [x, y, colour, size, day, group], in day order. The lit ones are kept on a picture of their own, so drawing them costs one picture and a few twinkles. */
+function XLights(rows) {
+  const c = mk(BW, BH), x = c.getContext('2d'), lit = new Uint8Array(rows.length); let nf = 0, nt = 0, order = null, done = 0, rev = 0;
+  function paint(i) { const b = rows[i], r = 2.4 + b[3] * 1.4; lit[i] = 1; x.globalAlpha = .95; x.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+  const me = { pending: false,
+    setDay(d, fresh) { x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, BW, BH); x.globalCompositeOperation = 'lighter'; lit.fill(0); order = null; let i = 0; for (; i < rows.length && rows[i][4] < d; i++) paint(i); nf = i; for (; i < rows.length && rows[i][4] <= d; i++) if (!fresh) paint(i); nt = i; me.pending = !!fresh && nt > nf },
+    start() { if (!me.pending) return false; me.pending = false; order = []; for (let i = nf; i < nt; i++) order.push(i); order.sort((a, b) => rows[a][0] - rows[b][0]); done = 0; rev = 0; return true },          // today's new lights come on in a sweep from left to right
+    step(dt, sp) { if (!order) return; rev += dt; const want = Math.min(order.length, Math.ceil(order.length * rev / 7)); while (done < want) { const i = order[done++]; paint(i); if (sp && R() < .45) sp.push([rows[i][0], rows[i][1], rnd(-22, 22), rnd(-34, 6), 0, rnd(.5, 1.1), rows[i][2] % 7]) }
+      if (done >= order.length) { order = null; snd.chime(PENT[8], 0, 2.6, .05); snd.chime(PENT[5], .15, 2.6, .04) } },
+    draw(n, t) { if (!nt) return; const k = Math.min(1, .5 + .75 * n), st = tier > 1 ? 3 : 1; g.globalCompositeOperation = 'lighter'; g.globalAlpha = k * (1 - .45 * shimE * (.5 + .5 * Math.sin(t * 5))); g.drawImage(c, 0, 0, BW, BH); const th_ = .82 - .75 * shimE;
+      for (let i = 0; i < nt; i += st) { if (!lit[i]) continue; const v = Math.sin(t * (1.1 + (i % 7) * .23) * (1 + 2.5 * shimE) + i * 1.3); if (v < th_) continue; const b = rows[i], r = 3.4 + b[3] * 1.9; g.globalAlpha = (v - th_) / (1 - th_) * .9 * k; g.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }, get busy() { return !!order }, get span() { return [rows, nt] }, get count() { let q = 0; for (let i = 0; i < nt; i++) q += lit[i]; return q } };
+  return me;
+}
+/* eighteen places at the edges of the walking ground for a decoration each: in view, out of everyone's way, well apart, and never closing off a way through */
+function decorPlan(c, K, home, avoid, zones, seed, gap) {
+  const rr = mulberry(seed), cand = [], out = [], NXg = K.NX, NYg = K.NY, w0 = K.walk0;
+  for (let q = 0; q < NXg * NYg; q++) { if (!w0[q]) continue; const ci = q % NXg, cj = (q / NXg) | 0; let e = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X_ = ci + dx, Y_ = cj + dy; if (X_ < 0 || Y_ < 0 || X_ >= NXg || Y_ >= NYg || !w0[Y_ * NXg + X_]) e++ }
+    if (e < 2 || e > 5) continue; const x = K.wx(q), y = K.wy(q);
+    if (avoid.some(a => Math.hypot(a[0] - x, a[1] - y) < a[2]) || zones.some(z => x >= z[0] - 2 && x <= z[1] + 2 && y >= z[2] - 2 && y <= z[3] + 2)) continue;
+    if (!seenAt(c, x, y, .1) || !seenAt(c, x, y, 1.7) || !seenAt(c, x - .9, y, .8) || !seenAt(c, x + .9, y, .8)) continue; cand.push([x, y, rr()]) }
+  cand.sort((a, b) => a[2] - b[2]);
+  for (const q of cand) { if (out.length >= 18) break; if (out.some(o => Math.hypot(o[0] - q[0], o[1] - q[1]) < gap)) continue;
+    K.block(out.concat([q]).map(o => [o[0], o[1], 1.15])); if (c.EXITS.every(ex => K.route(home[0], home[1], ex.gate[0], ex.gate[1])) && c.DROPS.every(d => K.route(home[0], home[1], d[0], d[1])) && c.SPOTS.every((s_, i) => i % 3 || K.route(home[0], home[1], s_[0], s_[1]))) out.push([q[0], q[1]]) }
+  K.block([]); return out;
+}
+const mkDecor = (kind, x, y, z, sc, fresh) => { const k = PROPK[kind]; return { kind: 'prop', decor: true, name: kind, P: {}, draw: drawProp, k: k[0], sc, shw: k[1], br: k[2] * sc, grow: fresh ? 0 : 1, fresh, glow: DGLOW[kind] || 0, x, y, z, tm: -1, tr: 0, tg: 0, tb: 0 } };
+function addDecor(list, spots, cam) {          // one more at the edge of the ground for every day so far
+  for (let d = 7; d <= Math.min(XD, 24); d++) { const s_ = spots[d - 7]; if (!s_ || list.some(p => Math.hypot(p.x - s_[0], p.y - s_[1]) < 2.4)) continue; list.push(mkDecor(EDK[d - 7], s_[0], s_[1], undefined, 1, false)) }
+}
+function hillDecor(c, spots, per, cam) {          // and bigger ones out on the hills, among the cottages and the trees
+  const out = [], o = {}; if (!spots) return out;
+  for (let d = 7; d <= Math.min(XD, 24); d++) for (let j = 0; j < per; j++) { const i = (d - 7) * per + j, s_ = spots[i]; if (!s_) continue; c.proj(s_[0], s_[1], s_[2], o); out.push(mkDecor(HLK[(i * 5 + 3) % HLK.length], s_[0], s_[1], s_[2], clamp(21 / o.s, 1.2, 2.7), false)) }
+  return out;
+}
+function stepDecor(lists, dt, sp) { for (const L of lists) for (const p of L) if (p.growing) { p.grow = Math.min(1, p.grow + dt / 4); if (p.grow >= 1) { p.growing = false; p.fresh = false; if (sp && p.P.s) for (let k = 0; k < 12; k++) sp.push([p.P.x + rnd(-1, 1) * p.P.s * p.sc * .8, p.P.y - R() * p.P.s * p.sc * 2, rnd(-24, 24), rnd(-30, 8), 0, rnd(.6, 1.3), R() < .5 ? 2 : 0]) } } }
+function growDecor(lists) { let any = false; for (const L of lists) for (const p of L) if (p.fresh && p.grow < 1) { p.growing = true; any = true } return any }
+function decorGlow(lists, n, t) {          // the lit ones glow and twinkle once it is dark enough
+  if (n < .3) return; g.globalCompositeOperation = 'lighter'; const k = Math.min(1, (n - .3) * 2.2);
+  for (const L of lists) for (let i = 0; i < L.length; i++) { const p = L[i]; if (!p.glow || p.grow < 1 || !p.P.s || p.hid) continue; const u = p.P.s * p.sc, r = u * 1.5; g.globalAlpha = .2 * p.glow * k; g.drawImage(warm, p.P.x - r, p.P.y - u * 1.2 - r, 2 * r, 2 * r);
+    for (let j = 0; j < 5; j++) { const v = Math.sin(t * (1.6 + j * .37) + i * 2.1 + j * 1.7); if (v < .1) continue; const h1 = ((i * 53 + j * 97) % 100) / 100, h2 = ((i * 31 + j * 71) % 100) / 100, q = Math.max(3, u * .22); g.globalAlpha = v * .8 * p.glow * k; g.drawImage(glint[(i + j * 2) % 6], p.P.x + (h1 - .5) * u * 1.3 - q, p.P.y - u * (.25 + 1.75 * h2) - q, 2 * q, 2 * q) } }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+let DSP1 = null, hillT = [], xrevAt = 1e9; const xlT = XLights(NPXD.town || []);
+const turn = (e, target, dt) => { const d = Math.atan2(Math.sin(target - e.h), Math.cos(target - e.h)), m = 6 * dt; e.h += clamp(d, -m, m) };
+function go(e, path) { e.path = path; e.pi = 0; e.state = 'walk' }
+function choose(e) {
+  e.leaving = false; e.wave = false; e.talk = false; e.face = null; if (e.spot) { e.spot.busy = false; e.spot = null } let tx, ty, dur = rnd(3, 9); const r = R();
+  if (e.carry) { const s = pick(X.DROPS); tx = s[0] + rnd(-.25, .25); ty = s[1] + rnd(-.2, .2); e.face = Math.atan2(s[3] - ty, s[2] - tx); dur = rnd(2, 3.5); e.drop = true }
+  else if (r < .15) { const ex = pick(X.EXITS), p = X.route(e.x, e.y, ex.gate[0], ex.gate[1]); if (p) { for (const q of ex.out) p.push(q); e.leaving = true; go(e, p); return } }
+  else if (r < .62) { const s = pick(X.SPOTS); if (!s.busy) { s.busy = true; e.spot = s; tx = s[0] + rnd(-.25, .25); ty = s[1] + rnd(-.25, .25); e.face = s[2]; dur = rnd(5, 15) } }
+  if (tx === undefined) { const c = pick(X.CELLS); tx = X.wx(c) + rnd(-.2, .2); ty = X.wy(c) + rnd(-.2, .2); dur = rnd(1.5, 6); if (R() < .22) { e.waveNext = true; dur = rnd(3.2, 5) } }
+  const p = X.route(e.x, e.y, tx, ty); if (!p) { e.state = 'idle'; e.t = rnd(1, 3); return } e.dur = dur; go(e, p);
+}
+function spawn(e) {
+  const ex = pick(X.EXITS), o = ex.out; e.o = Math.floor(R() * 5); e.carry = e.o < 3 && R() < X.carryP;
+  e.x = o[o.length - 1][0]; e.y = o[o.length - 1][1]; e.v = e.carry ? rnd(.72, .9) : rnd(.8, 1.2); e.sp = e.v * .6; e.talk = false; e.tm = -1; e.drop = false; e.wave = false; e.waveNext = false; e.leaving = false; e.dur = .05; e.face = null; if (e.spot) { e.spot.busy = false; e.spot = null }
+  const p = []; for (let i = o.length - 2; i >= 0; i--) p.push(o[i]); p.push(ex.gate); e.h = Math.atan2(p[0][1] - e.y, p[0][0] - e.x); go(e, p);
+}
+function stepElf(e, dt) {
+  if (e.state === 'gone') { e.t -= dt; if (e.t <= 0) { if (e.q && e.launch) e.launch(e); else spawn(e) } return }
+  if (e.state === 'idle') { e.t -= dt; if (e.face !== null) turn(e, e.face, dt); if (e.t <= 0) { if (e.drop) { e.carry = false; e.drop = false } choose(e) } return }
+  const wp = e.path[e.pi], dx = wp[0] - e.x, dy = wp[1] - e.y, d = Math.hypot(dx, dy), last = e.pi === e.path.length - 1, want = Math.atan2(dy, dx);
+  const err = Math.abs(Math.atan2(Math.sin(want - e.h), Math.cos(want - e.h)));
+  const target = e.v * Math.max(.3, Math.cos(Math.min(err, 1.4))) * (last && !e.leaving ? clamp(d / .7 + .25, .25, 1) : 1); e.sp += clamp(target - e.sp, -3.2 * dt, 1.9 * dt);      // ease in and out, slow for corners
+  const st = e.sp * dt; e.dist += st;
+  if (d <= Math.max(st, last ? .06 : .22)) { if (last) { e.x = wp[0]; e.y = wp[1] } if (++e.pi >= e.path.length) { e.sp = 0; if (e.leaving) { e.state = 'gone'; e.t = rnd(2, 12) } else { e.state = 'idle'; e.t = e.dur; e.talk = !e.carry && !e.waveNext && e.spot && R() < .5; if (e.waveNext) { e.waveNext = false; e.wave = true; e.face = Math.atan2(X.CAMY - e.y, X.CAMX - e.x) } } } }
+  else { turn(e, want, dt * .7); const al = err < .5; e.x += (al ? dx / d : Math.cos(e.h) * .6 + dx / d * .4) * st; e.y += (al ? dy / d : Math.sin(e.h) * .6 + dy / d * .4) * st }
+}
+function newElf(i, c) { const k = pick(c.CELLS); return { kind: 'elf', P: {}, draw: drawElf, o: i % 5, x: c.wx(k), y: c.wy(k), h: R() * TAU, v: rnd(.8, 1.2), sp: 0, seed: R() * 9, talk: R() < .3, state: 'idle', t: rnd(0, 5), dist: R() * 3, carry: false, drop: false, wave: false, waveNext: false, leaving: false, face: null, dur: 3, tm: -1, tr: 0, tg: 0, tb: 0, path: null, pi: 0 } }
+/* reindeer out for a walk: one to a few come in from the edge of town, wander the square, sniff about, and leave again. No harness, no sleigh. */
+const tsparks = []; let flyNext = false, LAND = null;
+function landCells() {          // clear ground to either side of the tree that the camera can actually see, so a landing is never hidden behind something
+  const o = {}, seen = (x, y, z) => { proj(x, y, z, o); const px = Math.round(o.x), py = Math.round(o.y); return px >= 40 && px < BW - 40 && py >= DY0 && py < BH - 60 && (!DEP || DEP[(py - DY0) * BW + px] >= (o.d - .6) / 1500 * 65535) };
+  LAND = CELLS.filter(c => { const x = wx(c), y = wy(c); return y < 3.5 && y > -6.5 && Math.abs(x) > 8 && Math.abs(x) < 30 && crowd[c] === 0 && seen(x, y, .1) && seen(x, y, 1.4) && seen(x - 1, y, .8) && seen(x + 1, y, .8) }); if (!LAND.length) LAND = CELLS;
+}
+function startVisit(fly, many) {
+  const n = many || 1 + Math.floor(R() * STORY.town.visitors), ex = pick(EXITS), o = ex.out, far = o[o.length - 1]; if (!LAND) landCells(); let lc = pick(LAND); for (let k = 0; k < 12 && tplay.near(wx(lc), wy(lc), 9); k++) lc = pick(LAND); const lx = wx(lc), ly = wy(lc), ox = (lx > 0 ? 1 : -1) * rnd(3, 14); visitors.length = 0;
+  for (let i = 0; i < n; i++) { const calf = i > 0 && R() < .45, d = { kind: 'deer', P: {}, G: null, draw: drawDeer, v: calf ? 1 : Math.floor(R() * 4), sc: calf ? .56 : 1, x: far[0], y: far[1], h: 0, sp: calf ? rnd(1.15, 1.5) : rnd(.9, 1.25), state: 'wait', t: i * rnd(2.2, 3.4), dist: R() * 3, air: 0, fade: 1, fly: null, tk: null, graze: false, look: 0, stops: 3 + Math.floor(R() * 5), leaving: false, lead: i ? visitors[0] : null, dur: .1, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+    if (fly) {          // in over the camera's shoulder and across the river, down to a clear spot in the square (from the north they would have to come through the houses)
+      let x1 = lx, y1 = ly; for (let k = 0; i && k < 12; k++) { const x = lx + rnd(-5.5, 5.5), y = ly + rnd(-3.5, 3.5); if (isWalk(x, y) && !visitors.some(q => Math.hypot(q.fly.x1 - x, q.fly.y1 - y) < 2.6) && !tprops.some(q => Math.hypot(q.x - x, q.y - y) < 2.3)) { x1 = x; y1 = y; break } }
+      d.fly = { x0: x1 * .45 + ox * .4, y0: Math.max(-45, y1 - 42), x1, y1, u: 0 }; d.x = d.fly.x0; d.y = d.fly.y0; d.h = Math.atan2(y1 - d.y, x1 - d.x); d.air = 34 }
+    else { const p = []; for (let j = o.length - 2; j >= 0; j--) p.push(o[j]); p.push(ex.gate); d.path = p; d.h = Math.atan2(p[0][1] - d.y, p[0][0] - d.x) }
+    visitors.push(d) }
+  snd.jingle(fly ? 6 : 3, .03);
+}
+function freeTown(x, y, me) {
+  if (tplay.near(x, y, 9)) return false;
+  for (const o of visitors) { if (o === me || o.state === 'gone' || o.leaving || o.state === 'wait') continue; const q = o.state === 'walk' && o.path && o.path.length ? o.path[o.path.length - 1] : o.fly && o.state === 'land' ? [o.fly.x1, o.fly.y1] : [o.x, o.y]; if (Math.hypot(q[0] - x, q[1] - y) < 2.5) return false }
+  for (const p of tprops) if (Math.hypot(p.x - x, p.y - y) < 2.3) return false; return true;
+}
+function chooseVisitor(d) {
+  d.graze = false; let tx, ty;
+  if (d.lead ? d.lead.leaving || d.lead.state === 'gone' : --d.stops < 0) {
+    d.leaving = true; if (R() < .55) { d.state = 'takeoff'; d.tk = { t: 0, h: -Math.PI / 2 + rnd(-.75, .75) }; snd.jingle(4, .03); return }          // off into the sky, over the river
+    const ex = pick(EXITS), p = route(d.x, d.y, ex.gate[0], ex.gate[1]); if (p) { for (const q of ex.out) p.push(q); d.path = p; d.pi = 0; d.state = 'walk'; return } d.leaving = false }
+  if (d.lead && d.lead.state !== 'land') for (let k = 0; k < 10 && tx === undefined; k++) { const x = d.lead.x + rnd(-4.5, 4.5), y = d.lead.y + rnd(-3.5, 3.5); if (isWalk(x, y) && freeTown(x, y, d)) { tx = x; ty = y } }
+  for (let k = 0; k < 10 && tx === undefined; k++) { const c = pick(CELLS), x = wx(c) + rnd(-.2, .2), y = wy(c) + rnd(-.2, .2); if (freeTown(x, y, d)) { tx = x; ty = y } }
+  if (tx === undefined) { const c = pick(CELLS); tx = wx(c) + rnd(-.2, .2); ty = wy(c) + rnd(-.2, .2) }
+  const p = route(d.x, d.y, tx, ty); if (!p) { d.state = 'idle'; d.t = rnd(2, 4); return } d.path = p; d.pi = 0; d.state = 'walk'; d.dur = d.lead ? rnd(2, 5) : rnd(4, 9); d.grazeNext = R() < .4;
+}
+function glitter(d) { if (d.air > 1.5 && d.P.s && R() < .9) tsparks.push([d.P.x + rnd(-6, 6), d.P.y - d.P.s * .7 + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]) }
+function stepVisitor(d, dt) {
+  if (d.state === 'gone') return;
+  if (d.state === 'wait') { d.t -= dt; if (d.t <= 0) d.state = d.fly ? 'land' : 'walk'; return }
+  if (d.state === 'idle') { d.t -= dt; d.pt = (d.pt || 0) - dt; if (d.pt <= 0 && d.t > 1.2) { d.pt = rnd(2.2, 4.5); d.graze = R() < .4; d.look = d.graze ? 0 : Math.floor(R() * 3.4) } if (d.t <= 0) chooseVisitor(d); return }
+  if (d.state === 'land') { const f = d.fly, px = d.x, py = d.y; f.u = Math.min(1, f.u + dt / 7); const e = 1 - (1 - f.u) * (1 - f.u); d.x = lerp(f.x0, f.x1, e); d.y = lerp(f.y0, f.y1, e); d.air = 34 * Math.pow(1 - f.u, 2.3); d.dist += Math.hypot(d.x - px, d.y - py) * .5 + dt * .6; glitter(d);
+    if (f.u >= 1) { d.air = 0; d.state = 'idle'; d.t = rnd(1, 2.5); d.look = 1 + Math.floor(R() * 2); snd.jingle(2, .02) } return }
+  if (d.state === 'takeoff') { const k = d.tk; k.t += dt; const sp = 2.4 + 2.3 * k.t, q = Math.atan2(Math.sin(k.h - d.h), Math.cos(k.h - d.h)), m = 2.8 * dt; d.h += clamp(q, -m, m); d.x += Math.cos(d.h) * sp * dt; d.y += Math.sin(d.h) * sp * dt; d.dist += sp * dt * .55;
+    d.air = 2.8 * Math.pow(Math.max(0, k.t - .9), 1.5); d.fade = clamp((5.4 - k.t) / 1.3, 0, 1); glitter(d); if (k.t > 5.4) d.state = 'gone'; return }
+  const wp = d.path[d.pi], dx = wp[0] - d.x, dy = wp[1] - d.y, dd = Math.hypot(dx, dy), a = Math.atan2(dy, dx), q = Math.atan2(Math.sin(a - d.h), Math.cos(a - d.h)), st = d.sp * dt * Math.max(.3, Math.cos(Math.min(Math.abs(q), 1.4))); d.dist += st;
+  if (dd <= st) { d.x = wp[0]; d.y = wp[1]; if (++d.pi >= d.path.length) { if (d.leaving) d.state = 'gone'; else { d.state = 'idle'; d.t = d.dur; d.graze = d.grazeNext; d.look = d.graze ? 0 : Math.floor(R() * 3.4) } } }
+  else { d.x += dx / dd * st; d.y += dy / dd * st; const m = 3.2 * dt; d.h += clamp(q, -m, m) }
+}
+function stepVisitors(dt) {
+  if (!visitors.length) { if (T > nextVisit && STORY.town.visitors > 0) { startVisit(flyNext || R() < .6); flyNext = false } return }
+  let left = 0; for (const d of visitors) { stepVisitor(d, dt); if (d.state !== 'gone') left++ } giveWay(visitors, isWalk, dt);
+  if (!left) { visitors.length = 0; nextVisit = T + STORY.town.visitEvery * rnd(.7, 1.3) }
+}
+/* ---------- Santa looks in on the sleigh: December 21 to 24, once, a little after someone taps to connect. He comes in along the river lane,
+   stands at the near side of the sleigh with his back to the camera, reads his list, and walks off the way he came. Never face-on. ---------- */
+const SANTA_SIZE = 1.25, SANTA_STRIDE = 1.174 * SANTA_SIZE, SLROT = Math.atan2(SL.s, SL.c);
+let santa = null, santaSheet = null, santaAt = 1e9;
+const santaDays = d => /[?&]santa\b/.test(location.search) || (d.getMonth() === 11 && d.getDate() >= 21 && d.getDate() <= 24);
+const slPoint = (lx, ly) => { const x = SL.x + SL.c * lx - SL.s * ly, y = SL.y + SL.s * lx + SL.c * ly; if (isWalk(x, y)) return [x, y]; const c = nearest(x, y); return [wx(c), wy(c)] };
+function drawSanta(a, n) { const d = dir16(a), k = a.state === 'walk' ? Math.floor(a.dist / SANTA_STRIDE * 12) % 12 : a.pose === 'check' ? 13 + (Math.floor(T * .7) & 1) : a.pose === 'hips' ? 15 : 12, w = santaSheet.width / 16, h = santaSheet.height / 16; blit(santaSheet, k * w, d * h, w, h, a, w / 1.7, .88, SANTA_SIZE, n, .4) }
+function santaNext(a) {
+  const st = a.plan[a.step++]; if (!st) { santa = null; return }
+  if (st[0] === 'pose') { a.state = 'idle'; a.pose = st[1]; a.t = st[2]; a.face = SLROT + Math.PI / 2; return }
+  let p; if (st[0] === 'in') { const o = EXITS[1].out; p = []; for (let i = o.length - 2; i >= 0; i--) p.push(o[i]); p.push(EXITS[1].gate) }
+  else if (st[0] === 'out') { p = route(a.x, a.y, EXITS[1].gate[0], EXITS[1].gate[1]); if (p) for (const q of EXITS[1].out) p.push(q) }
+  else p = route(a.x, a.y, st[1][0], st[1][1]);
+  if (!p) { santaNext(a); return } a.path = p; a.pi = 0; a.state = 'walk'; a.pose = 'stand';
+}
+function startSanta() {
+  if (!santaSheet || santa) return; const o = EXITS[1].out, far = o[o.length - 1];
+  santa = { kind: 'santa', P: {}, draw: drawSanta, x: far[0], y: far[1], h: Math.PI, v: 1.0, sp: 0, dist: 0, state: 'walk', pose: 'stand', face: 0, path: null, pi: 0, t: 0, step: 0, tm: -1, tr: 0, tg: 0, tb: 0,
+    plan: [['in'], ['go', slPoint(.75, -1.95)], ['pose', 'stand', 1.6], ['pose', 'check', 6.5], ['pose', 'hips', 3], ['go', slPoint(-.85, -2.0)], ['pose', 'check', 5], ['pose', 'stand', 2], ['out']] };
+  santaNext(santa); snd.jingle(7, .04);
+}
+function stepSanta(dt) {
+  const a = santa; if (!a) { if (T > santaAt && santaSheet) { santaAt = 1e9; startSanta() } return }
+  nextSwitch = Math.max(nextSwitch, T + 10);          // the camera stays on the square while he is there
+  if (a.state === 'idle') { a.t -= dt; turn(a, a.face, dt * .5); if (a.t <= 0) santaNext(a); return }
+  const wp = a.path[a.pi], dx = wp[0] - a.x, dy = wp[1] - a.y, dd = Math.hypot(dx, dy), last = a.pi === a.path.length - 1, want = Math.atan2(dy, dx), q = Math.atan2(Math.sin(want - a.h), Math.cos(want - a.h));
+  const target = a.v * Math.max(.3, Math.cos(Math.min(Math.abs(q), 1.4))) * (last ? clamp(dd / .8 + .3, .3, 1) : 1); a.sp += clamp(target - a.sp, -2.4 * dt, 1.4 * dt); const st = a.sp * dt; a.dist += st;
+  if (dd <= Math.max(st, last ? .06 : .25)) { if (last) { a.x = wp[0]; a.y = wp[1] } if (++a.pi >= a.path.length) { a.sp = 0; santaNext(a) } }
+  else { a.x += dx / dd * st; a.y += dy / dd * st; const m = 2.6 * dt; a.h += clamp(q, -m, m) }
+}
+/* ---------- happenings: snow play, a parade of parcels, carol singers, the clock striking, and whatever starts them ---------- */
+const FIGHT = [[-3.1, .9], [3.1, -.9], [-3.4, -.8], [3.4, .8], [-2.8, 0], [2.8, 0]];
+function seenAt(c, x, y, z) {          // can the camera actually see this point, or is something in front of it?
+  const o = seenAt.o || (seenAt.o = {}); c.proj(x, y, z, o); const px = Math.round(o.x), py = Math.round(o.y);
+  return px >= 40 && px < BW - 40 && py >= c.DY0 && py < BH - 70 && (!c.DEP || c.DEP[(py - c.DY0) * BW + px] >= (o.d - .6) / 1500 * 65535);
+}
+function sendElfK(c, e, x, y, face, fast) { const p = c.route(e.x, e.y, x, y); if (!p) return false; if (e.spot) { e.spot.busy = false; e.spot = null } e.busy = true; e.wave = e.talk = e.waveNext = false; e.face = face; e.dur = 1e4; if (fast) { if (!e.v0) e.v0 = e.v; e.v = fast } go(e, p); return true }
+function freeElf(e) { e.busy = false; e.wave = false; e.talk = false; e.pose2 = null; e.face = null; e.dur = 3; if (e.v0) { e.v = e.v0; e.v0 = 0 } if (e.state === 'idle') e.t = rnd(.4, 2.5) }
+const spare = L => L.filter(e => (e.state === 'idle' || e.state === 'walk') && !e.carry && !e.leaving && !e.busy && !e.drop && !e.temp && e.path !== undefined);
+/* Snow play, on either camera. It happens on open snow away from the middle of things (env.zones), the elves hurry over to it,
+   and reindeer are kept off that patch while it lasts, so it is easy to see. env: { ctx, K, list(), props(), block(), zones, free(x, y, r), shoo(x, y, r), rate(), hold() } */
+function Play(env) {
+  const balls = [], puffs = [], K = env.K, ctx = env.ctx; let play = null, next = 1e9, built = null, AR = [];
+  function arenas() { AR = []; for (let c = 0; c < K.NX * K.NY; c++) { if (!K.walk[c] || K.crowd[c] > 0) continue; const x = K.wx(c), y = K.wy(c); if (!env.zones.some(z => x >= z[0] && x <= z[1] && y >= z[2] && y <= z[3])) continue;
+    if (FIGHT.every(f => K.isWalk(x + f[0], y + f[1])) && seenAt(ctx, x, y, .1) && seenAt(ctx, x, y, 1.4) && seenAt(ctx, x - 3.2, y, .8) && seenAt(ctx, x + 3.2, y, .8)) AR.push([x, y]) } }
+  function start() {
+    if (play || (env.hold && env.hold())) return false; const P = spare(env.list()); if (P.length < 2) return false; arenas(); if (built && !env.props().includes(built)) built = null; const man = !built && R() < .4;
+    let c = null; for (let k = 0; k < 30 && !c && AR.length; k++) { const q = pick(AR); if (env.free(q[0], q[1], man ? 2.4 : 4.2)) c = q } if (!c) return false;
+    P.sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1])); const who = [];
+    if (man) {          // a snowman: two or three roll it up and pat it into shape
+      const pos = [[-1.05, -.45, .4], [1.05, -.45, Math.PI - .4], [0, 1.0, -Math.PI / 2]];
+      for (let i = 0; i < Math.min(3, P.length); i++) { const x = c[0] + pos[i][0], y = c[1] + pos[i][1]; if (K.isWalk(x, y) && sendElfK(ctx, P[i], x, y, pos[i][2], 2.1)) who.push(P[i]) }
+      if (who.length < 2) { who.forEach(freeElf); return false } play = { kind: 'man', c, who, t: 0, phase: 0, man: null } }
+    else {          // a snowball fight, up to three a side
+      const want = Math.min(6, P.length - P.length % 2);
+      for (let i = 0; i < want; i++) { const x = c[0] + FIGHT[i][0], y = c[1] + FIGHT[i][1], e = P[i]; if (sendElfK(ctx, e, x, y, i % 2 ? Math.PI : 0, 2.1)) { e.side = i % 2; who.push(e) } }
+      if (!who.some(e => e.side === 0) || !who.some(e => e.side === 1)) { who.forEach(freeElf); return false }
+      play = { kind: 'fight', c, who, t: 0, phase: 0, next: 0, len: rnd(24, 36) } }
+    env.shoo(c[0], c[1], 6.5); return true;
+  }
+  function end() { if (play) { play.who.forEach(e => { e.pose2 = null; e.fs = null; e.duckAt = 0; freeElf(e) }); play = null } next = T + rnd(420, 700) / Math.max(.2, env.rate()) }
+  function step(dt) {
+    for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; if (b.t >= b.dur) { balls.splice(i, 1); const hit = !b.over && b.to && b.to.busy && b.to.fs !== 'duck' && Math.hypot(b.to.x - b.x1, b.to.y - b.y1) < .5; if (hit) { b.to.fs = 'flinch'; b.to.ft = .75; b.to.pose2 = 'flinch' } puffs.push({ x: b.x1, y: b.y1, z: hit ? .8 : .05, t: 0 }) } }
+    for (let i = puffs.length - 1; i >= 0; i--) { puffs[i].t += dt; if (puffs[i].t > .6) puffs.splice(i, 1) }
+    if (built && !play && T - built.born > 200) { built.grow -= dt / 8; if (built.grow <= 0) { const L = env.props(), i = L.indexOf(built); if (i >= 0) L.splice(i, 1); built = null; env.block() } }          // after a few minutes it sinks back into the snow, so another can be built
+    if (!play) { if (T > next && env.rate() > 0) { if (!start()) next = T + 20 } return }
+    const p = play; p.t += dt; const there = p.who.filter(e => e.state === 'idle');
+    if ((env.hold && env.hold()) || (p.phase === 0 && p.t > 50)) { end(); return }
+    if (p.kind === 'man') {
+      if (p.phase === 0) { if (there.length === p.who.length) { p.phase = 1; p.t = 0; p.man = { kind: 'prop', live: true, P: {}, draw: drawProp, k: 0, sc: 1.15, shw: .45, br: .6, grow: 0, x: p.c[0], y: p.c[1], tm: -1, tr: 0, tg: 0, tb: 0 }; p.man.born = T; env.props().push(p.man); built = p.man; env.block() } return }
+      const gr = p.t < 7 ? .34 * p.t / 7 : p.t < 9 ? .34 : p.t < 15 ? .34 + .3 * (p.t - 9) / 6 : p.t < 17 ? .64 : p.t < 22 ? .64 + .36 * (p.t - 17) / 5 : 1; p.man.grow = gr;
+      const busyNow = gr < 1; p.who.forEach((e, i) => { e.talk = busyNow && (Math.floor(p.t / 1.6) + i) % 2 === 0; e.wave = !busyNow && p.t < 27 });          // patting it into shape, then a cheer
+      if (p.t > 27) end(); return }
+    if (p.phase === 0) { if (there.length === p.who.length) { p.phase = 1; p.t = 0; for (const e of p.who) { e.fs = 'ready'; e.ft = rnd(0, 1.6); e.duckAt = 0 } } return }
+    /* each elf on its own: bend and scoop, pack the snowball, wind up, throw, breathe, and round again. The one aimed at sees it coming and ducks about half the time; otherwise it is hit and rocks back. */
+    for (const e of p.who) { e.ft -= dt;
+      if (e.duckAt && T >= e.duckAt) { e.duckAt = 0; if (e.fs !== 'wind' && e.fs !== 'throw' && e.fs !== 'flinch') { e.fs = 'duck'; e.ft = .75 } }
+      if (e.ft <= 0) {
+        if (e.fs === 'duck' || e.fs === 'flinch') { e.fs = 'ready'; e.ft = rnd(.25, .7) }
+        else if (p.t >= p.len) e.fs = 'ready';
+        else if (e.fs === 'ready') { e.fs = 'scoop'; e.ft = rnd(.6, .85) }
+        else if (e.fs === 'scoop') { e.fs = 'pack'; e.ft = rnd(.45, .65); e.aim = pick(p.who.filter(q => q.side !== e.side)); e.face = Math.atan2(e.aim.y - e.y, e.aim.x - e.x) }
+        else if (e.fs === 'pack') { e.fs = 'wind'; e.ft = .34; e.face = e.h = Math.atan2(e.aim.y - e.y, e.aim.x - e.x) }
+        else if (e.fs === 'wind') { e.fs = 'throw'; e.ft = .42; const to = e.aim, miss = R() < .35, dodge = !miss && R() < .5 && (to.fs === 'ready' || to.fs === 'scoop' || to.fs === 'pack'), dx = to.x - e.x, dy = to.y - e.y, dl = Math.hypot(dx, dy) || 1;
+          const x1 = dodge ? to.x + dx / dl * 1.6 : to.x + (miss ? rnd(-1.1, 1.1) : rnd(-.2, .2)), y1 = dodge ? to.y + dy / dl * 1.6 : to.y + (miss ? rnd(-.9, .9) : rnd(-.2, .2)), d = Math.hypot(x1 - e.x, y1 - e.y), dur = d / 8.5;
+          balls.push({ x0: e.x + dx / dl * .3, y0: e.y + dy / dl * .3, x1, y1, t: 0, dur, to, over: dodge }); if (dodge) to.duckAt = T + Math.max(0, dur * dl / d - .32) }
+        else { e.fs = 'ready'; e.ft = rnd(.6, 2.0) } }
+      e.pose2 = e.fs === 'ready' ? null : e.fs }
+    if (p.t > p.len + 1.2) { p.who.forEach(e => { e.wave = true; e.pose2 = null; e.fs = 'ready'; e.ft = 9 }); if (p.t > p.len + 3.4) end() }
+  }
+  function draw(n) {
+    if (!balls.length && !puffs.length) return; const o = {}, sh = lerp(255, 205, n) | 0;
+    for (const b of balls) { if (b.t < 0) continue; const u = b.t / b.dur, x = lerp(b.x0, b.x1, u), y = lerp(b.y0, b.y1, u), z = lerp(1.15, b.over ? .5 : .75, u) + (b.over ? 1.7 : 1.3) * 4 * u * (1 - u) * Math.min(1, b.dur);
+      ctx.proj(x, y, 0, o); g.fillStyle = 'rgba(0,6,24,.18)'; g.beginPath(); g.ellipse(o.x, o.y, o.s * .12, o.s * .05, 0, 0, TAU); g.fill();
+      ctx.proj(x, y, z, o); if (A.bits && A.bits.width > 17 * BS) bitDraw(17, o.x, o.y, Math.max(o.s * 1.15, 22), u * 5, n, 1, false, .35); else { g.fillStyle = 'rgb(' + sh + ',' + Math.min(255, sh + 4) + ',255)'; g.beginPath(); g.arc(o.x, o.y, Math.max(2, o.s * .115), 0, TAU); g.fill() } }
+    for (const q of puffs) { const u = q.t / .6; ctx.proj(q.x, q.y, q.z + .3 * u, o); const r = o.s * (.2 + .75 * u); g.globalAlpha = .85 * (1 - u); g.drawImage(flake, o.x - r, o.y - r, 2 * r, 2 * r) }
+    g.globalAlpha = 1;
+  }
+  return { start, step, draw, end, reset(first) { play = null; balls.length = 0; puffs.length = 0; built = null; next = T + first }, clear() { if (play) { play.who.forEach(freeElf); play = null } balls.length = 0; puffs.length = 0 },
+    near: (x, y, r) => !!play && Math.hypot(play.c[0] - x, play.c[1] - y) < r, get now() { return play }, get arenas() { arenas(); return AR }, balls, soon() { next = T }, due: () => T > next, stop: end };
+}
+/* A line of elves carrying parcels in from the edge and setting them down, then a wave and off again. env: { ctx, list(), plan(), drop(e) } */
+function Parade(env) {
+  let on = null;
+  function launch(e) {
+    const q = e.q, o = q.ex.out; e.q = null; e.x = o[o.length - 1][0]; e.y = o[o.length - 1][1]; const p = []; for (let i = o.length - 2; i >= 0; i--) p.push(o[i]); p.push(q.ex.gate);
+    const r = env.ctx.route(q.ex.gate[0], q.ex.gate[1], q.to[0], q.to[1]); if (!r) { e.kill = true; e.state = 'gone'; e.t = 1e9; return } for (const w of r) p.push(w);
+    e.h = Math.atan2(p[0][1] - e.y, p[0][0] - e.x); e.face = Math.atan2(q.to[3] - q.to[1], q.to[2] - q.to[0]); e.dur = 1e4; e.sp = e.v * .6; go(e, p);
+  }
+  function start() {
+    if (on) return false; const s = env.plan(); if (!s || !s.to.length) return false; const who = [], L = env.list();
+    s.to.forEach((to, i) => { const e = newElf(i, env.ctx); e.o = i % 3; e.carry = true; e.temp = true; e.busy = true; e.state = 'gone'; e.t = .2 + i * 1.45; e.v = 1.2; e.q = { ex: s.from, to }; e.launch = launch; who.push(e); L.push(e) });
+    on = { who, t: 0, phase: 0, back: s.back || s.from }; snd.jingle(4, .03); return true;
+  }
+  function step(dt) {
+    if (!on) return; const p = on, L = env.list(); p.t += dt;
+    if (p.phase === 0) { if (p.who.every(e => e.kill || (!e.q && e.state === 'idle')) || p.t > 80) { p.phase = 1; p.t = 0 } return }
+    if (p.phase === 1) { p.who.forEach((e, i) => { if (e.carry && !e.q && p.t > .8 + i * .7) { e.carry = false; e.pose2 = 'lift'; e.liftT = T + 1.25; env.drop && env.drop(e, i) } else if (e.pose2 === 'lift' && T > e.liftT) { e.pose2 = null; e.wave = true } });          // arms up and forward as the parcel goes, held there until it has landed, then a wave
+      if (p.t > .8 + p.who.length * .7 + 3.2) { p.phase = 2; p.t = 0; for (const e of p.who) { e.wave = false; e.carry = false; const ex = p.back, r = !e.kill && !e.q && e.state === 'idle' ? env.ctx.route(e.x, e.y, ex.gate[0], ex.gate[1]) : null; if (r) { for (const w of ex.out) r.push(w); e.leaving = true; go(e, r) } else e.kill = true } } return }
+    for (let i = p.who.length - 1; i >= 0; i--) { const e = p.who[i]; if (e.kill || e.state === 'gone' || p.t > 90) { const k = L.indexOf(e); if (k >= 0) L.splice(k, 1); p.who.splice(i, 1) } }
+    if (!p.who.length) on = null;
+  }
+  return { start, step, clear() { on = null }, get now() { return on } };
+}
+/* A few elves gather somewhere and stay a while (carol singers, a chat round the fire). env: { ctx, list(), spots(), len, begin(), finish() } */
+function Gather(env) {
+  let on = null;
+  function start() {
+    if (on) return false; const sp = env.spots(); if (!sp) return false; const P = spare(env.list()); if (P.length < 3) return false;
+    const m = sp[sp.length >> 1]; P.sort((a, b) => Math.hypot(a.x - m[0], a.y - m[1]) - Math.hypot(b.x - m[0], b.y - m[1])); const who = [];
+    for (let i = 0; i < sp.length && i < P.length; i++) if (sendElfK(env.ctx, P[i], sp[i][0], sp[i][1], sp[i][2], 1.7)) who.push(P[i]);
+    if (who.length < 3) { who.forEach(freeElf); return false } on = { who, t: 0, phase: 0 }; return true;
+  }
+  function stop() { if (!on) return; const p = on; on = null; p.who.forEach(freeElf); if (p.phase > 0 && env.finish) env.finish() }
+  function step(dt) {
+    if (!on) return; const p = on; p.t += dt;
+    if (p.phase === 0) { if (p.who.every(e => e.state === 'idle')) { p.phase = 1; p.t = 0; p.who.forEach(e => { e.talk = true }); env.begin && env.begin() } else if (p.t > 45) stop(); return }
+    if (p.t > env.len) { if (p.phase === 1) { p.phase = 2; p.who.forEach(e => { e.talk = false; e.wave = true }) } if (p.t > env.len + 2.6) stop() }
+  }
+  return { start, step, stop, clear() { if (on && on.phase > 0 && env.finish) env.finish(); on = null }, get now() { return on }, there: () => on && on.phase === 1 ? on.who : null };
+}
+/* One of the happenings starts every so often, and never the same one twice running. evs: [name, weight, start()] */
+/* Quiet happenings (light, weather, a bell) never come twice running, and something big to watch (reindeer, elves at work, the train) comes at least every 45 seconds or so.
+   The moment the picture comes on, or the camera changes, one of the big ones starts straight away: nobody should tap and then wait. */
+const QUIET = new Set(['chime', 'stars', 'aurora', 'gust', 'lanterns', 'wave', 'rainbow', 'shimmer', 'bells', 'fountain', 'comet']); let WELC = Math.floor(R() * 4);
+/* What this screen has already shown. A happening counts as seen only if it started within 15 minutes of the last touch or "Tap to connect" on this screen,
+   so a display left running all day does not use them up with nobody watching. Anything not yet seen here plays first when the picture comes on: a day that was missed, or a piece added since the last visit. */
+const SEEN = (() => { try { return JSON.parse(localStorage.getItem('np_seen') || '{}') || {} } catch (e) { return {} } })(); let seenSave = 0;
+const watching = () => Date.now() - lastInput < 15 * 60 * 1000;
+function markSeen(k) { if (SEEN[k] || !watching()) return; SEEN[k] = 1; clearTimeout(seenSave); seenSave = setTimeout(() => { try { localStorage.setItem('np_seen', JSON.stringify(SEEN)) } catch (e) {} }, 600) }
+function Director(evs, gap, id) {
+  let next = 1e9, lastBig = 0, quiet = false, lastStart = -1e9; const MINGAP = 12, recent = [], log = [], last = {}, unseen = e => !SEEN[id + ':' + e[0]], open_ = e => e[3] === undefined || XD >= e[3];
+  const note = k => { last[k] = T; log.push([k, Math.round(T)]); if (log.length > 60) log.shift(); if (QUIET.has(k)) quiet = true; else { quiet = false; lastBig = T; lastStart = T } markSeen(id + ':' + k) };
+  /* staggered: two big happenings never start within MINGAP seconds of each other, whoever asks for them (the rotation, the welcome, today's new happening); only lights in the sky may overlap */
+  function soon(k) { if (T - lastStart < MINGAP) { after(lastStart + MINGAP - T + .2, () => soon(k)); return } const e = evs.find(q => q[0] === k); let ok = false; try { ok = !!(e && e[2]()) } catch (er) {} if (ok) { note(k); next = Math.max(next, T + MINGAP + rnd(0, 4)) } }
+  return { soon, reset(first) { next = T + first; lastBig = T; lastStart = -1e9; quiet = false; recent.length = 0; for (const k in last) delete last[k] }, log,
+    step() { if (T < next) return; const tight = T - lastStart < MINGAP; let c = evs.filter(e => !recent.includes(e[0]) && (e[3] === undefined || XD >= e[3]) && T - (last[e[0]] || -1e9) > 180);          // an entry with a day joins in from that day on, and comes up most on the day itself
+      if (quiet || T - lastBig > 40) { const cb = c.filter(e => !QUIET.has(e[0])); if (cb.length) c = cb }
+      if (tight) { c = c.filter(e => QUIET.has(e[0])); if (!c.length) { next = lastStart + MINGAP; return } }
+      const un = c.filter(unseen), rest = c.filter(e => !unseen(e));          /* not yet seen on this screen comes first, a missed day's happening before the rest; if none of those can start just now, the others still get their turn */
+      for (const [pool, first] of [[un, true], [rest, false]]) for (let k = 0; k < 7 && pool.length; k++) { const wt = e => e[1] * (e[3] === XD ? 1.7 : 1) * (first && e[3] !== undefined ? 2 : 1); let tot = 0; for (const e of pool) tot += wt(e); let r = R() * tot, i = 0; while (i < pool.length - 1 && (r -= wt(pool[i])) > 0) i++; const e = pool.splice(i, 1)[0]; let ok = false; try { ok = e[2]() } catch (er) {}
+        if (ok) { recent.push(e[0]); note(e[0]); if (recent.length > Math.min(4, evs.length - 2)) recent.shift(); next = T + (QUIET.has(e[0]) ? rnd(7, 11) : rnd(gap[0], gap[1])) / (STORY.pace * (XD === 24 ? 1.35 : 1)); return } }
+      next = T + 4 },
+    now(k) { const e = evs.find(q => q[0] === k); if (!e) return false; const ok = !!e[2](); if (ok) note(k); return ok }, ran: (k, s_) => T - (last[k] === undefined ? -1e9 : last[k]) < s_, all: () => evs.map(e => e[0]), unseen: () => evs.filter(e => unseen(e) && open_(e)).map(e => e[0]),
+    welcome(keys, hold) { const n = WELC++; for (let j = 0; j < keys.length; j++) { const k = keys[(n + j) % keys.length], e = evs.find(q => q[0] === k); let ok = false; try { ok = !!(e && e[2]()) } catch (er) {} if (ok) { recent.push(k); note(k); next = hold ? T + hold : evs.some(e => unseen(e) && open_(e)) ? T + rnd(12, 16) : Math.max(next, T + rnd(12, 16)); return k } } if (hold) next = Math.max(next, T + hold); return null } };          /* `hold`: today's new happening is about to be shown, so the rotation waits for it */
+}
+/* ---- the town's own happenings ---- */
+const clearAt = (x, y, r) => !tprops.some(p => Math.hypot(p.x - x, p.y - y) < r + p.br) && !visitors.some(d => d.state !== 'gone' && Math.hypot(d.x - x, d.y - y) < r + 2.5) && !(santa && Math.hypot(santa.x - x, santa.y - y) < r + 3);
+const santaDue = () => !!santa || santaAt < 1e8;
+const tplay = Play({ ctx: C1, K: K1, list: () => elves, props: () => tprops, block: () => K1.block(tprops.map(q => [q.x, q.y, q.br])), zones: [[19.5, 32, -6, 3.5], [-25, -15.5, -6.8, 1.5]], free: clearAt, rate: () => STORY.town.play, hold: santaDue,
+  shoo(x, y, r) { for (const d of visitors) if ((d.state === 'idle' || d.state === 'walk') && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseVisitor(d) } });
+const tparade = Parade({ ctx: C1, list: () => elves,
+  plan() { const to = SLEIGH_SPOTS.map(p => [p[0], p[1], SL.x, SL.y]); for (const [lx, ly] of [[-2.3, -2.3], [2.1, -2.5], [-3.3, -1.7], [3.1, -2.0]]) { const q = slPoint(lx, ly); if (!to.some(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < .7)) to.push([q[0], q[1], SL.x, SL.y]) } return { from: EXITS[R() < .5 ? 0 : 1], to } },
+  drop(e, i) { loadParcel(e, i) } });
+/* the market stalls: steam drifts from the open ones all the time; now and then a few elves queue at one, are handed a hot drink each, and stand sipping it */
+const STALLS = [166, 140, 40, 14].map(az => { const a = az * Math.PI / 180, q = []; for (const r of [12.3, 11.3, 10.3]) { const x = CX + r * Math.cos(a + (r < 12 ? .06 : 0)), y = CY + r * Math.sin(a + (r < 12 ? .06 : 0)); if (isWalk(x, y)) q.push([x, y, a]) } return { a, q, hot: [CX + 12.95 * Math.cos(a), CY + 12.95 * Math.sin(a), 1.3] } }).filter(s_ => s_.q.length >= 2);
+/* beside each chalet stand a small fir in a tub and a stack of crates: nobody walks through those */
+const STALLB = []; [14, 40, 66, 114, 140, 166].forEach((az, i) => { const a = az * Math.PI / 180, cx = CX + 14.4 * Math.cos(a), cy = CY + 14.4 * Math.sin(a), rz = a - Math.PI / 2, c = Math.cos(rz), s_ = Math.sin(rz), side = i % 2 ? -1 : 1;
+  for (const [lx, ly] of [[side * 2.0, -.9], [-side * 1.95, -.6]]) STALLB.push([cx + lx * c - ly * s_, cy + lx * s_ + ly * c, .6]) });
+let mkt = null, mktK = Math.floor(R() * 4);
+function market() {
+  if (mkt || !STALLS.length) return false; const P = spare(elves); if (P.length < 2) return false;
+  for (let k = 0; k < STALLS.length; k++) { const st = STALLS[(mktK + k) % STALLS.length]; if (st.q.some(q => !clearAt(q[0], q[1], 1.2) || tplay.near(q[0], q[1], 5))) continue;
+    P.sort((a, b) => Math.hypot(a.x - st.q[0][0], a.y - st.q[0][1]) - Math.hypot(b.x - st.q[0][0], b.y - st.q[0][1])); const who = [];
+    for (let i = 0; i < st.q.length && i < P.length; i++) if (sendElfK(C1, P[i], st.q[who.length][0], st.q[who.length][1], st.q[who.length][2], 1.5)) who.push(P[i]);
+    if (who.length < 2) { who.forEach(freeElf); continue } mktK = (mktK + k + 1) % STALLS.length; mkt = { st, who, t: 0, phase: 0, served: 0 }; return true }
+  return false;
+}
+function endMarket() { if (!mkt) return; for (const e of mkt.who) { e.cup = 0; freeElf(e) } mkt = null }
+function stepMarket(dt) {
+  if (!mkt) return; const m = mkt; m.t += dt; if (m.who.some(e => e.kill || !elves.includes(e))) return endMarket();
+  if (m.phase === 0) { if (m.who.every(e => e.state === 'idle')) { m.phase = 1; m.t = 0 } else if (m.t > 45) endMarket(); return }
+  if (m.served < m.who.length && m.t > 1.2 + m.served * 2.4) { const e = m.who[m.served++]; e.cup = 1; e.talk = true; snd.chime(PENT[3 + m.served], 0, .5, .035); m.puff = 1 }
+  if (m.t > 1.2 + m.who.length * 2.4 + 11) endMarket();
+}
+function drawMarket(n, dt) {
+  const o = {}, im = n > .5 ? puffN : puffD;
+  if (tier < 2) for (const st of STALLS) { const busy = mkt && mkt.st === st && mkt.phase === 1; if (R() < (busy ? .55 : .16) || (busy && mkt.puff)) { C1.proj(st.hot[0], st.hot[1], st.hot[2], o); const k = busy && mkt.puff ? 7 : 1; if (busy) mkt.puff = 0;
+      for (let j = 0; j < k; j++) steam.push([o.x + rnd(-5, 5), o.y + rnd(-2, 2), rnd(-5, 5) + wind * 12, rnd(-26, -14), 0, rnd(1.4, 2.4), o.s * rnd(.2, .34), 1]) } }
+  if (mkt && mkt.phase === 1) for (const e of mkt.who) { if (!e.cup || !e.P.s || e.vz > .6) continue; const s = e.P.s, x = e.P.x + s * .16, y = e.P.y - s * .5, w = Math.max(2.4, s * .12);          // a mug in the hand and a wisp of steam off it
+    bitDraw(BITK.mug, x, y, s * 1.7, 0, n, 1, false, .344);
+    if (R() < .25) steam.push([x, y - w, rnd(-3, 3) + wind * 8, rnd(-16, -9), 0, rnd(.7, 1.2), s * rnd(.07, .11), 1]) }
+  g.globalAlpha = 1;
+}
+/* ---------- elves decorate the houses round the square: a ladder goes up, one elf climbs it and hangs a garland swag by swag, then its lights come on.
+   A different house each time. What is hung stays up, on this device, for the rest of December. ---------- */
+const HSE = [[[-19.792, 17.976, 3.3], [-14.474, 24.826, 3.3], [-16.153, 20.64]], [[-12.247, 26.61, 3.3], [-4.239, 29.588, 3.3], [-7.811, 26.936]], [[9.846, 27.521, 3.3], [16.586, 22.279, 3.3], [12.455, 23.921]],
+  [[18.406, 20.264, 3.3], [21.603, 12.025, 3.3], [18.848, 15.696]], [[-21.956, 6.29, 3.3], [-20.483, 15.508, 3.3], [-19.995, 10.703]], [[22.011, 9.476, 3.3], [20.735, .534, 3.3], [20.146, 5.18]]];          // the fronts that face the camera best come first
+let HSD = null, hdo = null, hdLast = -1, hdNext = 0;
+function hdInit() {
+  if (HSD) return; let saved = {}; try { const d = now(); if (d.getMonth() === 11) saved = JSON.parse(localStorage.getItem('np_deco') || '{}') || {}; else localStorage.removeItem('np_deco') } catch (e) { saved = {} }
+  HSD = HSE.map(([tl, tr, door], i) => {
+    const mx = (tl[0] + tr[0]) / 2, my = (tl[1] + tr[1]) / 2, len = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]), tx = (tr[0] - tl[0]) / len, ty = (tr[1] - tl[1]) / len; let nx = door[0] - mx, ny = door[1] - my; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+    const ns = Math.max(4, Math.round(len / 1.15)), W = (u, o) => [tl[0] + tx * len * u + nx * o, tl[1] + ty * len * u + ny * o], rows = [];
+    for (const [z, sag, off] of [[tl[2] + 2.9, .46, 0], [tl[2] + 2.9, .92, .5]]) { const sw = [], a = {}, b = {}, m = {};          // both strands hang from the band under the top floor, above the shop awnings: a short swag first, a deeper one with coloured lights the second time
+      for (let k = 0; k + off + 1 <= ns; k++) { const p0 = W((k + off) / ns, .16), p1 = W((k + off + 1) / ns, .16), pm = W((k + off + .5) / ns, .2); if (!seenAt(C1, p0[0], p0[1], z) || !seenAt(C1, p1[0], p1[1], z) || !seenAt(C1, pm[0], pm[1], z - sag)) continue;
+        proj(p0[0], p0[1], z, a); proj(p1[0], p1[1], z, b); proj(pm[0], pm[1], z - sag, m); const cx = 2 * m.x - (a.x + b.x) / 2, cy = 2 * m.y - (a.y + b.y) / 2, L = [];
+        for (const t of [.14, .38, .62, .86]) L.push([(1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * cx + t * t * b.x, (1 - t) * (1 - t) * a.y + 2 * t * (1 - t) * cy + t * t * b.y + 1.5]);
+        const dd = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x), sc = dd / (1.15 * BPM), ca = Math.cos(ang), sa = Math.sin(ang), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; L.length = 0;          // the bulbs sit along the rendered swag: same curve, same turn, same scale
+        for (const t of [.14, .38, .62, .86]) { const lx = (t - .5) * dd, lz = sag * 4 * t * (1 - t) * BPM * sc + 1.6; L.push([mx + lx * ca - lz * sa, my + lx * sa + lz * ca]) }
+        sw.push({ u: (k + off + .5) / ns, x0: a.x, y0: a.y, cx, cy, x1: b.x, y1: b.y, L, s: m.s, mx, my, ang, sc }) }
+      rows.push({ z, sw, c: null, key: '', lt: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0 } }) }
+    const max = rows[0].sw.length < 3 ? 0 : rows[1].sw.length < 3 ? 1 : 2;
+    return { i, len, tx, ty, nx, ny, W, rows, max, lv: clamp(+saved[i] || 0, 0, max), flash: -1e9 } });
+}
+const hdSave = () => { try { const o = {}; for (const h of HSD) if (h.lv) o[h.i] = h.lv; localStorage.setItem('np_deco', JSON.stringify(o)) } catch (e) {} };
+function houseDeco() {
+  if (hdo || T < hdNext) return false; hdInit(); const P = spare(elves); if (P.length < 2) return false;
+  const order = HSD.filter(h => h.max > 0 && h.i !== hdLast).sort((a, b) => Math.min(a.lv, a.max) / a.max - Math.min(b.lv, b.max) / b.max || a.lv - b.lv || a.i - b.i);
+  for (const h of order) { const row = Math.min(h.lv, h.max - 1), R_ = h.rows[row]; let u0 = R_.sw[R_.sw.length >> 1].u;
+    for (const u of [u0, .5, .32, .68, .2, .8]) { const f = h.W(u, 1.4); if (seenAt(C1, f[0], f[1], .7) && clearAt(f[0], f[1], 1)) { u0 = u; break } }
+    const f = h.W(u0, 1.35), f2 = h.W(u0 + (u0 < .5 ? 1 : -1) * 1.0 / h.len, 1.5), face = Math.atan2(-h.ny, -h.nx);
+    P.sort((a, b) => Math.hypot(a.x - f[0], a.y - f[1]) - Math.hypot(b.x - f[0], b.y - f[1])); const A = P[0], B = P[1];
+    if (!sendElfK(C1, A, f[0], f[1], face, 1.6)) continue; if (!sendElfK(C1, B, f2[0], f2[1], face, 1.6)) { freeElf(A); continue }
+    hdo = { h, row, u0, A, B, t: 0, phase: 0, D: 0, n: 0, lit: 0, touch: h.lv >= h.max, lad: 0 }; hdLast = h.i; return true }
+  return false;
+}
+function endDeco(done) { if (!hdo) return; const q = hdo; hdo = null; q.A.pose2 = null; hdNext = T + rnd(400, 560) / clamp(STORY.pace || 1, .5, 2); q.A.lift = 0; if (q.foot) { q.A.x = q.foot[0]; q.A.y = q.foot[1] } freeElf(q.A); freeElf(q.B); if (done && !q.touch) { q.h.lv = Math.max(q.h.lv, q.row + 1); hdSave() } }
+function stepDeco(dt) {
+  if (!hdo) return; const q = hdo, h = q.h, A = q.A, B = q.B, z = h.rows[q.row].z; q.t += dt;
+  if (A.kill || B.kill || !elves.includes(A) || !elves.includes(B)) return endDeco(false);
+  const climb = c => { const top = h.W(q.u0, .18), cm = (z - 1.3) / (z + .3) * c; A.x = lerp(q.foot[0], top[0], cm); A.y = lerp(q.foot[1], top[1], cm); A.lift = cm * (z + .3) };
+  if (q.phase === 0) { if (A.state === 'idle' && B.state === 'idle') { q.phase = 1; q.t = 0; q.foot = [A.x, A.y]; snd.chime(392, 0, .2, .03) } else if (q.t > 50) endDeco(false); return }
+  if (q.phase === 1) { q.lad = smooth(q.t / .8); if (q.t > .8) { q.phase = 2; q.t = 0; B.talk = true } return }
+  if (q.phase === 2) { const dur = 1.2 + z * .22; climb(smooth(q.t / dur)); if (q.t > dur) { q.phase = 3; q.t = 0; A.pose2 = 'lift' } return }
+  if (q.phase === 3) {
+    if (q.touch) { if (q.t < .1) h.flash = T; if (q.t > 3.2) { q.phase = 4; q.t = 0 } return }
+    q.D += dt * 1.35; const sw = h.rows[q.row].sw, nn = sw.filter(s_ => Math.abs(s_.u - q.u0) * h.len < q.D).length; if (nn > q.n) { q.n = nn; snd.chime(PENT[nn % 7], 0, .25, .022) }
+    if (nn >= sw.length && q.t > 2) { q.phase = 4; q.t = 0 } return }
+  if (q.phase === 4) { const dur = 1.1 + z * .18; A.pose2 = null; climb(1 - smooth(q.t / dur)); if (q.t > dur) { A.lift = 0; A.x = q.foot[0]; A.y = q.foot[1]; q.phase = 5; q.t = 0 } return }
+  if (q.phase === 5) { q.lad = 1 - smooth(q.t / .6); if (q.t > .7) { q.phase = 6; q.t = 0; A.wave = B.wave = true; B.talk = false; if (!q.touch) snd.jingle(4, .03); else h.flash = T } return }
+  q.lit = clamp(q.t / 1.7, 0, 1); if (!q.touch && q.t < 1.8 && R() < dt * 16) { const sw = h.rows[q.row].sw, s_ = sw[Math.min(sw.length - 1, Math.floor(q.lit * sw.length))]; tsparks.push([s_.cx + rnd(-6, 6), s_.cy + rnd(-4, 4), rnd(-18, 18), rnd(-26, -4), 0, rnd(.6, 1.2), R() < .5 ? 2 : 0]) }
+  if (q.t > 4.6) endDeco(true);
+}
+const HDC = [[255, 236, 176], [255, 92, 80], [255, 206, 84], [96, 220, 120], [110, 170, 255]];
+function hdLayer(h, r, mask, n) {          // one strand of garland on one house front: its rendered swags put in place once, lit by the light on that wall, and kept until something changes
+  const R_ = h.rows[r], sw = R_.sw, key = mask + '|' + Math.round(n * 14); if (R_.key === key) return R_;
+  if (!R_.c) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s_ of sw) { x0 = Math.min(x0, s_.x0, s_.x1); x1 = Math.max(x1, s_.x0, s_.x1); y0 = Math.min(y0, s_.y0, s_.y1); y1 = Math.max(y1, s_.y0, s_.y1) } R_.bx = Math.floor(x0) - 14; R_.by = Math.floor(y0) - 14; R_.c = mk(Math.ceil(x1 - x0) + 28, Math.ceil(y1 - y0) + 60); R_.x = R_.c.getContext('2d') }
+  const x_ = R_.x; x_.setTransform(1, 0, 0, 1, 0, 0); x_.clearRect(0, 0, R_.c.width, R_.c.height);
+  sw.forEach((s_, k) => { if (!(mask & (1 << k))) return; x_.setTransform(1, 0, 0, 1, 0, 0); x_.translate(s_.mx - R_.bx, s_.my - R_.by); x_.rotate(s_.ang); x_.scale(s_.sc, s_.sc); x_.drawImage(A.bits, (BITK.swag + r) * BS, 0, BS, BS, -BS / 2, -BS * .225, BS, BS) });
+  x_.setTransform(1, 0, 0, 1, 0, 0); bitTint(x_, R_.c.width, R_.c.height, sw[sw.length >> 1].mx, sw[sw.length >> 1].my, n, R_.lt); R_.key = key; return R_;
+}
+function drawHouseDeco(n, t) {
+  if (!HSD) { if (ready && C1.DEP) hdInit(); else return } if (!A.bits) return; const q = hdo;
+  for (const h of HSD) for (let r = 0; r < h.max; r++) {
+    const cur = q && q.h === h && q.row === r && !q.touch, done = h.lv > r; if (!done && !(cur && q.phase >= 3)) continue; const sw = h.rows[r].sw, show = s_ => done || q.phase > 3 || Math.abs(s_.u - q.u0) * h.len < q.D, w = Math.max(2, sw[0].s * .16);
+    let mask = 0; sw.forEach((s_, k) => { if (show(s_)) mask |= 1 << k }); const R_ = hdLayer(h, r, mask, n); g.globalAlpha = 1; g.drawImage(R_.c, R_.bx, R_.by);
+    const fl = clamp(1 - (T - h.flash) / 3, 0, 1); let k = 0;          // the lights: on once the garland is finished, sweeping on the first time, chasing when the elves come back to check them
+    for (const s_ of sw) { const lit = done ? 1 : cur && q.phase === 6 ? clamp(q.lit * sw.length - sw.indexOf(s_), 0, 1) : 0; if (lit <= 0) { k += 4; continue }
+      for (const L of s_.L) { const c = HDC[r ? 1 + (k % 4) : 0], tw = .72 + .28 * Math.sin(t * 2.3 + k * 1.7) + fl * .6 * Math.sin(t * 9 - k * .8); k++; g.globalAlpha = clamp(lit * tw * (.55 + .45 * n), 0, 1); g.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; g.beginPath(); g.arc(L[0], L[1], Math.max(1.2, w * .42), 0, TAU); g.fill();
+        if (n > .3 && tier < 1) { const rr = w * 2.6; g.globalCompositeOperation = 'lighter'; g.globalAlpha = .34 * lit * tw * n; g.drawImage(warm, L[0] - rr, L[1] - rr, 2 * rr, 2 * rr); g.globalCompositeOperation = 'source-over' } } }
+  }
+  g.globalAlpha = 1;
+  if (q && q.lad > 0 && q.foot && A.ladder) { const h = q.h, z = h.rows[q.row].z, a = {}, b = {}, top = h.W(q.u0, .18); proj(q.foot[0] - h.nx * .25, q.foot[1] - h.ny * .25, groundZ(q.foot[0], q.foot[1]), a); proj(top[0], top[1], z + .3, b); if (a.s > 0) {          // the ladder: a rendered one, stood on the snow and leant up to the band, drawn only as far as it has been raised
+      const LW = A.ladder.width, LH = A.ladder.height, base = LH * .97, full = (z + .3) * 48, len = full * q.lad, sc = Math.hypot(b.x - a.x, b.y - a.y) / full;
+      ladX.clearRect(0, 0, 64, 352); ladX.drawImage(A.ladder, 0, 0); bitTint(ladX, 64, 352, a.x, a.y, n);
+      g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(b.x - a.x, -(b.y - a.y))); g.scale(sc * 1.25, sc); g.drawImage(ladC, 0, base - len, LW, len + LH - base, -LW / 2, -len, LW, len + LH - base); g.restore() } }
+}
+function carolSpots() {          // a row of five facing the camera, on clear ground in front of the square where nothing stands in the way
+  const ok = (x, y) => isWalk(x, y) && seenAt(C1, x, y, .1) && seenAt(C1, x, y, 1.3);
+  for (let k = 0; k < 60; k++) { const c = pick(CELLS), x = wx(c), y = wy(c); if (y > -3.6 || y < -8.2 || Math.abs(x) < 4.5 || Math.abs(x) > 24 || !clearAt(x, y, 3.2) || tplay.near(x, y, 8)) continue;
+    const sp = []; for (let i = 0; i < 5; i++) { const px = x + (i - 2) * 1.05, py = y + (i % 2 ? 0 : .32); if (!ok(px, py)) break; sp.push([px, py, Math.atan2(CAMY - py, CAMX - px)]) } if (sp.length === 5) return sp }
+  return null;
+}
+const louder = v => { try { snd.c && snd.mg.gain.setTargetAtTime(v, snd.c.currentTime, .8) } catch (e) {} };
+const carol = Gather({ ctx: C1, list: () => elves, spots: carolSpots, len: 19, begin() { louder(1.7) }, finish() { louder(1) } });
+let chimeT = -1, trainV = .3, expressT = 0; const csparks = [], steam = [];
+function clockChime() { if (chimeT >= 0 || !NP.clocks.length) return false; chimeT = 0; for (let i = 0; i < 4; i++) { snd.chime(392, i * 1.5, 3.2, .06); snd.chime(587.33, i * 1.5 + .75, 2.4, .03) } return true }
+function trainExpress() { if (expressT > 0 || !cars.length) return false; expressT = 10; for (const w of [0, 1.0]) { snd.chime(880, w, .8, .04); snd.chime(1108.73, w, .8, .032) } return true }
+function drawTownFx(n, dt) {
+  const o = {};
+  /* steam from the little engine, more of it on a fast lap */
+  const en = cars[0]; if (en && en.P.s && tier < 2 && R() < (expressT > 0 ? .95 : .4)) { C1.proj(en.x, en.y, 1.25, o); const px = Math.round(o.x), py = Math.round(o.y); if (px > 0 && px < BW && py >= DY0 && py < BH && (!DEP || DEP[(py - DY0) * BW + px] >= (o.d - .8) / 1500 * 65535)) steam.push([o.x, o.y, rnd(-6, 6) + wind * 14, rnd(-30, -16), 0, rnd(.9, 1.6), o.s * rnd(.16, .26)]) }
+  drawMarket(n, dt); const im = n > .5 ? puffN : puffD;
+  for (let j = steam.length - 1; j >= 0; j--) { const p = steam[j]; p[4] += dt; if (p[4] > p[5]) { steam.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; const u = p[4] / p[5], r = p[6] * (1 + 2.6 * u); g.globalAlpha = (p[7] ? .62 : .5) * (1 - u) * Math.min(1, u * 9); g.drawImage(p[7] ? puffD : im, p[0] - r, p[1] - r, 2 * r, 2 * r) }
+  stepParcels(dt, n);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';
+  /* candle light on the carol singers */
+  if (tparade.now && n > .3) for (const e of tparade.now.who) { if (e.state === 'gone' || !e.P.s) continue; const r = e.P.s * .55; g.globalAlpha = .3 * Math.min(1, n * 1.3); g.drawImage(warm, e.P.x - r, e.P.y - e.P.s * .7 - r, 2 * r, 2 * r) }          // each one in the parade carries a lantern
+  const cs = carol.there(); if (cs && n > .3) for (const e of cs) { if (!e.P.s) continue; const r = e.P.s * .62; g.globalAlpha = (.3 + .08 * Math.sin(T * 7 + e.seed * 5)) * Math.min(1, n * 1.3); g.drawImage(warm, e.P.x - r, e.P.y - e.P.s * .7 - r, 2 * r, 2 * r) }
+  /* the clock tower strikes: the face warms a little with each bell, and nothing else (no rings of light, no sparks) */
+  if (chimeT >= 0) { const c = NP.clocks[0], ox = c[0][0], oy = c[0][1], ul = Math.hypot(c[2][0] - ox, c[2][1] - oy), ph = (chimeT % 1.5) / 1.5,
+    gl = chimeT < 6 ? .35 + .65 * Math.pow(1 - ph, 2) : Math.max(0, 1 - (chimeT - 6) / 2.2) * .35, r = ul * 2.4; g.globalAlpha = .4 * gl * Math.min(1, .35 + n); g.drawImage(warm, ox - r, oy - r, 2 * r, 2 * r) }
+  for (let j = csparks.length - 1; j >= 0; j--) { const p = csparks[j]; p[4] += dt; if (p[4] > p[5]) { csparks.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; p[3] += 26 * dt; const a = 1 - p[4] / p[5]; g.globalAlpha = a * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 5, p[1] - 5, 10, 10) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+const teamFly = () => { if (skyEv.some(e => e.k === 'deer')) return false; deerFly(); return true };
+/* ---------- Advent, the other half: a new kind of happening for every day from the 7th to the 24th. Each joins the rotation on its day (and comes up most that day). ---------- */
+const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl glides over the roofs'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
+  11: ['balloon', 'the gift balloon is out for a float'], 12: ['deerline', 'reindeer walk through in a line'], 13: ['fountain', 'sparkle fountains over the hills'], 14: ['ring', 'the elves dance in a ring'], 15: ['hares', 'snow hares hop across the snow'],
+  16: ['bells', 'the bell ringers are practising'], 17: ['wave', 'the lights ripple in waves'], 18: ['rainbow', 'the northern lights turn every colour'], 19: ['comet', 'a comet with a long sparkling tail'], 20: ['lantwalk', 'a long lantern walk winds through'],
+  21: ['sleighfly', 'the sleigh goes up for a test flight'], 22: ['snowroll', 'the elves roll a giant snowball'], 23: ['shimmer', 'every light shimmers together'], 24: ['eve', 'the whole team gets ready for tonight'] };
+let rbT = 0, waveT = -1, shimT = 0, shimE = 0; const fly = [], fsp = [];          // things drifting in front of the picture, and their sparkles
+const ang = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+function stepDaily(dt) {
+  if (rbT > 0) { rbT = Math.max(0, rbT - dt); auroraBoost.rainbow = Math.sin(Math.PI * (1 - rbT / 20)) } else auroraBoost.rainbow = 0;
+  if (waveT >= 0) { waveT += dt; if (waveT > 9) waveT = -1 }
+  if (shimT > 0) shimT = Math.max(0, shimT - dt); shimE = shimT > 0 ? Math.min(1, Math.sin(Math.PI * (1 - shimT / 13)) * 1.6) : 0;
+}
+const rainbowNow = () => { if (rbT > 0) return false; rbT = 20; snd.arp(); return true };
+const waveNow = () => { if (waveT >= 0) return false; waveT = 0; for (let i = 0; i < 3; i++) snd.chime(PENT[3 + i * 2], i * 2.6, 2.2, .04); return true };
+const shimmerNow = () => { if (shimT > 0) return false; shimT = 13; snd.arp(); after(6, () => snd.arp()); return true };
+/* ---- in the sky, behind the hills: sparkle fountains, a comet, the sleigh on a test flight ---- */
+function fountainNow() { if (skyEv.some(e => e.k === 'fount')) return false; const n = 5 + Math.floor(R() * 3); for (let i = 0; i < n; i++) after(i * rnd(.9, 1.5), () => { skyEv.push({ k: 'fount', t: 0, life: 4.6, x: rnd(180, BW - 180), y0: 330, y1: rnd(60, 190), col: 1 + Math.floor(R() * 5), parts: null }); snd.chime(PENT[2 + Math.floor(R() * 6)], 1.15, 1.4, .028) }); return true }
+function cometNow() { if (skyEv.some(e => e.k === 'comet')) return false; const d = R() < .5 ? 1 : -1; skyEv.push({ k: 'comet', t: 0, life: 12, d, x0: d > 0 ? 120 : BW - 120, x1: d > 0 ? BW - 200 : 200, y0: rnd(50, 90), y1: rnd(170, 230), sp: [] }); snd.chime(PENT[9], 0, 4, .03); return true }
+function sleighNow() { if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
+function skyX(e, n, dt) {
+  const u = e.t / e.life;
+  if (e.k === 'fount') {
+    g.globalCompositeOperation = 'lighter';
+    if (e.t < 1.15) { const q = e.t / 1.15, y = lerp(e.y0, e.y1, 1 - (1 - q) * (1 - q)); for (let k = 0; k < 7; k++) { g.globalAlpha = (1 - k / 7) * .8; g.drawImage(glint[2], e.x - 4 + Math.sin(e.t * 20 + k) * 1.5, y + k * 7 - 4, 8, 8) } }
+    else { if (!e.parts) { e.parts = []; for (let k = 0; k < 70; k++) { const a = R() * TAU, v = rnd(30, 150) * (R() < .3 ? .5 : 1); e.parts.push([Math.cos(a) * v, Math.sin(a) * v - 20, R() * TAU, R() < .25 ? 0 : e.col]) } }
+      const tt = e.t - 1.15, fade = clamp(1 - tt / 3.3, 0, 1); for (const p of e.parts) { const dk = 1 - Math.exp(-tt * 1.6), x = e.x + p[0] * dk / 1.6, y = e.y1 + p[1] * dk / 1.6 + 16 * tt * tt; g.globalAlpha = fade * (.55 + .45 * Math.sin(tt * 14 + p[2])); const r = 3.5 + 3 * fade; g.drawImage(glint[p[3]], x - r, y - r, 2 * r, 2 * r) }
+      if (tt < .25) { g.globalAlpha = (1 - tt / .25) * .7; g.drawImage(starGlow, e.x - 90, e.y1 - 90, 180, 180) } }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return }
+  if (e.k === 'comet') {
+    const q = smooth(u), x = lerp(e.x0, e.x1, q), y = lerp(e.y0, e.y1, q) - 46 * Math.sin(Math.PI * q), a = Math.sin(Math.PI * clamp(u * 1.15, 0, 1)); g.globalCompositeOperation = 'lighter';
+    for (let k = 1; k < 46; k++) { const qq = smooth(clamp(u - k * .0045, 0, 1)), tx = lerp(e.x0, e.x1, qq), ty = lerp(e.y0, e.y1, qq) - 46 * Math.sin(Math.PI * qq) + k * .25, r = 12 * (1 - k / 46) + 2; g.globalAlpha = a * .5 * (1 - k / 46); g.drawImage(glint[k % 9 ? 0 : 4], tx - r, ty - r, 2 * r, 2 * r) }
+    g.globalAlpha = a; g.drawImage(starGlow, x - 46, y - 46, 92, 92); g.drawImage(glint[0], x - 12, y - 12, 24, 24);
+    if (R() < .8) e.sp.push([x - e.d * rnd(6, 40), y + rnd(-6, 6), -e.d * rnd(4, 26), rnd(4, 26), 0, rnd(.8, 1.8), R() < .5 ? 0 : 4]);
+    for (let j = e.sp.length - 1; j >= 0; j--) { const p = e.sp[j]; p[4] += dt; if (p[4] > p[5]) { e.sp.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; g.globalAlpha = a * (1 - p[4] / p[5]) * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 4, p[1] - 4, 8, 8) }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return }
+  /* the sleigh: four pairs of reindeer and the empty sleigh behind them, with a soft glow so the shapes read against the dark */
+  const im = n > .5 ? deerN : deerD, pos = k => { const uu = u - k * .024, x = e.dir > 0 ? lerp(-260, BW + 260, uu) : lerp(BW + 260, -260, uu), cl = clamp(uu, 0, 1); return [x, e.y - 120 * Math.sin(Math.PI * cl) + 4 * Math.sin(e.t * 5 + k), -.2 * Math.cos(Math.PI * cl)] };
+  const mid = pos(5); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .16 + .2 * n; g.drawImage(warm, mid[0] - 290, mid[1] - 100, 580, 200); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  for (let k = 0; k < 8; k++) { const p = pos(k >> 1 << 1), fr = (Math.floor(e.t * 5 + k * .5) & 1), oy = k & 1 ? 7 : -5, ox = k & 1 ? 6 : 0; g.save(); g.translate(p[0] + ox * e.dir, p[1] + oy); g.scale(e.dir * (k & 1 ? .95 : .86), k & 1 ? .95 : .86); g.rotate(p[2]); g.globalAlpha = k & 1 ? 1 : .8; g.drawImage(im[fr], -26, -20, 52, 40); g.restore() }
+  const sp = pos(9.6); g.save(); g.translate(sp[0], sp[1] + 6); g.scale(e.dir * 1.35, 1.35); g.rotate(sp[2]); g.globalAlpha = 1; g.fillStyle = g.strokeStyle = n > .5 ? '#0c1630' : '#5b2a24'; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-30, -4); g.quadraticCurveTo(-34, -24, -22, -26); g.lineTo(-14, -12); g.lineTo(16, -12); g.quadraticCurveTo(30, -14, 34, -26); g.quadraticCurveTo(36, -6, 24, 6); g.lineTo(-24, 6); g.closePath(); g.fill();
+  g.beginPath(); g.arc(-12, -17, 9, 0, TAU); g.fill();          // the sack
+  g.lineWidth = 2.4; g.beginPath(); g.moveTo(-30, 13); g.lineTo(26, 13); g.quadraticCurveTo(40, 12, 40, 2); g.stroke(); g.lineWidth = 1.6; g.beginPath(); g.moveTo(-16, 6); g.lineTo(-18, 13); g.moveTo(14, 6); g.lineTo(16, 13); g.stroke();
+  g.restore(); const hp = pos(6); g.strokeStyle = n > .5 ? 'rgba(12,22,48,.8)' : 'rgba(91,42,36,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(sp[0] + e.dir * 44, sp[1] - 4); g.lineTo(hp[0] - e.dir * 14, hp[1] + 2); g.stroke();
+  if (R() < .95) e.sp.push([sp[0] - e.dir * 28, sp[1] + 14, rnd(-12, 12) - e.dir * 26, rnd(4, 30), 0, rnd(.8, 1.7), R() < .5 ? 2 : 0]);
+  g.globalCompositeOperation = 'lighter'; for (let j = e.sp.length - 1; j >= 0; j--) { const p = e.sp[j]; p[4] += dt; if (p[4] > p[5]) { e.sp.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; g.globalAlpha = (1 - p[4] / p[5]) * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 5, p[1] - 5, 10, 10) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+/* ---- in front of the picture: sky lanterns, a snowy owl, the gift balloon ---- */
+function lanternsNow(c, spots) {          // a handful of paper lanterns let go far off among the trees on the hills; they drift up slowly and grow faint
+  if (fly.some(f => f.k === 'lan') || !spots || !spots.length) return false; const o = {}, from = [pick(spots), pick(spots)], n = 9 + Math.floor(R() * 5);
+  for (let i = 0; i < n; i++) after(i * rnd(1.1, 2.1), () => { const q = from[i % 2]; c.proj(q[0] + rnd(-5, 5), q[1] + rnd(-5, 5), q[2] + 2.5, o); if (o.x < 30 || o.x > BW - 30 || o.y < 120) return; fly.push({ k: 'lan', t: 0, life: rnd(36, 50), x: o.x, y: o.y, vx: rnd(-3, 3), vy: -rnd(8, 14), s: clamp(o.s * .55, 4.5, 8.5), ph: R() * TAU }) });
+  return true }
+function owlNow() { if (fly.some(f => f.k === 'owl')) return false; const d = R() < .5 ? 1 : -1; fly.push({ k: 'owl', t: 0, life: rnd(10, 12), d, y0: rnd(250, 380), dip: rnd(60, 150), sc: rnd(1.5, 1.9) }); return true }
+function balloonNow() { if (fly.some(f => f.k === 'bal')) return false; const d = R() < .5 ? 1 : -1; fly.push({ k: 'bal', t: 0, life: 38, d, y0: rnd(170, 250), sc: rnd(.9, 1.1) }); return true }
+function drawFly(n, dt) {
+  for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; if (f.t > f.life) { fly.splice(i, 1); continue } const u = f.t / f.life;
+    if (f.k === 'lan') { f.x += (f.vx + wind * 7 + 2.5 * Math.sin(f.t * .6 + f.ph)) * dt; f.y += f.vy * dt * (1 - .35 * u); const s = f.s * (1 - .45 * u), a = Math.min(1, f.t * .7) * clamp((1 - u) * 3, 0, 1) * (.75 + .25 * n);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * (.34 + .06 * Math.sin(f.t * 3.1 + f.ph)) * (.45 + .55 * n); g.drawImage(warm, f.x - s * 2.2, f.y - s * 2.2, s * 4.4, s * 4.4);
+      g.globalCompositeOperation = 'source-over'; bit2Draw(BITK2.lant, f.x, f.y, 2.56 * s, .1 * Math.sin(f.t * .7 + f.ph), n, a, false, .33, 0); continue }
+    if (f.k === 'owl') { const x = f.d > 0 ? lerp(-90, BW + 90, u) : lerp(BW + 90, -90, u), y = f.y0 + f.dip * Math.sin(Math.PI * u) + 8 * Math.sin(f.t * 1.3), fl = (f.t % 3.2) < 1.3 ? Math.sin((f.t % 3.2) / 1.3 * TAU * 2) : .12 * Math.sin(f.t * 2), s = f.sc, li = lerp(255, 208, n) | 0, col = 'rgb(' + li + ',' + Math.min(255, li + 8) + ',' + Math.min(255, li + 24) + ')';
+      bit2Draw(BITK2.owl + (fl > .55 ? 0 : fl > .15 ? 1 : fl > -.3 ? 2 : 3), x, y, BPM2 * s * .5, .06 * Math.sin(f.t * 1.1) * f.d, n, 1, f.d < 0, .39, .22 * n); continue }
+    /* the balloon: striped, with a parcel swinging underneath, and it sheds a few sparkles */
+    const x = f.d > 0 ? lerp(-110, BW + 110, u) : lerp(BW + 110, -110, u), y = f.y0 - 34 * Math.sin(Math.PI * u) + 7 * Math.sin(f.t * .8), s = f.sc, sw = .07 * Math.sin(f.t * 1.4), dim = lerp(1, .62, n);
+    bit2Draw(BITK2.bal, x, y, BPM2 * s * .73, sw * .4, n, 1, false, .3, .36 * n);
+    { const a1 = sw * .4, px = x - Math.sin(a1) * 107 * s, py = y + Math.cos(a1) * 107 * s, a2 = sw * 2.4, qx = px - Math.sin(a2) * 17 * s, qy = py + Math.cos(a2) * 17 * s;          // the parcel swings on its cord under the basket
+      g.strokeStyle = 'rgba(60,40,30,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke(); bitAny(A.bits, BS, BPM, BITK.parcel, qx, qy + 5 * s, BPM * s * .27, a2, n, 1, false, .35, .36 * n) }
+    g.save();
+    g.restore(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35 * n; g.drawImage(warm, x - 26 * s, y + 30 * s, 52 * s, 44 * s); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    if (R() < .25) fsp.push([x + rnd(-6, 6), y + 92 * s, rnd(-8, 8), rnd(14, 40), 0, rnd(.9, 1.9), R() < .5 ? 2 : 0]) }
+  if (fsp.length) { g.globalCompositeOperation = 'lighter'; for (let j = fsp.length - 1; j >= 0; j--) { const p = fsp[j]; p[4] += dt; if (p[4] > p[5]) { fsp.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; g.globalAlpha = (1 - p[4] / p[5]) * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 4, p[1] - 4, 8, 8) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+}
+/* the ripple of light: every bulb brightens as a ring spreading from (ox, oy) passes over it */
+function drawWave(lists, ox, oy) {
+  if (waveT < 0) return; g.globalCompositeOperation = 'lighter'; const st = tier > 1 ? 2 : 1;
+  for (const [L, cnt] of lists) for (let i = 0; i < cnt; i += st) { const b = L[i], d = Math.hypot(b[0] - ox, b[1] - oy), ph = d / 300 - waveT * .62, v = Math.sin(TAU * ph); if (v < .55) continue; const a = (v - .55) * 2.2, r = 3 + b[3] * 1.8 + 3 * a; g.globalAlpha = a * Math.min(1, (9 - waveT) * .8); g.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+/* ---- on the ground: a line of walkers that follow one path (a reindeer with the delivery sled, reindeer in a line behind an elf, a lantern walk), and snow hares ---- */
+function Convoy(c) {
+  const units = []; let s = 0, v = 1, L = null, PT = null, tot = 0, on = false;
+  function at(q, o) { let k = 1; while (k < L.length - 1 && L[k] < q) k++; const a = PT[k - 1], b = PT[k], u = clamp((q - L[k - 1]) / Math.max(1e-6, L[k] - L[k - 1]), 0, 1); o.x = a[0] + (b[0] - a[0]) * u; o.y = a[1] + (b[1] - a[1]) * u; o.h = Math.atan2(b[1] - a[1], b[0] - a[0]) }
+  function start(path, list, speed) {          // list: [type, how far behind the front, ...]
+    if (on || !path || path.length < 2) return false; PT = path; L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])); tot = L[L.length - 1]; s = 0; v = speed; units.length = 0; let back = 0;
+    for (const [ty, off, extra] of list) { const u = ty === 'deer' ? { kind: 'deer', draw: drawDeer, v: extra === undefined ? Math.floor(R() * 4) : extra, sc: 1, state: 'walk', graze: false, look: 0, air: 0, fade: 1 } : ty === 'calf' ? { kind: 'deer', draw: drawDeer, v: 1, sc: .56, state: 'walk', graze: false, look: 0, air: 0, fade: 1 }
+        : ty === 'sled' ? { kind: 'prop', draw: drawProp, k: 3, sc: .95, shw: .75, grow: 1 } : { kind: 'elf', draw: drawElf, o: Math.floor(R() * 5), state: 'walk', carry: false, wave: false, talk: false, seed: R() * 9, lantern: extra === 'lantern' };
+      Object.assign(u, { P: {}, off, on: false, x: 0, y: 0, h: 0, dist: R() * 3, tm: -1, tr: 0, tg: 0, tb: 0 }); units.push(u); back = Math.max(back, off) }
+    tot = L[L.length - 1] + back; on = true; return true }
+  function step(dt) { if (!on) return; s += v * dt; const o = {}; for (const u of units) { const q = s - u.off; if (q <= 0 || q >= L[L.length - 1]) { u.on = false; continue } at(q, o); u.x = o.x; u.y = o.y; u.h = u.on ? ang(u.h, o.h, Math.min(1, dt * 5)) : o.h; u.on = true; u.dist += v * dt } if (s > tot + .5) { on = false; units.length = 0 } }
+  return { start, step, units, clear() { on = false; units.length = 0 }, get on() { return on }, glow(n) { if (n < .3) return; g.globalCompositeOperation = 'lighter'; for (const u of units) if (u.on && u.lantern && u.P.s) { const r = u.P.s * .6; g.globalAlpha = .34 * Math.min(1, n * 1.3); g.drawImage(warm, u.P.x - r, u.P.y - u.P.s * .7 - r, 2 * r, 2 * r) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' } };
+}
+function drawHare(a, n) {
+  const P = a.P, u = P.s * 1.5, hop = a.hop, li = lerp(250, 196, n) | 0, d = a.sd; if (a.hid) return;
+  g.fillStyle = 'rgba(0,6,24,' + (.2 * (1 - hop * .5)).toFixed(2) + ')'; g.beginPath(); g.ellipse(P.x, P.y, u * .22, u * .06, 0, 0, TAU); g.fill();
+  if (bit2Draw(BITK2.hare + (a.rest > 0 || hop < .02 ? 0 : (a.vz2 || 0) > 0 ? 1 : 2), P.x, P.y - u * .34 * hop, P.s * 1.15, a.rest > 0 ? 0 : -.3 * (a.vz2 || 0) * d, n, 1, d < 0, .6)) return;
+  g.save(); g.translate(P.x, P.y - u * (.13 + .34 * hop)); g.scale(d, 1); g.rotate(-.35 * (a.vz2 || 0)); g.fillStyle = 'rgb(' + li + ',' + Math.min(255, li + 4) + ',' + Math.min(255, li + 12) + ')'; g.strokeStyle = 'rgba(96,112,146,.75)'; g.lineWidth = Math.max(.8, u * .02);
+  g.beginPath(); g.ellipse(0, 0, u * .2, u * .115, -.15, 0, TAU); g.fill(); g.stroke(); g.beginPath(); g.arc(u * .2, -u * .09, u * .075, 0, TAU); g.fill(); g.stroke();
+  for (const e of [-.05, .03]) { g.beginPath(); g.ellipse(u * (.17 + e), -u * .2, u * .028, u * .09, -.3 + e * 4, 0, TAU); g.fill(); g.stroke() }
+  g.beginPath(); g.arc(-u * .2, -u * .03, u * .045, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#20222c'; g.beginPath(); g.arc(u * .23, -u * .1, Math.max(.8, u * .014), 0, TAU); g.fill();
+  if (hop > .15) { g.strokeStyle = 'rgba(190,200,220,.9)'; g.lineWidth = Math.max(1, u * .035); g.beginPath(); g.moveTo(-u * .12, u * .08); g.lineTo(-u * .26, u * .16); g.moveTo(u * .1, u * .08); g.lineTo(u * .2, u * .17); g.stroke() }
+  g.restore();
+}
+function Hares(c, lines) {
+  const hs = [];
+  function start() { if (hs.length) return false; const ln = pick(lines), rev = R() < .5, pts = rev ? ln.slice().reverse() : ln, n = 2 + Math.floor(R() * 2); for (let i = 0; i < n; i++) hs.push({ kind: 'hare', P: {}, draw: drawHare, pts, k: 1, x: pts[0][0], y: pts[0][1] + rnd(-.6, .6), oy: rnd(-.8, .8), wait: i * rnd(.9, 1.6), ph: R(), hop: 0, rest: 0, sd: 1, hid: false }); return true }
+  function step(dt) { const o = {}; for (let i = hs.length - 1; i >= 0; i--) { const h = hs[i]; if (h.wait > 0) { h.wait -= dt; h.hid = true; continue } const b = h.pts[h.k], dx = b[0] - h.x, dy = b[1] + h.oy - h.y, d = Math.hypot(dx, dy);
+      if (h.rest > 0) { h.rest -= dt; h.hop = 0 } else { h.ph += dt / .42; if (h.ph >= 1) { h.ph -= 1; if (R() < .14) h.rest = rnd(.5, 1.6) } h.hop = Math.sin(Math.PI * h.ph); h.vz2 = Math.cos(Math.PI * h.ph); const st = 3.4 * dt; if (d <= st) { if (++h.k >= h.pts.length) { hs.splice(i, 1); continue } } else { h.x += dx / d * st; h.y += dy / d * st } }
+      c.proj(h.x, h.y, 0, o); const o2 = {}; c.proj(h.x + dx / Math.max(d, .01), h.y + dy / Math.max(d, .01), 0, o2); h.sd = o2.x >= o.x ? 1 : -1; h.hid = !seenAt(c, h.x, h.y, .2) } }
+  return { start, step, hs, clear() { hs.length = 0 } };
+}
+/* elves in a ring, all walking the same way round (round the big tree and its rink, or round the stable yard's tree) */
+function Ring(env) {          // env: { ctx, K, list(), cx, cy, radii, n, hold() }
+  let on = null; const K = env.K;
+  function circle() {          // all the way round if the ground allows it; otherwise the longest open stretch of the circle, to be walked to and fro
+    let best = null; for (const r of env.radii) { const pts = []; let ok = 0; for (let i = 0; i < 48; i++) { const a = i * TAU / 48, x = env.cx + r * Math.cos(a), y = env.cy + r * Math.sin(a), w = K.isWalk(x, y); pts.push([x, y, w]); if (w) ok++ }
+      if (ok >= 46) return { pts, full: true };
+      let i0 = 0, len = 0, bi = 0, bl = 0; for (let i = 0; i < 96; i++) { if (pts[i % 48][2]) { if (!len) i0 = i; len++; if (len > bl && len <= 48) { bl = len; bi = i0 } } else len = 0 }
+      if (!best || bl > best.len) best = { pts, full: false, i0: bi, len: bl } }
+    return best && best.len >= 14 ? best : null }
+  function start() { if (on || (env.hold && env.hold())) return false; const cq = circle(); if (!cq) return false; const pts = cq.pts, P = spare(env.list()); if (P.length < 5) return false; const n = Math.min(env.n, P.length, cq.full ? 99 : Math.floor((cq.len - 8) / 1.5)), a0 = cq.full ? Math.floor(R() * 48) : cq.i0 + 4, span = cq.full ? 48 : cq.len - 8, who = []; if (n < 4) return false;
+    P.sort((a, b) => Math.hypot(a.x - env.cx, a.y - env.cy) - Math.hypot(b.x - env.cx, b.y - env.cy));
+    for (let k = 0; k < n; k++) { const i = (a0 + Math.round(k * span / n)) % 48, e = P[k]; if (pts[i][2] && sendElfK(env.ctx, e, pts[i][0], pts[i][1], Math.atan2(env.cy - pts[i][1], env.cx - pts[i][0]), 2)) { e.ri = i; who.push(e) } }
+    if (who.length < 4) { who.forEach(freeElf); return false } on = { who, pts, t: 0, phase: 0, dir: R() < .5 ? 1 : -1, full: cq.full }; return true }
+  function stop() { if (on) { on.who.forEach(freeElf); on = null } }
+  function step(dt) { if (!on) return; const p = on; p.t += dt; if (env.hold && env.hold()) { stop(); return }
+    if (p.phase === 0) { if (p.who.every(e => e.state === 'idle')) { p.phase = 1; p.t = 0; snd.jingle(5, .03); for (const e of p.who) { const path = [], seq = []; if (p.full) for (let j = 1; j <= 30; j++) seq.push(p.dir * j); else { for (let j = 1; j <= 4; j++) seq.push(j); for (let j = 3; j >= -4; j--) seq.push(j); for (let j = -3; j <= 0; j++) seq.push(j) } for (const j of seq) { const q = p.pts[(((e.ri + j) % 48) + 48) % 48]; if (q[2]) path.push([q[0], q[1]]) } e.v = 1.35; e.dur = 1e4; e.face = null; if (path.length) go(e, path) } } else if (p.t > 45) stop(); return }
+    if (p.phase === 1) { if (p.who.every(e => e.state === 'idle') || p.t > 60) { p.phase = 2; p.t = 0; p.who.forEach(e => { e.wave = true; e.face = Math.atan2(env.ctx.CAMY - e.y, env.ctx.CAMX - e.x) }) } return }
+    if (p.t > 3.2) stop() }
+  return { start, step, stop, clear() { on = null }, get now() { return on } };
+}
+/* two elves roll a snowball across open snow until it is taller than they are */
+function drawBall(a, n) { const P = a.P, r = P.s * a.r, sh = lerp(255, 198, n) | 0; if (a.hid || r < 1) return; g.fillStyle = 'rgba(0,6,24,.2)'; g.beginPath(); g.ellipse(P.x, P.y, r * 1.05, r * .3, 0, 0, TAU); g.fill();
+  a.ang = (a.ang || 0) + (a.lx === undefined ? 0 : a.x - a.lx) / Math.max(.1, a.r); a.lx = a.x;          /* it turns as far as it has rolled */
+  if (bit2Draw(BITK2.sball + ((Math.floor(a.ang / TAU * 8) % 8) + 8) % 8, P.x, P.y, P.s * a.r / .45, 0, n, 1, false, .6)) return;
+  const gr = g.createRadialGradient(P.x - r * .35, P.y - r * 1.35, r * .1, P.x, P.y - r, r); gr.addColorStop(0, 'rgb(' + sh + ',' + Math.min(255, sh + 4) + ',255)'); gr.addColorStop(1, 'rgb(' + (sh * .74 | 0) + ',' + (sh * .8 | 0) + ',' + (sh * .93 | 0) + ')'); g.fillStyle = gr; g.beginPath(); g.arc(P.x, P.y - r, r, 0, TAU); g.fill() }
+function Roll(env) {          // env: { ctx, K, list(), play, hold() }
+  let on = null; const balls = [];
+  function start() { if (on || env.play.now || (env.hold && env.hold())) return false; const P = spare(env.list()); if (P.length < 2) return false; const AR = env.play.arenas; if (!AR.length) return false; let c = null; for (let k = 0; k < 20 && !c; k++) { const q = pick(AR); if (env.free(q[0], q[1], 4.5)) c = q } if (!c) return false;
+    P.sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1])); const dir = R() < .5 ? 1 : -1, x0 = c[0] - dir * 3.3, a = P[0], b = P[1];
+    if (!sendElfK(env.ctx, a, x0, c[1] - .32, dir > 0 ? 0 : Math.PI, 2) || !sendElfK(env.ctx, b, x0, c[1] + .32, dir > 0 ? 0 : Math.PI, 2)) { freeElf(a); freeElf(b); return false }
+    on = { c, dir, x0, who: [a, b], t: 0, phase: 0, ball: null }; return true }
+  function stop() { if (on) { on.who.forEach(freeElf); on = null } }
+  function step(dt) { for (let i = balls.length - 1; i >= 0; i--) { const q = balls[i]; q.hid = !seenAt(env.ctx, q.x, q.y, .3); if (!q.push && T - q.born > 70) { q.r -= dt * .12; if (q.r <= .05) balls.splice(i, 1) } }
+    if (!on) return; const p = on; p.t += dt; if (env.hold && env.hold()) { stop(); return }
+    if (p.phase === 0) { if (p.who.every(e => e.state === 'idle')) { p.phase = 1; p.t = 0; p.ball = { kind: 'ball', P: {}, draw: drawBall, x: p.x0 + p.dir * .6, y: p.c[1], r: .28, push: true, born: T, hid: false }; balls.push(p.ball); for (const e of p.who) { e.v = .62; e.dur = 1e4; go(e, [[p.c[0] + p.dir * 2.6, e.y]]) } } else if (p.t > 45) stop(); return }
+    if (p.phase === 1) { const lead = p.who[0]; p.ball.r = .28 + .15 * Math.abs(lead.x - p.x0); p.ball.x = lead.x + p.dir * (.42 + p.ball.r); if (p.who.every(e => e.state === 'idle') || p.t > 30) { p.phase = 2; p.t = 0; p.ball.push = false; p.who.forEach(e => { e.wave = true; e.face = Math.atan2(env.ctx.CAMY - e.y, env.ctx.CAMX - e.x) }) } return }
+    if (p.t > 3.5) stop() }
+  return { start, step, stop, balls, clear() { on = null; balls.length = 0 }, get now() { return on } };
+}
+/* a row of bell ringers: the bells ring up and down the row, each with a sparkle */
+function ringBells(who, sparks) { const seq = [0, 2, 4, 5, 7, 5, 4, 2, 0, 4, 7, 9, 7, 4, 2, 0]; seq.forEach((q, i) => after(.6 + i * .45, () => { const e = who[i % who.length]; if (!e || !e.busy) return; snd.chime(PENT[q], 0, 1.3, .05); e.wave = true; after(.4, () => { e.wave = false }); if (e.P.s) for (let k = 0; k < 6; k++) sparks.push([e.P.x + rnd(-5, 5), e.P.y - e.P.s * 1.0, rnd(-18, 18), rnd(-40, -10), 0, rnd(.5, 1), R() < .5 ? 2 : 0]) })) }
+
+/* ---- the town's share of them ---- */
+function lanePath(rev) { const A = EXITS[rev ? 1 : 0], B = EXITS[rev ? 0 : 1], r = route(A.gate[0], A.gate[1], B.gate[0], B.gate[1]); if (!r) return null; const p = []; for (let i = A.out.length - 1; i >= 0; i--) p.push(A.out[i]); p.push(A.gate); for (const w of r) p.push(w); for (const w of B.out) p.push(w); return p }
+const tconvoy = Convoy(C1), thares = Hares(C1, [[[33, -1.5], [27, -3.6], [21.5, -2], [26, .6], [33.5, -2.5]], [[-33, -3], [-26, -4.6], [-18.5, -3], [-24, -1], [-33, -2]]]);
+const tring = Ring({ ctx: C1, K: K1, list: () => elves, cx: CX, cy: CY, radii: [12.4, 12.9, 11.9, 13.4], n: 9, hold: santaDue });
+const troll = Roll({ ctx: C1, K: K1, list: () => elves, play: tplay, free: clearAt, hold: santaDue });
+const tbell = Gather({ ctx: C1, list: () => elves, spots: carolSpots, len: 8.6, begin() { ringBells(tbell.there() || [], tsparks) } });
+let strainT = 0;
+const dayEv = (c, cv, path, ring, roll, bell, hares, sp) => [
+  ['lanterns', 1.3, () => lanternsNow(c, sp), 7], ['sled', 3, () => cv.start(path(R() < .5), [['deer', 0, 2], ['sled', 2.5]], 1.45) && (snd.jingle(7, .035), true), 8], ['owl', 2.5, owlNow, 9], ['balloon', 2.5, balloonNow, 11],
+  ['deerline', 3, () => cv.start(path(R() < .5), [['elf', 0], ['deer', 2.2], ['deer', 4.9], ['calf', 7.2], ['deer', 9.4], ['deer', 12.1], ['calf', 14.3]], 1.2) && (snd.jingle(7, .03), true), 12], ['fountain', 2.5, fountainNow, 13], ['ring', 3, () => ring.start(), 14],
+  ['hares', 2.5, () => hares.start(), 15], ['bells', 3, () => bell.start(), 16], ['wave', 2.5, waveNow, 17], ['rainbow', 2.5, rainbowNow, 18], ['comet', 2.5, cometNow, 19],
+  ['lantwalk', 3, () => cv.start(path(R() < .5), Array.from({ length: 10 }, (_, i) => ['elf', i * 1.5, 'lantern']), 1.05), 20], ['sleighfly', 3, sleighNow, 21], ['snowroll', 3, () => roll.start(), 22], ['shimmer', 2.5, shimmerNow, 23]];
+const dirT = Director([['tree', 3, treeShow], ['parade', 3, () => !santaDue() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
+  ['team', 2.5, teamFly], ['stars', 1.5, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.5, auroraFlare], ['gust', 1.5, snowGust],
+  ['run', 3, () => { if (strainT > 0 || skaters.length < 3) return false; strainT = 24; snd.jingle(4, .03); return true }, 10], ['eve', 3, () => { if (visitors.length) return false; startVisit(true, 6); return true }, 24]]
+  .concat(dayEv(C1, tconvoy, rev => santaDue() ? null : lanePath(rev), tring, troll, tbell, thares, NPXD.townSpots)), [15, 24], '0');
+function populate() {
+  tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear(); strainT = 0; fly.length = 0;
+  xlT.setDay(XD, !xseen['0:' + XD]); if (tprops.some(p => p.decor && p.grow < 1) || !tprops.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt = xlT.pending || tprops.concat(hillT).some(p => p.fresh) ? T + 9 : 1e9;
+  tplay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); tparade.clear(); carol.clear(); mkt = null; hdo = null; hdNext = 0; steam.length = 0; csparks.length = 0; chimeT = -1; expressT = 0; trainV = .3; dirT.reset(rnd(7, 11)); after(2.2, () => dirT.welcome(['team', 'train', 'tree', 'parade'], xrevAt < 1e8 && DAILY[XD] && !santaDue() ? 31 : 0)); if (tprops.some(p => p.grow !== 1 || p.live)) setProps();
+  santa = null; elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; tsparks.length = 0; parcels.length = 0; nextVisit = T + rnd(8, 13); flyNext = false; for (const s of SPOTS) s.busy = false;
+  const ne = STORY.town.elves; for (let i = 0; i < ne + 4; i++) { const e = newElf(i, C1); if (i >= ne) { e.state = 'gone'; e.t = rnd(.2, 9) } elves.push(e) }
+  for (let i = 0; i < STORY.town.skaters; i++) skaters.push({ kind: 'skate', P: {}, draw: drawElf, o: i % 5, th: R() * TAU, r0: rnd(6.9, 9.1), ra: rnd(.3, .8), rk: rnd(.15, .4), v: rnd(2.2, 3.6), dir: i % 4 === 3 ? -1 : 1, ph: R() * 9, seed: 0, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
+  for (let i = 0; i < 5; i++) cars.push({ kind: 'car', P: {}, draw: drawCar, row: i, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
+}
+let trainPhi = 4;
+function stepActors(dt) {
+  for (const e of elves) stepElf(e, dt); stepVisitors(dt); stepSanta(dt); tplay.step(dt); tparade.step(dt); carol.step(dt); stepMarket(dt); stepDeco(dt); dirT.step(); xlT.step(dt, tsparks); stepDecor([tprops, hillT], dt, tsparks);
+  if (T > xrevAt && !santaDue()) { xrevAt = 1e9; xseen['0:' + XD] = true; const a = xlT.start(), b = growDecor([tprops, hillT]); if (a || b) snd.arp(); if (DAILY[XD]) after(10, () => { try { if (!dirT.ran(DAILY[XD][0], 90)) dirT.soon(DAILY[XD][0]) } catch (e) {} }) }          // today's new lights and decorations are switched on
+  if (chimeT >= 0) { chimeT += dt; if (chimeT > 8.2) chimeT = -1 }
+  tconvoy.step(dt); thares.step(dt); tring.step(dt); troll.step(dt); tbell.step(dt);
+  strainT = Math.max(0, strainT - dt); const tb_ = strainT > 0 ? smooth(Math.min(1, (24 - strainT) / 3)) * smooth(Math.min(1, strainT / 3)) : 0, ld = skaters[0];          // now and then the skaters line up into a train behind the first of them
+  for (let i = 0; i < skaters.length; i++) { const s = skaters[i], rf = s.r0 + s.ra * Math.sin(T * s.rk + s.ph), r = lerp(rf, 8.1, tb_), sd = tb_ > .02 ? ld.dir : s.dir; s.th += sd * lerp(s.v, 3.2, tb_) / r * dt; if (tb_ > .02 && i) s.th = ang(s.th, ld.th - ld.dir * i * .4, Math.min(1, tb_ * dt * 2.2)); s.x = CX + r * Math.cos(s.th); s.y = CY + r * Math.sin(s.th); s.h = s.th + sd * Math.PI / 2; s.ph += dt * 1.7 }
+  expressT = Math.max(0, expressT - dt); trainV += ((expressT > 0 ? .95 : .3) - trainV) * Math.min(1, dt * 1.3); trainPhi += dt * trainV; for (const c of cars) { const a = trainPhi - c.row * .345; c.x = CX + 5.05 * Math.cos(a); c.y = CY + 5.05 * Math.sin(a); c.h = a + Math.PI / 2 }
+}
+function drawActors(n) {
+  acts.length = 0;
+  for (const e of elves) if (e.state !== 'gone') { proj(e.x, e.y, groundZ(e.x, e.y) + (e.lift || 0), e.P); acts.push(e) }
+  for (const s of skaters) { proj(s.x, s.y, .04, s.P); acts.push(s) }
+  for (const c of cars) { proj(c.x, c.y, .33, c.P); acts.push(c) }
+  for (const d of visitors) if (d.state !== 'gone' && d.state !== 'wait') { const gz = groundZ(d.x, d.y); if (d.air > 0) { proj(d.x, d.y, gz + d.air, d.P); proj(d.x, d.y, gz, d.G || (d.G = {})) } else { d.G = null; proj(d.x, d.y, gz, d.P) } acts.push(d) }
+  for (const p of tprops) { proj(p.x, p.y, groundZ(p.x, p.y), p.P); acts.push(p) }
+  for (const p of hillT) { proj(p.x, p.y, p.z, p.P); acts.push(p) }
+  for (const u of tconvoy.units) if (u.on) { proj(u.x, u.y, groundZ(u.x, u.y), u.P); acts.push(u) }
+  for (const h of thares.hs) if (!h.hid) { proj(h.x, h.y, 0, h.P); acts.push(h) }
+  for (const q of troll.balls) { proj(q.x, q.y, 0, q.P); acts.push(q) }
+  if (santa) { proj(santa.x, santa.y, groundZ(santa.x, santa.y), santa.P); acts.push(santa) }
+  acts.sort((a, b) => b.P.d - a.P.d); for (const a of acts) a.draw(a, n);
+}
+function drawGlitter(dt) {          // the sparkle trail of a flying reindeer
+  if (!tsparks.length) return; g.globalCompositeOperation = 'lighter';
+  for (let j = tsparks.length - 1; j >= 0; j--) { const p = tsparks[j]; p[4] += dt; if (p[4] > p[5]) { tsparks.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; const a = 1 - p[4] / p[5]; g.globalAlpha = a * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 4, p[1] - 4, 8, 8) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- carousel, sleigh, smoke, snow, clock ---------- */
+function sheetCell(img, i, bx, alpha) { const w = bx[2] - bx[0], h = bx[3] - bx[1], sw = img.width / 8, sh = img.height / 6; g.globalAlpha = alpha; g.drawImage(img, (i % 8) * sw, Math.floor(i / 8) * sh, sw, sh, bx[0], bx[1], w, h) }
+/* The square's centre-piece takes turns by the date: merry-go-round, Ferris wheel (1), snow globe (2). It is chosen while "connecting", so a swap is only ever seen when the picture comes on.
+   The part of the wheel or globe above `top` is drawn after the elves, so anyone walking behind it shows between the spokes and through the glass; below it the depth picture hides them as usual. */
+const ALTS = { 1: { box: [660.75, 679.5, 860.25, 918], dbox: [656, 676, 864, 922], nf: 48, rows: 6, fps: 4.8, top: 867 },
+               2: { box: [699, 742.5, 828, 913.5], dbox: [670, 738, 848, 922], nf: 40, rows: 5, fps: 8.6, top: 855, c: [764.1, 826.8], r: 50.4, floor: 858.6 } };
+let ALT = 0, forceAlt = null, depKeep = null; const altSheets = {}, DEPALL = [656, 676, 864, 922], SHB = [630, 660, 900, 945];          // SHB: where each piece's shadow and its light on the snow are laid
+const altFor = d => { if (forceAlt != null) return forceAlt; const q = /[?&]alt=(\d)/.exec(location.search); if (q) return +q[1]; return d.getMonth() === 11 ? (d.getDate() + 2) % 3 : 0 };
+function depRegion(bx, src) {
+  const D = C1.DEP, w = bx[2] - bx[0], h = bx[3] - bx[1], o = src || new Uint16Array(w * h);
+  for (let j = 0; j < h; j++) { const r = (bx[1] + j - DY0) * BW + bx[0]; if (src) for (let i = 0; i < w; i++) D[r + i] = src[j * w + i]; else for (let i = 0; i < w; i++) o[j * w + i] = D[r + i] }
+  return o;
+}
+function depRead(img) { const c = mk(img.width, img.height), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, img.width, img.height).data, o = new Uint16Array(img.width * img.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] << 8 | d[i * 4 + 1]; return o }
+async function altLoad() {
+  const want = altFor(now()); if (want === ALT) return;
+  if (depKeep && C1.DEP) depRegion(DEPALL, depKeep); ALT = 0; if (!ALTS[want]) return;
+  try {
+    if (!altSheets[want]) { const AV = '?a=2&', [n, d, dep] = await Promise.all([loadImg('alt' + want + '_n' + SFX + '.webp' + AV), loadImg('alt' + want + '_d' + SFX + '.webp' + AV), loadImg('alt' + want + '_dep.png' + AV, true)]); const opt = f => loadImg(f + AV).catch(() => null), [shn, shd, gln] = await Promise.all([opt('alt' + want + '_sh_n.jpg'), opt('alt' + want + '_sh_d.jpg'), opt('alt' + want + '_gl_n.jpg')]);          /* AV: raise it when these pictures change */ altSheets[want] = { n, d, dep: depRead(dep), shn, shd, gln } }
+    if (C1.DEP) { if (!depKeep) depKeep = depRegion(DEPALL); depRegion(ALTS[want].dbox, altSheets[want].dep) }
+    ALT = want;
+  } catch (e) { ALT = 0 }          // if its pictures do not arrive, the merry-go-round stays
+}
+/* two neighbouring frames are mixed into one small picture first, so the turning is smooth and never shows a doubled image */
+const altMix = [null, null];
+function altBlend(q, img, i0, i1, fr, a) {
+  const sw = img.width / 8, sh = img.height / a.rows, w = Math.ceil(sw), h = Math.ceil(sh); if (!altMix[q] || altMix[q].width !== w || altMix[q].height !== h) altMix[q] = mk(w, h);
+  const x = altMix[q].getContext('2d'); x.globalCompositeOperation = 'copy'; x.globalAlpha = 1 - fr; x.drawImage(img, (i0 % 8) * sw, Math.floor(i0 / 8) * sh, sw, sh, 0, 0, w, h);
+  x.globalCompositeOperation = 'lighter'; x.globalAlpha = fr; x.drawImage(img, (i1 % 8) * sw, Math.floor(i1 / 8) * sh, sw, sh, 0, 0, w, h);
+}
+function altPart(c, a, alpha, y0, y1) { const bx = a.box, k = c.height / (bx[3] - bx[1]); g.globalAlpha = alpha; g.drawImage(c, 0, (y0 - bx[1]) * k, c.width, (y1 - y0) * k, bx[0], y0, bx[2] - bx[0], y1 - y0) }
+/* the wheel slows and stops with a gondola at the deck every so often, waits, and starts again; the globe's skaters keep an even pace */
+let altU = 0, altUT = 0, altF = 0; const altStop = { next: 30, at: -1, hold: 0, go: -99 };
+function altPhase(a) {
+  const dt = clamp(T - altUT, 0, .1), S = altStop; altUT = T; let sp = 1;
+  if (ALT === 1) {
+    if (S.hold > 0) { S.hold -= dt; if (S.hold <= 0) { S.next = T + rnd(38, 62); S.go = T } return altU % a.nf }
+    if (S.at < 0 && T > S.next) S.at = (Math.floor(altU / 24) + 2) * 24;          // a gondola is at the deck every 24 pictures
+    if (S.at >= 0) { const left = S.at - altU; sp = clamp(left / 9, .07, 1); if (left < .04) { altU = S.at; S.at = -1; S.hold = rnd(5, 7.5); return altU % a.nf } }
+    sp *= clamp((T - S.go) / 2.5, .06, 1);
+  }
+  altU += dt * a.fps * sp; return altU % a.nf;
+}
+function drawAlt(n, t, top) {
+  const a = ALTS[ALT], S = altSheets[ALT], bx = a.box, y0 = top ? bx[1] : a.top, y1 = top ? a.top + 1 : bx[3], cb = NP.carbox;
+  if (!top) {
+    const f = altF = altPhase(a), i0 = Math.floor(f) % a.nf, i1 = (i0 + 1) % a.nf, fr = f - Math.floor(f);
+    if (n < .98) altBlend(0, S.d, i0, i1, fr, a); if (n > .02) altBlend(1, S.n, i0, i1, fr, a);
+    g.globalCompositeOperation = 'multiply';          // its shadow on the snow, then at night the light it throws
+    if (S.shd && n < .98) { g.globalAlpha = 1 - n; g.drawImage(S.shd, SHB[0], SHB[1], SHB[2] - SHB[0], SHB[3] - SHB[1]) }
+    if (S.shn && n > .02) { g.globalAlpha = n; g.drawImage(S.shn, SHB[0], SHB[1], SHB[2] - SHB[0], SHB[3] - SHB[1]) }
+    g.globalCompositeOperation = 'lighter';
+    if (S.gln && n > .02) { g.globalAlpha = n; g.drawImage(S.gln, SHB[0], SHB[1], SHB[2] - SHB[0], SHB[3] - SHB[1]) }
+    if (n > .02) { g.globalAlpha = .16 * n; g.drawImage(warm, cb[0] - 30, cb[3] - 78, cb[2] - cb[0] + 60, 90) }
+    g.globalCompositeOperation = 'source-over';
+  }
+  if (n < .98 && altMix[0]) altPart(altMix[0], a, 1, y0, y1);
+  if (n > .02 && altMix[1]) altPart(altMix[1], a, n, y0, y1);
+  g.globalAlpha = 1; if (top && ALT === 2) globeSnow(n);
+}
+/* snow inside the globe: it drifts down, and every so often it is stirred up and swirls round before settling again */
+const GS = []; let gsStir = 0, gsNext = 14, gsT = 0;
+function globeSnow(n) {
+  const a = ALTS[2], cx = a.c[0], cy = a.c[1], R = a.r - 2.5, fl = (a.floor - cy) / R + .08, dt = clamp(T - gsT, 0, .1); gsT = T;
+  if (!GS.length) for (let i = 0; i < (LITE ? 30 : 50); i++) GS.push({ x: rnd(-.85, .85), y: rnd(-.8, fl), s: rnd(.55, 1.25), p: rnd(0, 6.28) });
+  if (T > gsNext) { gsStir = 1; gsNext = T + rnd(32, 50) } gsStir = Math.max(0, gsStir - dt / 6);
+  g.fillStyle = '#fff';
+  for (const q of GS) {
+    const sw = gsStir * gsStir;
+    q.x += (.05 * Math.sin(T * 1.1 + q.p) - q.y * 1.5 * sw + rnd(-.3, .3) * sw) * dt; q.y += (.085 * q.s * (1 - sw) + q.x * 1.5 * sw - .25 * sw) * dt;
+    const rr = Math.hypot(q.x, q.y); if (rr > .9) { q.x *= .9 / rr; q.y *= .9 / rr }
+    if (q.y > fl) { if (sw > .05) q.y = fl; else { q.x = rnd(-.8, .8); q.y = -Math.sqrt(Math.max(0, .81 - q.x * q.x)) * rnd(.7, 1) } }
+    const z = q.s * 1.5; g.globalAlpha = (.5 + .35 * q.s / 1.25) * lerp(.85, 1, n); g.fillRect(cx + q.x * R - z / 2, cy + q.y * R - z / 2, z, z);
+  }
+  g.globalAlpha = 1;
+}
+function drawCarousel(n, t) {
+  if (ALT) return drawAlt(n, t, false);
+  const bx = NP.carbox, f = ((t * 11) % 120) / 120 * 48, i0 = Math.floor(f) % 48, i1 = (i0 + 1) % 48, fr = f - Math.floor(f);
+  if (n > .02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .16 * n; g.drawImage(warm, bx[0] - 30, bx[3] - 78, bx[2] - bx[0] + 60, 90); g.globalCompositeOperation = 'source-over' }
+  if (n < .98) { sheetCell(A.carD, i0, bx, 1); sheetCell(A.carD, i1, bx, fr) }
+  if (n > .02) { sheetCell(A.carN, i0, bx, n); sheetCell(A.carN, i1, bx, fr * n) }
+  g.globalAlpha = 1;
+}
+function sleighLevel(d) { const m = d.getMonth(), day = d.getDate(); if (m !== 11 || day < 5 || day > 24) return 0; return clamp(Math.floor((day - 5) * 9 / 19 + 1e-6), 0, 9) }
+let sleighLv = 0, sleighX = 0, slFrom = 0, slT0 = -1e9, slLanded = 0; const parcels = [];
+/* The sleigh fills by the date, and one step more while you watch: when the parcel parade arrives, the elves lift their parcels in and the load grows.
+   The step is remembered on this device, and the date catches up with it, so the load never shrinks. */
+const slSeason = () => { const d = now(); return d.getMonth() === 11 && d.getDate() <= 24 };
+const sleighShown = () => clamp(sleighLv + sleighX, 0, 9);
+function sleighSync() { sleighX = 0; try { if (!slSeason()) localStorage.removeItem('np_sl'); else sleighX = clamp((+localStorage.getItem('np_sl') || 0) - sleighLv, 0, 1) } catch (e) {} }
+function sleighMore() { if (!slSeason() || sleighX >= 1 || sleighLv >= 9) return false; slFrom = sleighShown(); sleighX = 1; slT0 = T; try { localStorage.setItem('np_sl', String(sleighShown())) } catch (e) {} return true }
+function drawSleigh(n) {
+  const lv = sleighShown(), f = clamp((T - slT0) / 1.8, 0, 1), bx = NP.slbox, w = bx[2] - bx[0], h = bx[3] - bx[1], sw = A.slD.width / 10, sh = A.slD.height;
+  const put = (l, a) => { if (!l || a <= 0) return; if (n < .98) { g.globalAlpha = a; g.drawImage(A.slD, l * sw, 0, sw, sh, bx[0], bx[1], w, h) } if (n > .02) { g.globalAlpha = a * n; g.drawImage(A.slN, l * sw, 0, sw, sh, bx[0], bx[1], w, h) } };
+  if (f < 1) put(slFrom, 1); put(lv, f); g.globalAlpha = 1;
+}
+function drawParcel(x, y, s, k, a, n, rot) { bitDraw(BITK.parcel + k % 3, x, y, s / .5, rot, n, a, false, .35) }          // a wrapped parcel (0.5 m across in its picture), tumbling a little as it is lifted in
+function loadParcel(e, i) {          // an elf lifts its parcel up and over the side of the sleigh
+  if (!e.P.s) return; const bx = NP.slbox, lv = sleighShown();
+  parcels.push({ x0: e.P.x, y0: e.P.y - e.P.s * 1.18, x1: bx[0] + (bx[2] - bx[0]) * (121 + rnd(-17, 17)) / 244, y1: bx[1] + (bx[3] - bx[1]) * (120 - lv * 7 + rnd(-7, 7)) / 224, t: -.28, d: rnd(.9, 1.15), s: Math.max(9, e.P.s * .27), h: e.P.s * rnd(.22, .34), k: [1, 0, 2][e.o % 3], rot: rnd(-.5, .5), i });
+}
+function stepParcels(dt, n) {
+  for (let j = parcels.length - 1; j >= 0; j--) {
+    const p = parcels[j]; p.t += dt; const u = clamp(p.t / p.d, 0, 1),          /* held up in both hands for a moment first */ e = u * u * (3 - 2 * u), x = p.x0 + (p.x1 - p.x0) * e, y = p.y0 + (p.y1 - p.y0) * e - Math.sin(Math.PI * u) * p.h;
+    drawParcel(x, y, p.s * (1 - .3 * clamp((u - .78) / .22, 0, 1)), p.k, u > .86 ? 1 - (u - .86) / .14 : 1, n, p.rot * (1 - e));
+    if (u >= 1) { parcels.splice(j, 1); slLanded++; snd.chime(PENT[2 + (p.i % 6)], 0, .7, .04); for (let k = 0; k < 7; k++) tsparks.push([p.x1 + rnd(-9, 9), p.y1 + rnd(-7, 7), rnd(-24, 24), rnd(-36, -2), 0, rnd(.6, 1.2), R() < .5 ? 2 : 0]);
+      if (!parcels.length) { if (slLanded >= 2 && sleighMore()) { const bx = NP.slbox; for (let k = 0; k < 26; k++) tsparks.push([bx[0] + (bx[2] - bx[0]) * rnd(.3, .72), bx[1] + (bx[3] - bx[1]) * rnd(.3, .65), rnd(-30, 30), rnd(-46, -6), 0, rnd(.8, 1.7), R() < .5 ? 2 : 0]); snd.jingle(3, .03); buildTicker() } slLanded = 0 } }
+  }
+}
+function drawSmoke(n, t, CH) {
+  const img = n > .5 ? puffN : puffD;
+  for (let i = 0; i < CH.length; i++) { const c = CH[i], pm = c[2]; if (i % 6 === 5 || (tier > 1 && i % 2)) continue;
+    for (let k = 0; k < 4; k++) { const a = (t * .09 + i * .37 + k / 4) % 1, r = pm * (.28 + 1.5 * a), x = c[0] + pm * (wind * 2.6 * a * a + .3 * Math.sin(t * .7 + i + k * 2) * a), y = c[1] - pm * (.15 + 3.8 * a); g.globalAlpha = .3 * (1 - a) * Math.min(1, a * 8); g.drawImage(img, x - r, y - r, 2 * r, 2 * r) } }
+  g.globalAlpha = 1;
+}
+const flakes = []; for (const [cnt, size, sp, al] of [[230, 2.6, 30, .62], [120, 4.2, 52, .74], [28, 9, 96, .5]]) for (let i = 0; i < cnt; i++) flakes.push({ x: R() * BW, y: R() * BH, s: size * rnd(.7, 1.3), v: sp * rnd(.75, 1.3), a: al * rnd(.6, 1), ph: R() * TAU, k: rnd(.6, 1.8) });
+function drawSnow(n, t, dt) {
+  const sn = STORY.snow, amt = (.62 + .38 * Math.sin(t / 70)) * Math.min(1.45, Math.max(1, sn)), day = 1 - n, big = 1 + Math.max(0, sn - 1) * .3; let fi = 0;
+  if (gustE > .02 && tier < 2) for (let k = 0; k < 14; k++) { const x = ((t * (430 + k * 23) + k * 311) % (BW + 900)) - 700, y = 40 + ((k * 197) % 960) + 26 * Math.sin(t * 1.7 + k); g.globalAlpha = gustE * (.26 + .06 * (k % 3)) * (1 - .2 * day); g.drawImage(flake, x, y, 760, 90 + (k % 4) * 36) }          // veils of blown snow sweeping across
+  for (const f0 of flakes) { fi++; if ((sn < 1 && (fi * .618) % 1 > sn + gustE) || (tier > 1 && fi % 3)) continue; const f = f0; f.y += f.v * dt * (1 + gustE * .5); f.x += (wind * 46 + 16 * Math.sin(t * f.k + f.ph) + gustE * 330) * dt * f.v / 44; if (f.y > BH + 8) { f.y = -8; f.x = R() * BW } if (f.x > BW + 8) f.x = -8; else if (f.x < -8) f.x = BW + 8;
+    g.globalAlpha = Math.min(1, f.a * amt * (1 - .3 * day) * (1 + gustE * 1.1)); const fw = f.s * big * (1 + gustE * 3.2); g.drawImage(flake, f.x - fw / 2, f.y - f.s * big / 2, fw, f.s * big); if (gustE > .15) g.drawImage(flake, (f.x + 960) % BW - fw / 2, (f.y + 380) % BH - f.s * big / 2, fw, f.s * big) }
+  g.globalAlpha = 1;
+}
+function drawClock(d) {
+  for (const c of NP.clocks) { const ox = c[0][0], oy = c[0][1], rx = c[1][0] - ox, ry = c[1][1] - oy, ux = c[2][0] - ox, uy = c[2][1] - oy, m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
+    g.strokeStyle = '#2b1a12'; g.lineCap = 'round';
+    for (const [ang, len, wd] of [[h / 12 * TAU, .9, 2.6], [m / 60 * TAU, 1.35, 1.8]]) { const s = Math.sin(ang) * len, k = Math.cos(ang) * len; g.lineWidth = wd; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + rx * s + ux * k, oy + ry * s + uy * k); g.stroke() }
+    g.fillStyle = '#c9972e'; g.beginPath(); g.arc(ox, oy, 2, 0, TAU); g.fill() }
+}
+
+/* ---------- the river: brighter water with ripples that drift downstream ---------- */
+let WAT = null;
+const noiseTex = (gx, gy) => {          // soft, tileable noise, 256 x 64
+  const grid = new Float32Array(gx * gy), t = new Uint8Array(256 * 64); for (let i = 0; i < grid.length; i++) grid[i] = R();
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 256; x++) { const fx = x / 256 * gx, fy = y / 64 * gy, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = smooth(fx - x0), ay = smooth(fy - y0), x1 = (x0 + 1) % gx, y1 = (y0 + 1) % gy;
+    t[y * 256 + x] = 255 * lerp(lerp(grid[y0 * gx + x0], grid[y0 * gx + x1], ax), lerp(grid[y1 * gx + x0], grid[y1 * gx + x1], ax), ay) }
+  return t;
+};
+function buildWater() {
+  const tx = Mi[0][3], ty = Mi[1][3], tz = Mi[2][3], isW = new Uint8Array(BW * (BH - DY0)), Uf = new Float32Array(BW * (BH - DY0)), Vf = new Float32Array(BW * (BH - DY0)); let x0 = BW, y0 = BH, x1 = 0, y1 = 0;
+  for (let y = DY0 + 300; y < BH; y++) for (let x = 0; x < BW; x++) { const i = (y - DY0) * BW + x, dz = DEP[i] / 65535 * 1500; if (dz > 120) continue;
+    const a = (x + .5 - BW / 2) / F * dz - tx, b = -(y + .5 - BH / 2) / F * dz - ty, c = -dz - tz, X = Mi[0][0] * a + Mi[1][0] * b + Mi[2][0] * c, Y = Mi[0][1] * a + Mi[1][1] * b + Mi[2][1] * c, Z = Mi[0][2] * a + Mi[1][2] * b + Mi[2][2] * c, v = Y - riverY(X);
+    if (Z > -.83 && Z < -.705 && Math.abs(v) < 2.75) { isW[i] = 1; Uf[i] = X; Vf[i] = v; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y } }
+  if (x1 <= x0) return; const w = x1 - x0 + 1, h = y1 - y0 + 1, n = w * h, M = new Uint8Array(n), U = new Float32Array(n), V = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y + y0 - DY0) * BW + x + x0; if (!isW[i]) continue; let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) c += isW[i + dy * BW + dx] || 0; const k = y * w + x; M[k] = Math.round(255 * c / 9); U[k] = Uf[i]; V[k] = Vf[i] }
+  const c = mk(w, h), x = c.getContext('2d'); WAT = { x0, y0, w, h, M, U, V, c, x, im: x.createImageData(w, h), a: noiseTex(64, 21), b: noiseTex(16, 6) };
+}
+function samp(tx, fx, fy) { const ix = Math.floor(fx), iy = Math.floor(fy), rx = fx - ix, ry = fy - iy, x0 = ix & 255, x1 = (ix + 1) & 255, y0 = (iy & 63) * 256, y1 = ((iy + 1) & 63) * 256; return (tx[y0 + x0] * (1 - rx) + tx[y0 + x1] * rx) * (1 - ry) + (tx[y1 + x0] * (1 - rx) + tx[y1 + x1] * rx) * ry }
+function drawWater(n, t) {
+  if (!WAT) return; const { w, h, M, U, V, im, a: ta, b: tb } = WAT, d = im.data;
+  if ((LITE || tier) && WAT.t !== undefined && t - WAT.t < (tier > 1 ? .3 : .13) && t >= WAT.t) { g.globalAlpha = 1; g.drawImage(WAT.c, WAT.x0, WAT.y0); return } WAT.t = t;
+  const br = lerp(92, 26, n), bg = lerp(178, 96, n), bb = lerp(222, 150, n), hr = lerp(226, 176, n), hg = lerp(244, 232, n), hb = lerp(255, 250, n), baseA = lerp(.56, .5, n);
+  for (let k = 0, j = 0; k < w * h; k++, j += 4) { const m = M[k]; if (!m) { d[j + 3] = 0; continue }
+    const u = U[k], v = V[k], sp = 1 - .5 * v * v / 7.3, na = samp(ta, u * 3.4 - t * 4.1 * sp, v * 12 + 33 + Math.sin(u * .55) * 4), nb = samp(tb, u * 1.5 - t * 2 * sp + 91, v * 4 + 40);
+    let r = (na * .7 + nb * .5) / 255 - .68; r = r < 0 ? 0 : r > .22 ? .85 : r / .22 * .85; const sw = nb / 255 * .3;
+    d[j] = br + (hr - br) * r + 20 * sw; d[j + 1] = bg + (hg - bg) * r + 26 * sw; d[j + 2] = bb + (hb - bb) * r + 24 * sw; d[j + 3] = m * (baseA + (.92 - baseA) * r) }
+  WAT.x.putImageData(im, 0, 0); g.globalAlpha = 1; g.drawImage(WAT.c, WAT.x0, WAT.y0);
+}
+
+/* ---------- life in the river: a seal comes up for a look round, swims a little way and dives again; now and then a fish jumps ---------- */
+const RIV = { seal: null, next: 0, fish: null, fnext: 0, rings: [], last: 0, pts: null };
+const BOATS = [[590, 958, 704, 1010], [1124, 928, 1232, 980], [1408, 922, 1520, 968]];
+function waterOK(x, y, r) {
+  if (y > BH - 66 || (x < 450 && y > 1004) || BOATS.some(b => x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r)) return false;
+  const D = C1.DEP; if (!D) return true; const at = (px, py) => D[(Math.round(py) - C1.DY0) * BW + Math.round(px)], d0 = at(x, y), tol = 65535 * 2.5 / 1500; if (!(d0 > 0)) return false;
+  for (const [dx, dy] of [[-r, 0], [r, 0], [0, -r], [-r, -r * .8], [r, -r * .8], [0, r * .5]]) if (Math.abs(at(x + dx, y + dy) - d0) > tol) return false; return true;
+}
+function riverPts() { if (!RIV.pts) RIV.pts = (NP.water || []).filter(p => waterOK(p[0], p[1], 11)); return RIV.pts }
+const ring = (x, y, r, a) => RIV.rings.push([x, y, r, a, 0]);
+const waterAt = (x, y) => { if (!WAT) return true; const i = Math.round(x) - WAT.x0, j = Math.round(y) - WAT.y0; return i >= 0 && j >= 0 && i < WAT.w && j < WAT.h && WAT.M[j * WAT.w + i] > 0 };
+function sealPts() { if (!RIV.sp) { const P = riverPts(); for (const up of [20, 14, 9, 0]) { RIV.sp = P.filter(p => waterAt(p[0], p[1] - up) && waterAt(p[0] - 10, p[1] - up * .5) && waterAt(p[0] + 10, p[1] - up * .5)); if (RIV.sp.length >= 6) break } } return RIV.sp }          // places with open water behind them, so the seal is seen against the river and not against the far wall
+function sealUp() {
+  const P = riverPts(), S_ = sealPts(); if (RIV.seal || P.length < 2) return false;
+  for (let k = 0; k < 40; k++) { const a = k < 28 && S_.length ? pick(S_) : pick(P), b = k < 14 && S_.length ? pick(S_) : pick(P), dx = b[0] - a[0];          /* open water at both ends if it can be had, then at the start, then anywhere in the river */ if (Math.abs(dx) < 45 || Math.abs(dx) > 230 || (a[0] < 900) !== (b[0] < 900)) continue; let ok = true; for (let u = .1; u < 1 && ok; u += .1) ok = waterOK(a[0] + dx * u, a[1] + (b[1] - a[1]) * u, 6);
+    if (!ok) continue; RIV.seal = { x: a[0], y: a[1], ax: a[0], ay: a[1], bx: b[0], by: b[1], t: 0, ph: 0, dir: Math.sign(dx), look: rnd(2.4, 3.8), swim: Math.hypot(dx, b[1] - a[1]) / 26, s: 10 + (a[1] - 950) * .04 }; ring(a[0], a[1], 4, .7); snd.chime(659.25, 0, .18, .018); return true }
+  return false;
+}
+function drawRiver(n) {
+  const dt = clamp(T - RIV.last, 0, .1); RIV.last = T; if (tier > 1) return;
+  if (!RIV.next) { RIV.next = T + rnd(14, 30); RIV.fnext = T + rnd(25, 60) }
+  if (T > RIV.next && !RIV.seal) { sealUp(); RIV.next = T + rnd(50, 110) / clamp(STORY.pace || 1, .5, 2) }
+  if (T > RIV.fnext && !RIV.fish) { const P = riverPts(); if (P.length) { const a = pick(P), d = R() < .5 ? 1 : -1; if (waterOK(a[0] + d * 24, a[1], 5)) { RIV.fish = { x: a[0], y: a[1], d, t: 0 }; ring(a[0], a[1], 3, .6) } } RIV.fnext = T + rnd(45, 120) }
+  for (let j = RIV.rings.length - 1; j >= 0; j--) { const q = RIV.rings[j]; q[4] += dt; const u = q[4] / 1.5; if (u >= 1) { RIV.rings.splice(j, 1); continue } g.globalAlpha = q[3] * (1 - u); g.strokeStyle = n > .5 ? 'rgb(190,226,255)' : 'rgb(255,255,255)'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(q[0], q[1], q[2] + 16 * u, (q[2] + 16 * u) * .36, 0, 0, TAU); g.stroke() }
+  g.globalAlpha = 1;
+  /* the fish: up out of the water in an arc, nose first, tail flicking, and back in with a ring where it lands */
+  const f = RIV.fish; if (f) { f.t += dt; const u = f.t / .8; if (u >= 1) { ring(f.x + f.d * 24, f.y, 3, .6); RIV.fish = null } else { const x = f.x + f.d * 24 * u, y = f.y - Math.sin(Math.PI * u) * 16, vx = f.d * 24, vy = -Math.cos(Math.PI * u) * 16 * Math.PI;
+      g.save(); g.beginPath(); g.rect(f.x - 60, f.y - 60, 120, 60); g.clip(); bitDraw(BITK.fish + (Math.floor(f.t * 11) & 1), x, y, 32, f.d > 0 ? Math.atan2(vy, vx) : Math.atan2(vy, vx) - Math.PI, n, 1, f.d < 0, .35); g.restore() } }
+  /* the seal: comes up, looks one way, at the camera, the other way, lifts its nose; swims low with its back showing; arches over and goes down flippers last */
+  const q = RIV.seal; if (q && A.bits) {
+    q.t += dt; let up = 1, wake = false, cell = BITK.sealR, flip = q.dir < 0, bob = 0;
+    if (q.ph === 0) { up = smooth(q.t / .7); if (q.t > .7) { q.ph = 1; q.t = 0 } }
+    else if (q.ph === 1 || q.ph === 3) { const k = Math.floor(q.t / .85) % 4; cell = [BITK.sealR, BITK.sealC, BITK.sealR, BITK.sealUp][k]; flip = (q.dir < 0) !== (k === 2); bob = Math.sin(q.t * 2.2) * .6; if (R() < dt * .7) ring(q.x, q.y, q.s * .9, .35);
+      if (q.ph === 1 && q.t > q.look) { q.ph = 2; q.t = 0; q.dir = Math.sign(q.bx - q.ax) } else if (q.ph === 3 && q.t > q.look * .9) { q.ph = 4; q.t = 0; ring(q.x, q.y, q.s, .7) } }
+    else if (q.ph === 2) { const u = smooth(q.t / q.swim); q.x = lerp(q.ax, q.bx, u); q.y = lerp(q.ay, q.by, u); q.s = 10 + (q.y - 950) * .04; cell = BITK.sealSwim; bob = Math.sin(q.t * 5) * .5; wake = true; if (q.t > q.swim) { q.ph = 3; q.t = 0; ring(q.x, q.y, q.s, .5) } }
+    else { if (q.t < .5) { cell = BITK.sealDive; q.x += q.dir * 14 * dt; up = 1 - .25 * smooth(q.t / .5) } else { cell = BITK.sealTail; up = 1 - smooth((q.t - .5) / .6) } if (q.t > 1.15) { ring(q.x, q.y, q.s * .6, .5); RIV.seal = null } }
+    if (RIV.seal) { const x = q.x, y = q.y, ppm = 3.2 * q.s, a = RIV.act || (RIV.act = { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, fade: 1 }), D = C1.DEP, px = Math.round(x), py = Math.round(y);
+      if (wake) { g.strokeStyle = n > .5 ? 'rgba(190,226,255,.5)' : 'rgba(255,255,255,.65)'; g.lineWidth = 1.2; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(x - q.dir * q.s, y - 1); g.lineTo(x - q.dir * q.s * 3.4, y - 1 + k * q.s * .1 - q.s * .28); g.stroke() } }
+      a.P.x = x; a.P.y = y + (1 - up) * ppm * .62 + bob; a.P.s = ppm; a.P.d = D ? Math.max(9, D[(py - C1.DY0) * BW + px] / 65535 * 1500) : 60;
+      g.save(); g.beginPath(); g.rect(x - 90, y - 110, 180, 110); g.clip(); blit(flip ? bitsFlipped() : A.bits, cell * BS, 0, BS, BS, a, BPM, .6, 1, n, 0); g.restore();          // the clip is the water line; posts and railings in front of the river still hide it
+      g.strokeStyle = n > .5 ? 'rgba(190,226,255,.55)' : 'rgba(255,255,255,.7)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, q.s * 1.5, q.s * .36, 0, 0, TAU); g.stroke() }
+  }
+  g.globalAlpha = 1;
+}
+
+/* ---------- one frame ---------- */
+/* The North Pole in December never gets full daylight. "Day" here is a long dusky sunrise: this much of the night picture, with all its lit windows and bulbs, stays in it. */
+const DUSK = /[?&]dusk=([\d.]+)/.test(location.search) ? clamp(+RegExp.$1, 0, .9) : .45;
+function nightAt(d) { let v = forceNight; if (v === null) { const h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; v = 1 - (smooth(h - DAY_START) - smooth(h - DAY_END)) } return DUSK + (1 - DUSK) * v }
+const bakeDusk = (day, night) => { const x = day.getContext('2d'); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = DUSK; x.drawImage(night, 0, 0, day.width, day.height); x.globalAlpha = 1 };
+function sparkle(L, n, t) { if (!L) return; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < L.length; i++) { const v = Math.sin(t * (1.3 + (i % 9) * .31) + i * 2.7); if (v < .965) continue; const p = L[i]; g.globalAlpha = (v - .965) * 28 * (.5 + .4 * n); g.drawImage(glint[i % 5 ? 0 : 4], p[0] - 4, p[1] - 4, 8, 8) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+function townRender(dt) {
+  const d = now(), n = nightAt(d), t = T, tb = NP.treebox;
+  drawSky(n, t, dt);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  /* night picture first (with the tree dimmed while a light show runs), then the day picture over it, as strong as the hour says.
+     Tablets use a day picture that already holds the dusk share of the night one, so in the dusky daytime they draw one picture, not two. */
+  const nb = (n - DUSK) / (1 - DUSK), dayA = LITE ? 1 - nb : 1 - n;
+  if (LITE && nb < .02) g.drawImage(A.plateD, 0, 0, BW, BH);
+  else { g.drawImage(A.plateN, 0, 0, BW, BH); if (tree.L < .99) { g.globalAlpha = 1 - tree.L; g.drawImage(A.treeOff, tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1]) }
+    if (dayA > .02) { g.globalAlpha = dayA; g.drawImage(A.plateD, 0, 0, BW, BH) } }
+  g.globalAlpha = 1;
+  drawWater(n, t); drawRiver(n); drawSleigh(n); drawCarousel(n, t); drawClock(d);
+  drawPrints(n); drawHouseDeco(n, t); drawActors(n); if (ALT) drawAlt(n, t, true); life(acts, dt); drawBreaths(dt, n); tplay.draw(n); drawTownFx(n, dt); drawGlitter(dt); drawSmoke(n, t, NP.chims); drawLights(n, t); xlT.draw(n, t); decorGlow([tprops, hillT], n, t); tconvoy.glow(n); drawWave([[BU, BU.length], xlT.span], NP.star[0], NP.star[1]); sparkle(NP.sparkle, n, t); drawFly(n, dt); drawSnow(n, t, dt);
+  g.globalAlpha = lerp(.47, 1, n); g.drawImage(vig, 0, 0, BW, BH); g.globalAlpha = 1;
+}
+const town = { ctx: C1, label: 'North Pole Cam 1 · Town Square', ready: () => ready, load: loadAll, populate, arrive() { nextVisit = T + rnd(3, 6); flyNext = true }, update(dt) { stepActors(dt); treeStep(dt) }, render: townRender, clear() { elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; santa = null; tplay.clear(); tparade.clear(); carol.clear(); tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear() }, dir: dirT };
+
+/* ---------- Cam 2, the reindeer stables ---------- */
+const stable = (() => {
+  const N2 = window.NP2; if (!N2) return null;
+  const K = Core(N2), B = {}, P2 = K.proj, FILES2 = { night: 'night2' + SFX + '.jpg', day: 'day2' + SFX + '.jpg', mask: 'mask2' + SFX + '.png', halo: 'halo2.jpg', depth: 'depth2.png' };
+  const ctx = { DEP: null, DY0: N2.depthY0, LN: null, LD: null, CAMX: K.CAMX, CAMY: K.CAMY, elves: null, EW: 0, EH: 0, halo: null, SPOTS: [], EXITS: [], CELLS: [], DROPS: [], route: K.route, wx: K.wx, wy: K.wy, carryP: .3, elfSize: 1, proj: K.proj, gz: null };
+  const PADD = [], els = [], deer = [], acts2 = [], sparks = []; let props2 = [], GATH = [];
+  /* named places at the stables: where the herd can be told to gather, and where something may be put down */
+  const SLOT2 = { 'paddock-west': [-11, -1.5], 'paddock-mid': [-1.5, -2.5], 'paddock-east': [12, -2], 'meadow-west': [-9, -13], 'meadow-near': [-6, -18], 'school-yard': [23, -8], 'fire': [-9, 1.5], 'barn-door': [0, 2.5], 'snowman': [5.5, -1], 'gate': [0, -6], 'meadow': [-4, -13] };
+  let DSP2 = null, hillS = [], xrevAt2 = 1e9; const xlS = XLights(NPXD.stable || []);
+  function setProps() {
+    if (!DSP2 && rdy) DSP2 = decorPlan(ctx, K, [ctx.DROPS[0][0], ctx.DROPS[0][1]], ctx.EXITS.map(e => [e.gate[0], e.gate[1], 4.5]).concat(ctx.SPOTS.map(s_ => [s_[0], s_[1], 1.8]), ctx.DROPS.map(d => [d[0], d[1], 3]), FEEDS.map(f => [f[0], f[1], 4]), [[FIRE[0], FIRE[1], 3.5], [0, 2.5, 5]], Array.from({ length: 12 }, (_, i) => [C0[0] + CDX * (-9 + i * 1.6), C0[1] + CDY * (-9 + i * 1.6), 4])), [[-13, 8, -22, -12.5]], 2412, 4.0);
+    props2 = buildProps(K, STORY.stable.props, SLOT2); if (DSP2) addDecor(props2, DSP2, 1); hillS = hillDecor(ctx, NPXD.stableSpots, 1, 1); K.block(props2.map(q => [q.x, q.y, q.br])); GATH = STORY.stable.gather.map(k => SLOT2[k]).filter(Boolean);
+  }
+  const nearGather = () => { const s = pick(GATH); for (let k = 0; k < 10; k++) { const a = R() * TAU, r = 1 + R() * 6, x = s[0] + r * Math.cos(a), y = s[1] + r * Math.sin(a); if (K.isWalk(x, y)) return [x, y] } return null };
+  for (let c = 0; c < K.NX * K.NY; c++) if (K.walk[c] && K.crowd[c] <= 1) { const x = K.wx(c), y = K.wy(c), inP = Math.abs(x) < 15.2 && y > -7.6 && y < 4.6; ctx.CELLS.push(c); if (inP) { ctx.CELLS.push(c); PADD.push(c) } else if (y > -20 && Math.abs(x) < 12 && K.crowd[c] === 0) PADD.push(c) }
+  const sn = (px, py, d, m) => K.standNear(ctx.SPOTS, px, py, d, m);
+  sn(-9.4, 3.9, 1.9, 3); sn(-11.3, 2.2, 1.4, 1); sn(-6.4, 0.6, 2.5, 2); sn(6.6, 2.2, 2.0, 2); sn(-13.2, -5.4, 2.8, 2); sn(5.9, -6.5, 1.7, 1); sn(-21.5, -14.6, 2.0, 2); sn(12.4, -19.6, 3.2, 2); sn(18.5, -16.8, 3.6, 2); sn(13.5, -15.0, 3.4, 1); sn(11.0, -9.8, 1.8, 1); sn(0, -8.6, 2.6, 2);
+  ctx.EXITS.push({ gate: K.gateOf(0, 4.6), out: [[0, 7.4], [-2.9, 8.0]] }, { gate: K.gateOf(0, -21), out: [[0, -32]] }, { gate: K.gateOf(-20, -15.4), out: [[-34, -13.4]] }, { gate: K.gateOf(13, -11.2), out: [[31, -12.6]] });
+  for (const [x, y, fx, fy] of [[-6.4, -1.9, -6.4, 0.6], [0.7, 4.6, 0, 8], [-5.2, 3.2, -6.4, 0.6], [5.6, 0.2, 6.6, 2.2]]) { const p = K.isWalk(x, y) ? [x, y] : K.gateOf(x, y); ctx.DROPS.push([p[0], p[1], fx, fy]) }
+  const BARN = ctx.EXITS[0];
+  /* ---- happenings at the stables: snow play in the near meadow, parcels coming up the path, a chat round the fire, the dinner bell, calves tearing about, a team of three taking off ---- */
+  let feed = null, fireBoost = 0; const FIRE = [-9.4, 3.9], FEEDS = [[-1.5, -4.2], [4.5, -3.6], [-7, -3.4], [0, -10.5], [-5, -14.5], [4, -15]];
+  const splay = Play({ ctx, K, list: () => els, props: () => props2, block: () => K.block(props2.map(q => [q.x, q.y, q.br])), zones: [[-13, 8, -22, -12.5]], rate: () => STORY.town.play,
+    free: (x, y, r) => sfree(x, y, r),
+    shoo(x, y, r) { for (const d of deer) if (d.state !== 'gone' && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseDeer(d) } });
+  const sparade = Parade({ ctx, list: () => els, plan: () => ({ from: ctx.EXITS[1], back: BARN, to: ctx.DROPS.filter(d => !splay.near(d[0], d[1], 5)) }),
+    drop(e, i) { snd.chime(PENT[2 + (i % 6)], 0, .7, .04); if (e.P.s) for (let k = 0; k < 8; k++) sparks.push([e.P.x + rnd(-10, 10), e.P.y - e.P.s * .7 + rnd(-8, 8), rnd(-26, 26), rnd(-34, 4), 0, rnd(.6, 1.3), R() < .5 ? 2 : 0]) } });
+  const camp = Gather({ ctx, list: () => els, len: 15, begin() { fireBoost = 1; snd.jingle(2, .02) }, finish() { fireBoost = 0 },
+    spots() { const sp = []; for (const a of [3.6, 4.25, 5.15, 5.8]) { const x = FIRE[0] + 2.1 * Math.cos(a), y = FIRE[1] + 2.1 * Math.sin(a); if (K.isWalk(x, y)) sp.push([x, y, Math.atan2(FIRE[1] - y, FIRE[0] - x)]) } return sp.length >= 3 ? sp : null } });
+  function dinner() {          // an elf rings the dinner bell out in the open and the whole herd trots over
+    if (feed || treat) return false; const P = spare(els); if (!P.length) return false;
+    for (let k = 0; k < 8; k++) { const s = pick(FEEDS); if (!K.isWalk(s[0], s[1]) || splay.near(s[0], s[1], 12) || props2.some(p => Math.hypot(p.x - s[0], p.y - s[1]) < 2.5) || !seenAt(ctx, s[0], s[1], .8)) continue;
+      P.sort((a, b) => Math.hypot(a.x - s[0], a.y - s[1]) - Math.hypot(b.x - s[0], b.y - s[1])); if (!sendElfK(ctx, P[0], s[0], s[1], Math.atan2(K.CAMY - s[1], K.CAMX - s[0]), 2)) continue;
+      feed = { x: s[0], y: s[1], e: P[0], t: 0, phase: 0 }; return true }
+    return false;
+  }
+  function endFeed() { if (!feed) return; freeElf(feed.e); for (const d of deer) if (d.fed) { d.fed = false; d.sp = d.sp0 || d.sp; if (d.state === 'idle') d.t = Math.min(d.t, rnd(.5, 6)) } feed = null }
+  function stepFeed(dt) {
+    if (!feed) return; const f = feed; f.t += dt;
+    if (f.phase === 0) { if (f.e.state === 'idle') { f.phase = 1; f.t = 0; f.e.wave = true; for (let i = 0; i < 5; i++) snd.chime(1318.51, i * .42, .9, .045);
+        for (const d of deer) if (d.state !== 'gone' && !d.leaving && !d.parent && !(d.zoom > 0)) { d.fed = true; d.sp0 = d.sp; d.sp = d.sp0 * 1.75; chooseDeer(d) } } else if (f.t > 40) endFeed(); return }
+    if (f.t > 3.5) { f.e.wave = false; f.e.talk = true } if (f.t > 26) endFeed();
+  }
+  /* a carrot for one reindeer: an elf walks up to a standing reindeer and holds a carrot out; the reindeer turns to it and crunches it in three bites */
+  let treat = null;
+  function carrot() {
+    if (treat || feed) return false; const P = spare(els); if (!P.length) return false;
+    const cs = deer.filter(d => d.state === 'idle' && !d.leaving && !d.fed && !d.pose && !(d.zoom > 0) && Math.abs(d.x) < 15 && d.y > -21 && d.y < 4 && seenAt(ctx, d.x, d.y, 1.0) && !splay.near(d.x, d.y, 6));
+    for (let k = 0; k < 8 && cs.length; k++) { const d = pick(cs), ac = Math.atan2(K.CAMY - d.y, K.CAMX - d.x), r = 1.35 * d.sc + .5; let at = null;
+      for (const da of [.9, -.9, 1.35, -1.35, .45, -.45]) { const a = ac + da, x = d.x + r * Math.cos(a), y = d.y + r * Math.sin(a); if (K.isWalk(x, y) && seenAt(ctx, x, y, .6) && !deer.some(q => q !== d && Math.hypot(q.x - x, q.y - y) < 1.3)) { at = [x, y, a]; break } }
+      if (!at) continue; P.sort((a, b) => Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(b.x - at[0], b.y - at[1])); if (!sendElfK(ctx, P[0], at[0], at[1], at[2] + Math.PI, 1.5)) continue;
+      d.t = 60; d.pt = 1e9; d.graze = false; d.look = 0; treat = { d, e: P[0], a: at[2], t: 0, phase: 0, bites: 0, crumbs: [] }; return true }
+    return false;
+  }
+  function endTreat() { if (!treat) return; const q = treat; treat = null; freeElf(q.e); q.d.pose = null; q.d.pt = 0; if (q.d.state === 'idle') q.d.t = rnd(2, 6) }
+  function stepTreat(dt) {
+    if (!treat) return; const q = treat, d = q.d, e = q.e; q.t += dt;
+    if (d.state !== 'idle' || d.leaving || e.kill || !els.includes(e)) return endTreat();
+    if (q.phase === 0) { d.t = 60; if (e.state === 'idle') { q.phase = 1; q.t = 0; if (d.sc > .8) e.wave = true; else e.talk = true } else if (q.t > 40) endTreat(); return }
+    let dh = q.a - d.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); d.h += dh * Math.min(1, dt * 2.6);          // the reindeer turns its head and body to the carrot
+    if (Math.abs(dh) < .5) d.pose = q.bt !== undefined && q.t - q.bt < 1.1 && (Math.floor((q.t - q.bt) * 6) & 1) ? 'chew' : 'reach';          // the neck stretches out to the carrot; after each bite the jaw works
+    if (q.phase === 1) { const nb = q.t > 5.6 ? 3 : q.t > 4.1 ? 2 : q.t > 2.6 ? 1 : 0; if (nb > q.bites) q.bt = q.t; if (nb > q.bites) { q.bites = nb; snd.chime(196 + 22 * nb, 0, .12, .05); for (let k = 0; k < 4; k++) q.crumbs.push([0, 0, rnd(-14, 14), rnd(-20, -4), 0, rnd(.4, .8)]) }
+      if (q.t > 6.9) { q.phase = 2; q.t = 0; q.bt = undefined; e.wave = false; e.talk = true; snd.jingle(2, .02) } return }
+    if (q.t > 3.2) endTreat();
+  }
+  function drawTreat(n) {
+    if (!treat || treat.phase < 1) return; const q = treat, d = q.d, e = q.e, o = {}, o2 = {}, big = d.sc > .8, ca = Math.cos(q.a), sa = Math.sin(q.a), r = .95 * d.sc + .42;
+    ctx.proj(e.x - ca * .2, e.y - sa * .2, big ? 1.12 : .66, o); ctx.proj(d.x + ca * 1.34 * d.sc, d.y + sa * 1.34 * d.sc, big ? 1.27 : .73, o2); if (!(o.s > 0)) return;
+    const len = .34 * o.s * (1 - q.bites / 3.3), dx = o2.x - o.x, dy = o2.y - o.y, m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, wdt = .075 * o.s, lum = 1 - .3 * n;
+    const ppm = o.s * .95, cl = [.44, .24, .11][Math.min(2, q.bites)] * ppm; if (q.phase === 1 && q.bites < 3) bitDraw(BITK.carrot + q.bites, o.x + ux * .22 * ppm, o.y + uy * .22 * ppm, ppm, Math.atan2(uy, ux), n, 1, false, .35);          // held by its leafy end, the tip towards the reindeer; a shorter carrot after each bite
+    for (let j = q.crumbs.length - 1; j >= 0; j--) { const c = q.crumbs[j]; if (!c[4]) { c[0] = o.x + ux * cl; c[1] = o.y + uy * cl } c[4] += 1 / 60; if (c[4] > c[5]) { q.crumbs.splice(j, 1); continue } c[0] += c[2] / 60; c[1] += c[3] / 60; c[3] += 1.6; g.globalAlpha = 1 - c[4] / c[5]; g.fillStyle = 'rgb(246,150,60)'; g.fillRect(c[0] - 1, c[1] - 1, 2.2, 2.2) }
+    g.globalAlpha = 1;
+  }
+  /* a rest: now and then a mother and her calf settle down side by side. Front knees first, then right down; heads up for a while; the calf drops off, then the mother; later they wake, look about and get up. */
+  const open_ = (x, y, r) => seenAt(ctx, x, y, .15) && seenAt(ctx, x - r, y, .15) && seenAt(ctx, x + r, y, .15) && seenAt(ctx, x, y - r, .15);
+  let nap = null; const restOK = d => d.state === 'idle' && !d.leaving && !d.fed && !d.pose && !(d.zoom > 0);
+  function napStart() {
+    if (nap || feed || treat || runs.some(r_ => r_.on)) return false;
+    const cs = deer.filter(c => c.parent && restOK(c) && restOK(c.parent) && deer.includes(c.parent)); if (!cs.length) return false; const C = pick(cs), A_ = C.parent;
+    const cand = [];          // several places are tried and one of the nearest to the camera is taken, so the pair can be seen well
+    for (let k = 0; k < 60 && cand.length < 8; k++) { const c = pick(PADD), x = K.wx(c), y = K.wy(c), dd = Math.hypot(x - A_.x, y - A_.y); if (dd < 1.5 || dd > 16 || Math.abs(x) > 15 || y < -20 || y > 3 || splay.near(x, y, 6) || !freeSpot(x, y, A_) || !open_(x, y, .8)) continue;
+      const a = Math.atan2(K.CAMY - y, K.CAMX - x) + rnd(-1.1, 1.1), cx = x + 1.3 * Math.cos(a), cy = y + 1.3 * Math.sin(a); if (!K.isWalk(cx, cy) || !freeSpot(cx, cy, C) || !open_(cx, cy, .45)) continue;          // the calf lies on the camera's side of its mother, and both on open snow where nothing low hides them
+      ctx.proj(cx, cy, 0, LP); if (LP.y > BH - 190 || LP.x < 240 || LP.x > BW - 240) continue;          // and well inside the picture, clear of the ticker
+      cand.push([Math.hypot(x - K.CAMX, y - K.CAMY), x, y, cx, cy]) }
+    cand.sort((p, q) => p[0] - q[0]);
+    for (const [, x, y, cx, cy] of cand.slice(0, 3).sort(() => R() - .5).concat(cand.slice(3))) { const p1 = K.route(A_.x, A_.y, x, y), p2 = K.route(C.x, C.y, cx, cy); if (!p1 || !p2) continue;
+      for (const [d, p] of [[A_, p1], [C, p2]]) { d.path = p; d.pi = 0; d.state = 'walk'; d.dur = 1e4; d.grazeNext = false; d.graze = false; d.leaving = false }
+      nap = { A: A_, C, t: 0, phase: 0, len: rnd(26, 42) }; return true }
+    return false;
+  }
+  function endNap() { if (!nap) return; for (const d of [nap.A, nap.C]) { d.pose = null; d.pt = 0; if (d.state === 'idle') d.t = rnd(2, 6) } nap = null }
+  function stepNap(dt) {
+    if (!nap) return; const q = nap, A_ = q.A, C = q.C; q.t += dt;
+    if (q.phase === 0) { if (A_.state === 'idle' && C.state === 'idle') { q.phase = 1; q.t = 0; A_.pt = C.pt = 1e9; A_.t = C.t = 1e4; A_.graze = C.graze = false; A_.look = C.look = 0 } else if (q.t > 70 || A_.state === 'gone' || C.state === 'gone' || A_.leaving || C.leaving) endNap(); return }
+    if (feed || A_.state !== 'idle' || C.state !== 'idle' || A_.leaving || C.leaving || !deer.includes(A_) || !deer.includes(C)) return endNap();          // the dinner bell or a stampede: up they get
+    A_.t = C.t = 1e4; A_.pt = C.pt = 1e9;
+    if (q.phase === 1) {          // both turn side-on to the camera (a reindeer lying tail-on is just a brown lump), the calf the same way as its mother; then down they go
+      if (q.hA === undefined) q.hA = Math.atan2(K.CAMY - A_.y, K.CAMX - A_.x) + (R() < .5 ? 1 : -1) * rnd(1.0, 1.45);
+      for (const [d, h] of [[A_, q.hA], [C, q.hA + .25]]) if (!d.pose) { let dh = h - d.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); d.h += clamp(dh, -2.4 * dt, 2.4 * dt) }
+      if (q.t > 1.8) A_.pose = q.t < 2.55 ? 'kneel' : 'lie'; if (q.t > 3.1) C.pose = q.t < 3.75 ? 'kneel' : 'lie'; if (q.t > 8.5) { q.phase = 2; q.t = 0 } return }
+    if (q.phase === 2) { C.pose = 'sleep'; if (q.t > 3.5) A_.pose = 'sleep'; if (q.t > q.len) { q.phase = 3; q.t = 0 } return }
+    A_.pose = q.t < 2.8 ? 'lie' : q.t < 3.5 ? 'kneel' : null; C.pose = q.t < 1.4 ? 'sleep' : q.t < 3.9 ? 'lie' : q.t < 4.5 ? 'kneel' : null; if (q.t > 4.7) endNap();
+  }
+  function zoomTo(d) { for (let k = 0; k < 10; k++) { const c = pick(PADD), x = K.wx(c), y = K.wy(c), dd = Math.hypot(x - d.x, y - d.y); if (dd < 5 || dd > 18 || splay.near(x, y, 6) || !freeSpot(x, y, d)) continue; const p = K.route(d.x, d.y, x, y); if (p) { d.path = p; d.pi = 0; d.state = 'walk'; d.dur = .1; d.grazeNext = false; d.graze = false; d.leaving = false; return true } } return false }
+  function zoomies() { const cs = deer.filter(d => d.parent && d.state !== 'gone' && !(d.zoom > 0)); if (!cs.length) return false; for (const d of cs) { d.zoom = rnd(12, 16); d.zt = 0; d.sp0 = d.sp; d.sp = rnd(3.5, 4.3); zoomTo(d) } snd.jingle(3, .025); return true }
+  let rdy = false, ld = null;
+  function load() {
+    if (ld) return ld; const keys = Object.keys(FILES2);
+    ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
+      const cut = img => { const c = mk(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(B.mask, 0, 0, img.width, img.height); return c };
+      B.plateN = cut(B.night); B.plateD = cut(B.day); bakeDusk(B.plateD, B.plateN); ctx.elves = A.elves; ctx.EW = A.elves.width / 48; ctx.EH = A.elves.height / 58; ctx.halo = B.halo;
+      try { const h = BH - ctx.DY0, c = mk(BW, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(B.depth, 0, 0);
+        const d = x.getImageData(0, 0, BW, h).data, n = BW * h, D = new Uint16Array(n); for (let i = 0; i < n; i++) D[i] = d[i * 4] << 8 | d[i * 4 + 1]; ctx.DEP = D; ctx.LN = lightMap(B.night); ctx.LD = lightMap(B.day) } catch (e) { ctx.DEP = null; ctx.LN = ctx.LD = null }
+      for (const k of ['night', 'day', 'mask', 'depth']) { try { B[k].close && B[k].close() } catch (e) {} B[k] = null }
+      buildStatic(); rdy = true; setProps();
+    });
+    ld.catch(() => { ld = null }); return ld;
+  }
+  /* reindeer: wander, stop, graze, and now and then go in or come out of the barn */
+  const aim = o => o.state === 'walk' && o.path && o.path.length ? o.path[o.path.length - 1] : [o.x, o.y];
+  function freeSpot(x, y, me) {          // not on top of another reindeer (a calf may stand close to its mother), not against something that was put down
+    for (const o of deer) { if (o === me || o.state === 'gone' || o.leaving) continue; const q = aim(o); if (Math.hypot(q[0] - x, q[1] - y) < (me.parent === o || o.parent === me ? 1.2 : 2.6)) return false }
+    for (const p of props2) if (Math.hypot(p.x - x, p.y - y) < 2.3) return false; return !splay.near(x, y, 7);
+  }
+  const shuffle = d => { d.pt = rnd(2.2, 4.8); d.graze = R() < .42; d.look = d.graze ? 0 : Math.floor(R() * 3.4) };          // head up, look round, nose down: a standing reindeer keeps changing
+  function chooseDeer(d) {
+    d.graze = false; d.leaving = false; let tx, ty;
+    if (feed && feed.phase === 1 && d.fed) {          // dinner: find a place in the ring round the elf with the bell
+      for (let k = 0; k < 16 && tx === undefined; k++) { const a = R() * TAU, r = rnd(2.2, 6.5), x = feed.x + r * Math.cos(a), y = feed.y + r * Math.sin(a); if (K.isWalk(x, y) && freeSpot(x, y, d)) { tx = x; ty = y } }
+      if (tx !== undefined) { const p = K.route(d.x, d.y, tx, ty); if (p) { d.path = p; d.pi = 0; d.state = 'walk'; d.dur = Math.max(3, 27 - feed.t); d.grazeNext = true; return } } tx = undefined }
+    if (!d.parent && R() < .1) { const p = K.route(d.x, d.y, BARN.gate[0], BARN.gate[1]); if (p) { for (const q of BARN.out) p.push(q); d.leaving = true; d.path = p; d.pi = 0; d.state = 'walk'; return } }
+    if (d.parent) { for (let k = 0; k < 10 && tx === undefined; k++) { const x = d.parent.x + rnd(-3.5, 3.5), y = d.parent.y + rnd(-3, 3); if (K.isWalk(x, y) && freeSpot(x, y, d)) { tx = x; ty = y } } }
+    for (let k = 0; k < 14 && tx === undefined; k++) { let q = null; if (GATH.length && k < 8 && R() < .6) q = nearGather(); if (!q) { const c = pick(PADD); q = [K.wx(c) + rnd(-.2, .2), K.wy(c) + rnd(-.2, .2)] } if (freeSpot(q[0], q[1], d)) { tx = q[0]; ty = q[1] } }
+    if (tx === undefined) { const c = pick(PADD); tx = K.wx(c) + rnd(-.2, .2); ty = K.wy(c) + rnd(-.2, .2) }
+    const p = K.route(d.x, d.y, tx, ty); if (!p) { d.state = 'idle'; d.t = rnd(2, 5); return } d.path = p; d.pi = 0; d.state = 'walk'; d.dur = d.parent ? rnd(2, 6) : rnd(5, 13); d.grazeNext = R() < .55;
+  }
+  function stepDeer(d, dt) {
+    if (d.zoom > 0) { d.zoom -= dt; d.zt -= dt; if (d.zoom <= 0) d.sp = d.sp0 || d.sp; else if (d.state === 'idle' && d.zt <= 0) { d.zt = .3; if (zoomTo(d)) d.zt = 0 } }          // a calf tearing about
+    if (d.state === 'gone') { d.t -= dt; if (d.t <= 0) { const o = BARN.out; d.x = o[o.length - 1][0]; d.y = o[o.length - 1][1]; d.v = Math.floor(R() * 4); d.tm = -1; d.path = [o[0], BARN.gate]; d.pi = 0; d.state = 'walk'; d.leaving = false; d.dur = .1; d.grazeNext = false; d.h = 0 } return }
+    if (d.state === 'idle') { d.t -= dt; d.pt -= dt; if (d.pt <= 0 && d.t > 1.2) shuffle(d); if (d.t <= 0) chooseDeer(d); return }
+    const wp = d.path[d.pi], dx = wp[0] - d.x, dy = wp[1] - d.y, dd = Math.hypot(dx, dy), er = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - d.h), Math.cos(Math.atan2(dy, dx) - d.h))), st = d.sp * dt * Math.max(.3, Math.cos(Math.min(er, 1.4))); d.dist += st;
+    if (dd <= st) { d.x = wp[0]; d.y = wp[1]; if (++d.pi >= d.path.length) { if (d.leaving) { d.state = 'gone'; d.t = rnd(6, 25) } else { d.state = 'idle'; d.t = d.dur; d.pt = rnd(2.2, 4.8); d.graze = d.grazeNext; d.look = d.graze ? 0 : Math.floor(R() * 3.4) } } }
+    else { d.x += dx / dd * st; d.y += dy / dd * st; const a = Math.atan2(dy, dx), q = Math.atan2(Math.sin(a - d.h), Math.cos(a - d.h)), m = 3.2 * dt; d.h += clamp(q, -m, m) }
+  }
+  /* flight training: one reindeer at a time trots out of the gate, clears the first jump, lifts off over the second and flies away over the forest */
+  const C0 = [9.0, -13.0], CR = -.35, CDX = Math.cos(CR), CDY = Math.sin(CR), H1 = 4.79, LIFT = 7.5;
+  const mkRun = () => ({ kind: 'deer', P: {}, G: {}, draw: drawDeer, v: 3, sc: 1, on: false, wait: 0, s: 0, tf: 0, x: 0, y: 0, h: CR, air: 0, fade: 1, dist: 0, state: 'walk', tm: -1, tr: 0, tg: 0, tb: 0 });
+  const runs = Array.from({ length: 8 }, mkRun), run = runs[0]; let nextRun = 0;
+  function stepOne(run, dt) {
+    if (run.wait > 0) { run.wait -= dt; return }
+    if (run.s < LIFT) { const sp = run.s < 0 ? 2.6 : 5.6; run.s += sp * dt; run.dist += sp * dt * .55; run.x = C0[0] + CDX * run.s; run.y = C0[1] + CDY * run.s; run.fade = clamp((run.s + 8.6) / 1.1, 0, 1); const u = (run.s - H1) / 2.3; run.air = Math.abs(u) < 1 ? 1.6 * (1 - u * u) : 0; if (run.s >= LIFT) snd.jingle(6, .04) }
+    else { run.tf += dt; const tf = run.tf, sp = 5.6 + tf * .9; run.h = CR + smooth(clamp((tf - .15) / 2.2, 0, 1)) * 2.3; run.x += Math.cos(run.h) * sp * dt; run.y += Math.sin(run.h) * sp * dt; run.dist += sp * dt * .55;
+      run.air = 2.6 * Math.pow(tf, .8) + .12 * tf * tf; run.fade = clamp((13 - tf) / 2.5, 0, 1); if (tf > 13) run.on = false }
+    if (run.air > 1.7 && run.P.s && R() < .9) sparks.push([run.P.x + rnd(-6, 6), run.P.y - run.P.s * .7 + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]);
+  }
+  const sfree = (x, y, r) => !deer.some(d => d.state !== 'gone' && Math.hypot(d.x - x, d.y - y) < r - 1.5) && !props2.some(p => Math.hypot(p.x - x, p.y - y) < r + p.br) && !(feed && Math.hypot(feed.x - x, feed.y - y) < r + 7);
+  function pathUp(rev) { const A = ctx.EXITS[1], r = K.route(A.gate[0], A.gate[1], BARN.gate[0], BARN.gate[1]); if (!r) return null; const p = []; for (let i = A.out.length - 1; i >= 0; i--) p.push(A.out[i]); p.push(A.gate); for (const w of r) p.push(w); for (const w of BARN.out) p.push(w); return rev ? p.reverse() : p }
+  function rowSpots() { const cs = [[0, -9.5], [-5, -9], [5, -9.5], [0, -13.5], [-3, -4.5], [3, -5]].sort(() => R() - .5), ok = (x, y) => K.isWalk(x, y) && seenAt(ctx, x, y, .1) && seenAt(ctx, x, y, 1.3);
+    for (const c of cs) { if (splay.near(c[0], c[1], 9) || props2.some(p => Math.hypot(p.x - c[0], p.y - c[1]) < 3)) continue; const sp = []; for (let i = 0; i < 5; i++) { const x = c[0] + (i - 2) * 1.05, y = c[1] + (i % 2 ? 0 : .3); if (!ok(x, y)) break; sp.push([x, y, Math.atan2(K.CAMY - y, K.CAMX - x)]) } if (sp.length === 5) return sp } return null }
+  const sconvoy = Convoy(ctx), shares = Hares(ctx, [[[-15, -15.5], [-7, -18.5], [1, -16], [8, -19], [16, -17]], [[-12, -9.5], [-4, -11.5], [4, -10], [11, -12]]]);
+  const sring = Ring({ ctx, K, list: () => els, cx: -13.2, cy: -5.4, radii: [3.4, 3.8, 4.3, 4.8], n: 6 }), sroll = Roll({ ctx, K, list: () => els, play: splay, free: sfree });
+  const sbell = Gather({ ctx, list: () => els, spots: rowSpots, len: 8.6, begin() { ringBells(sbell.there() || [], sparks) } });
+  function stampede() { const hs = deer.filter(d => d.state !== 'gone' && !d.leaving && !d.fed && !(d.zoom > 0)); if (hs.length < 3) return false; for (const d of hs) { d.zoom = rnd(9, 13); d.zt = 0; d.sp0 = d.sp; d.sp = d.parent ? rnd(3.6, 4.2) : rnd(3.0, 3.7); zoomTo(d) } snd.jingle(5, .03); return true }
+  function launchRuns(n) { for (let i = 0; i < n; i++) { const r = runs[i]; r.on = true; r.wait = i * 2.6; r.s = -8.6; r.tf = 0; r.h = CR; r.air = 0; r.fade = 0; r.tm = -1; r.v = R() < .5 ? 3 : Math.floor(R() * 3); r.x = C0[0] + CDX * r.s; r.y = C0[1] + CDY * r.s } snd.jingle(3, .03) }
+  const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on)) return false; launchRuns(3); return true }], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()],
+    ['team', 2, teamFly], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
+    ['run', 3, stampede, 10], ['eve', 3, () => { if (runs.some(r => r.on)) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots)), [14, 22], '1');
+  function stepRun(dt) {          // one to three in a row, a few seconds apart
+    if (!runs.some(r => r.on)) { if (T > nextRun) launchRuns(STORY.stable.flightTeam); return }
+    for (const r of runs) if (r.on) stepOne(r, dt);
+    if (!runs.some(r => r.on)) nextRun = T + STORY.stable.flightEvery * rnd(.75, 1.3);
+  }
+  function populate() {
+    els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
+    sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
+    xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; fireBoost = 0; dir.reset(rnd(6, 10)); after(2.2, () => dir.welcome(['flight', 'zoom', 'flight', 'team'], xrevAt2 < 1e8 && DAILY[XD] ? 27 : 0)); if (props2.some(p => p.live)) setProps();
+    const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(STORY.stable.calves, nh);
+    for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
+    for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+      if (i >= nh) { d.parent = deer[i - nh]; d.sc = .56; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
+      else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
+      deer.push(d) }
+    for (const r of runs) r.on = false; nextRun = T + rnd(12, 25);
+  }
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+    if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
+  const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
+  const SPK = N2.sparkle || [];
+  function lights(n, t, dt) {
+    const k = Math.min(1, .3 + .95 * n); g.globalCompositeOperation = 'lighter';
+    const th_ = .86 - .7 * shimE; for (let i = 0; i < BU.length; i++) { const v = Math.sin(t * bsp[i] * (1 + 2 * shimE) + bph[i]); if (v < th_) continue; const b = BU[i], a = (v - th_) / (1 - th_), r = 2.6 + b[3] * 1.6; g.globalAlpha = a * a * .85 * k; g.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+    for (let i = 0; i < TB.length; i++) { const b = TB[i], v = Math.sin(t * (1.1 + (i % 7) * .23) + i * 1.3); if (v < .6) continue; const r = 3 + b[3] * 1.6; g.globalAlpha = (v - .6) * 2.2 * k; g.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
+    const rs = 15 + 3 * Math.sin(t * 1.7); g.globalAlpha = (.4 + .12 * Math.sin(t * 2.3)) * k; g.save(); g.translate(N2.star[0], N2.star[1]); g.rotate(t * .05); g.drawImage(starGlow, -rs, -rs, 2 * rs, 2 * rs); g.restore();
+    for (let i = 0; i < N2.lamps.length; i++) { const l = N2.lamps[i], r = l[2] * 1.5; g.globalAlpha = (.1 + .035 * Math.sin(t * 5.3 + i * 2.1) + .02 * Math.sin(t * 13.7 + i)) * n; g.drawImage(warm, l[0] - r, l[1] - r, 2 * r, 2 * r) }
+    for (let i = 0; i < N2.lanterns.length; i++) { const l = N2.lanterns[i], r = l[2] * .5; g.globalAlpha = (.07 + .05 * Math.sin(t * 6.1 + i * 1.7) * Math.sin(t * 2.3 + i)) * n; g.drawImage(warm, l[0] - r, l[1] - r, 2 * r, 2 * r) }
+    for (let i = 0; i < N2.runway.length; i++) { const l = N2.runway[i], w = Math.sin(t * 3.2 - (i >> 1) * .85), a = w > 0 ? w * w * w : 0; if (a < .04) continue; const r = 3 + l[2] * .6; g.globalAlpha = a * (.35 + .65 * n); g.drawImage(glint[2], l[0] - r, l[1] - r, 2 * r, 2 * r) }
+    for (const f of N2.fire) { const pm = f[2]; for (let j = 0; j < 4; j++) { const fl = .5 + .5 * Math.sin(t * (9 + j * 3.7) + j * 2), r = pm * (.5 + .35 * fl + j * .12) * (1 + .5 * fireBoost); g.globalAlpha = (.3 + .25 * fl) * (.45 + .55 * n); g.drawImage(j % 2 ? warm : glint[2], f[0] - r + pm * .1 * Math.sin(t * 7 + j), f[1] - r * (1 + j * .25), 2 * r, 2 * r) }
+      for (let q = 0; q < 1 + 2 * fireBoost; q++) if (R() < .35 + .5 * fireBoost) sparks.push([f[0] + rnd(-4, 4), f[1] - 4, rnd(-8, 8) * (1 + fireBoost) + wind * 12, rnd(-38, -16) * (1 + .6 * fireBoost), 0, rnd(.6, 1.4) * (1 + .5 * fireBoost), 2]) }
+    for (let i = 0; i < SPK.length; i++) { const v = Math.sin(t * (1.3 + (i % 9) * .31) + i * 2.7); if (v < .965) continue; const p = SPK[i]; g.globalAlpha = (v - .965) * 28 * (.5 + .4 * n); g.drawImage(glint[i % 5 ? 0 : 4], p[0] - 4, p[1] - 4, 8, 8) }
+    for (let j = sparks.length - 1; j >= 0; j--) { const p = sparks[j]; p[4] += dt; if (p[4] > p[5]) { sparks.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; const a = 1 - p[4] / p[5]; g.globalAlpha = a * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 4, p[1] - 4, 8, 8) }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+  function render(dt) {
+    const n = nightAt(now()), t = T; drawSky(n, t, dt);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const nb = (n - DUSK) / (1 - DUSK); if (nb < .98) g.drawImage(B.plateD, 0, 0, BW, BH); if (nb > .02) { g.globalAlpha = nb; g.drawImage(B.plateN, 0, 0, BW, BH); g.globalAlpha = 1 }
+    drawPrints(n); acts2.length = 0;
+    for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, 0, e.P); acts2.push(e) }
+    for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) }
+    for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
+    for (const p of props2) { P2(p.x, p.y, 0, p.P); acts2.push(p) }
+    for (const p of hillS) { P2(p.x, p.y, p.z, p.P); acts2.push(p) }
+    for (const u of sconvoy.units) if (u.on) { P2(u.x, u.y, 0, u.P); acts2.push(u) }
+    for (const h of shares.hs) if (!h.hid) { P2(h.x, h.y, 0, h.P); acts2.push(h) }
+    for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) }
+    acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n);
+    drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawSnow(n, t, dt);
+    g.globalAlpha = lerp(.47, 1, n); g.drawImage(vig, 0, 0, BW, BH); g.globalAlpha = 1;
+  }
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+})();
+const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
+function render(dt) { X = SCENES[cur].ctx; SCENES[cur].render(dt) }
+function update(dt) {
+  wind = .55 * Math.sin(T * .05) + .3 * Math.sin(T * .13 + 2);
+  X = SCENES[cur].ctx; SCENES[cur].update(dt);
+  const n = nightAt(now());
+  stepFx(dt);
+  stepDaily(dt);
+  if (T > nextShoot) { nextShoot = T + rnd(25, 70); if (n > .4) shoot() }
+  if (T > nextDeer) { nextDeer = T + rnd(130, 240); deerFly() }
+  if (T > nextSwitch && SCENES.length > 1) setCam((cur + 1) % SCENES.length);
+}
+function camButtons() { for (let i = 0; i < 2; i++) { const b = $('cam' + (i + 1)); if (b) { b.hidden = i >= SCENES.length; b.setAttribute('aria-pressed', String(i === cur)) } } $('cam-label').textContent = SCENES[cur].label }
+function setCam(i) {
+  nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
+  const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
+  switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker() } if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
+    cur = i; skyEv.length = 0; later.length = 0; fly.length = 0; fsp.length = 0; X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
+}
+
+/* ---------- sound: wind, chimes and bells, all made in the browser ---------- */
+const PENT = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
+const snd = { c: null, on: true,
+  init() { if (this.c) { this.c.resume && this.c.resume(); return }
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.c = new AC(); this.m = c.createGain(); this.m.gain.value = this.on ? .7 : 0; this.m.connect(c.destination);
+      const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5 }
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true; this.bp = c.createBiquadFilter(); this.bp.type = 'bandpass'; this.bp.frequency.value = 420; this.bp.Q.value = .5;
+      this.wg = c.createGain(); this.wg.gain.value = .08; s.connect(this.bp); this.bp.connect(this.wg); this.wg.connect(this.m); s.start();
+      this.mg = c.createGain(); this.mg.gain.value = 1; this.mg.connect(this.m); const dl = c.createDelay(1), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = .33; fb.gain.value = .3; wet.gain.value = .24; this.mg.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(this.m) } catch (e) { this.c = null } },
+  note(midi, when, sec) { if (!this.c) return; try { const c = this.c, t = c.currentTime + Math.max(0, when), f = 440 * Math.pow(2, (midi - 69) / 12), ring = Math.max(1.3, Math.min(3.2, sec * 2.2)), gn = c.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(.085, t + .004); gn.gain.exponentialRampToValueAtTime(.0001, t + ring); gn.connect(this.mg);
+      [[1, 1], [2, .32], [4.02, .1], [.5, .22]].forEach(([k, v]) => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = f * k; og.gain.setValueAtTime(v, t); if (k > 1) og.gain.exponentialRampToValueAtTime(v * .08, t + ring * .45); o.connect(og); og.connect(gn); o.start(t); o.stop(t + ring + .05) }) } catch (e) {} },
+  shake(when, vol) { if (!this.c) return; try { const c = this.c, t = c.currentTime + Math.max(0, when), gn = c.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + .004); gn.gain.exponentialRampToValueAtTime(.0001, t + .13); gn.connect(this.mg); [3050, 3620, 4310, 5170].forEach(fq => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = fq; o.connect(gn); o.start(t); o.stop(t + .16) }) } catch (e) {} },
+  sleep() { try { this.c && this.c.suspend() } catch (e) {} },
+  set(on) { this.on = on; if (this.c) this.m.gain.setTargetAtTime(on ? .7 : 0, this.c.currentTime, .05) },
+  gust(t) { if (!this.c) return; const n = this.c.currentTime; this.wg.gain.setTargetAtTime(.08 + .05 * Math.sin(t * .21) + (this.wb || 0), n, .6); this.bp.frequency.setTargetAtTime(400 + 190 * Math.sin(t * .13), n, .6) },
+  chime(f, when, dur, vol) { if (!this.c) return; try { const c = this.c, t = c.currentTime + (when || 0), gn = c.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + .006); gn.gain.exponentialRampToValueAtTime(.0001, t + dur); gn.connect(this.m);
+      [[1, 1], [2.76, .35], [5.4, .12]].forEach(([k, v]) => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = f * k; og.gain.value = v; o.connect(og); og.connect(gn); o.start(t); o.stop(t + dur + .05) }) } catch (e) {} },
+  arp() { for (let i = 0; i < 8; i++) this.chime(PENT[i + 1], i * .3, 1.4, .045) },
+  jingle(dur, vol) { const n = Math.floor(dur / .17); for (let i = 0; i < n; i++) this.chime(3100 + (i % 2) * 380, i * .17, .11, vol * Math.sin(Math.PI * i / n)) },
+  bells(k) { for (let i = 0; i < k; i++) this.chime(392, i * 1.5, 3.2, .07) } };
+
+/* ---------- Christmas music: old carols (all long out of copyright), played like a music box, made in the browser ---------- */
+const CAROLS = [
+  { name: "Jingle Bells", bpm: 200, tr: 5, bells: 1, n: 'E5q E5q E5h E5q E5q E5h E5q G5q C5q. D5e E5w F5q F5q F5q. F5e F5q E5q E5q E5e E5e E5q D5q D5q E5q D5h G5h E5q E5q E5h E5q E5q E5h E5q G5q C5q. D5e E5w F5q F5q F5q. F5e F5q E5q E5q E5e E5e G5q G5q F5q D5q C5w G4q E5q D5q C5q G4h. G4e G4e G4q E5q D5q C5q A4w A4q F5q E5q D5q B4w G5q G5q F5q D5q E5w G4q E5q D5q C5q G4w G4q E5q D5q C5q A4h. A4q A4q F5q E5q D5q G5q G5q G5q G5q A5q G5q F5q D5q C5h G5h E5q E5q E5h E5q E5q E5h E5q G5q C5q. D5e E5w F5q F5q F5q. F5e F5q E5q E5q E5e E5e E5q D5q D5q E5q D5h G5h E5q E5q E5h E5q E5q E5h E5q G5q C5q. D5e E5w F5q F5q F5q. F5e F5q E5q E5q E5e E5e G5q G5q F5q D5q C5w' },
+  { name: "Deck the Halls", bpm: 164, tr: 12, bells: 1, n: 'G4q. F4e E4q D4q C4q D4q E4q C4q D4e E4e F4e D4e E4q. D4e C4q B3q C4h G4q. F4e E4q D4q C4q D4q E4q C4q D4e E4e F4e D4e E4q. D4e C4q B3q C4h D4q. E4e F4q D4q E4q. F4e G4q D4q E4e F#4e G4q A4e B4e C5q B4q A4q G4h G4q. F4e E4q D4q C4q D4q E4q C4q A4e A4e A4e A4e G4q. F4e E4q D4q C4h' },
+  { name: "Silent Night", bpm: 88, tr: 7, bells: 0, n: 'G4q. A4e G4q E4h. G4q. A4e G4q E4h. D5h D5q B4h. C5h C5q G4h. A4h A4q C5q. B4e A4q G4q. A4e G4q E4h. A4h A4q C5q. B4e A4q G4q. A4e G4q E4h. D5h D5q F5q. D5e B4q C5h. E5h. C5q G4q E4q G4q. F4e D4q C4h. rh.' },
+  { name: "Joy to the World", bpm: 100, tr: 14, bells: 0, n: 'C5q B4e. A4s G4q. F4e E4q D4q C4q. G4e A4q. A4e B4q. B4e C5q. C5e C5e B4e A4e G4e G4e. F4s E4e C5e C5e B4e A4e G4e G4e. F4s E4e E4e E4e E4e E4e E4s F4s G4q. F4s E4s D4e D4e D4e D4s E4s F4q. E4s D4s C4e C5q A4e G4e. F4s E4e F4e E4q D4q C4h' },
+  { name: "We Wish You a Merry Christmas", bpm: 172, tr: 5, bells: 1, n: 'G4q C5q C5e D5e C5e B4e A4q A4q A4q D5q D5e E5e D5e C5e B4q G4q G4q E5q E5e F5e E5e D5e C5q A4q G4e G4e A4q D5q B4q C5h G4q C5q C5q C5q B4h B4q C5q B4q A4q G4h D5q E5q D5q C5q G5q G4q G4e G4e A4q D5q B4q C5h G4q C5q C5e D5e C5e B4e A4q A4q A4q D5q D5e E5e D5e C5e B4q G4q G4q E5q E5e F5e E5e D5e C5q A4q G4e G4e A4q D5q B4q C5h' },
+  { name: "O Christmas Tree", bpm: 104, tr: 3, bells: 0, n: 'G4q C5e. C5s C5q. D5e E5e. E5s E5q. E5e D5e E5e F5q B4q D5q C5q G4q C5e. C5s C5q. D5e E5e. E5s E5q. E5e D5e E5e F5q B4q D5q C5q re G5e G5e E5e A5q. G5e G5e F5e F5q. F5e F5e D5e G5q. F5e F5e E5e E5q G4q C5e. C5s C5q. D5e E5e. E5s E5q. E5e D5e E5e F5q B4q D5q C5q' },
+  { name: "The First Noel", bpm: 112, tr: 14, bells: 0, n: 'E4e D4e C4q. D4e E4e F4e G4h A4e B4e C5q B4q A4q G4h A4e B4e C5q B4q A4q G4q A4q B4q C5q G4q F4q E4h E4e D4e C4q. D4e E4e F4e G4h A4e B4e C5q B4q A4q G4h A4e B4e C5q B4q A4q G4q A4q B4q C5q G4q F4q E4h E4e D4e C4q. D4e E4e F4e G4h C5e B4e A4h A4q G4h. C5q B4q A4q G4q A4q B4q C5q G4q F4q E4h' },
+  { name: "Hark! The Herald Angels Sing", bpm: 118, tr: 3, bells: 0, n: 'G4q C5q C5q. B4e C5q E5q E5q D5q G5q G5q G5q. F5e E5q D5q E5h G4q C5q C5q. B4e C5q E5q E5q D5q G5q D5q D5q. B4e B4q A4q G4h G5q G5q G5q C5q F5q E5q E5q D5q G5q G5q G5q C5q F5q E5q E5q D5q A5q A5q A5q G5q F5q E5q F5h D5q E5e F5e G5q. C5e C5q D5q E5h A5q. A5e A5q G5q F5q E5q F5h D5q E5e F5e G5q. C5e C5q D5q C5h' },
+  { name: "Angels We Have Heard on High", bpm: 122, tr: 17, bells: 0, n: 'E4q E4q E4q G4q G4q. F4e E4h E4q D4q E4q G4q E4q. D4e C4h E4q E4q E4q G4q G4q. F4e E4h E4q D4q E4q G4q E4q. D4e C4h G4h A4e G4e F4e E4e F4h G4e F4e E4e D4e E4h F4e E4e D4e C4e D4q. G3e G3h C4q D4q E4q F4q E4h D4h G4h A4e G4e F4e E4e F4h G4e F4e E4e D4e E4h F4e E4e D4e C4e D4q. G3e G3h C4q D4q E4q F4q E4h D4h C4w' },
+  { name: "Good King Wenceslas", bpm: 128, tr: 19, bells: 1, n: 'C4q C4q C4q D4q C4q C4q G3h A3q G3q A3q B3q C4h C4h C4q C4q C4q D4q C4q C4q G3h A3q G3q A3q B3q C4h C4h G4q F4q E4q D4q E4q D4q C4h A3q G3q A3q B3q C4h C4h G3q G3q A3q B3q C4q C4q D4h G4q F4q E4q D4q C4h F4h C4w' },
+  { name: "Away in a Manger", bpm: 100, tr: 17, bells: 0, n: 'G4q G4q. F4e E4q E4q D4q C4q C4q B3q A3q G3h G3q G3q. A3e G3q G3q D4q B3q A3q G3q C4q E4h G4q G4q. F4e E4q E4q D4q C4q C4q B3q A3q G3h G3q F4q. E4e D4q E4q D4q C4q D4q A3q B3q C4h' }
+];
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, BEATS = { w: 4, h: 2, q: 1, e: .5, s: .25 };
+function parseTune(str) { const o = []; for (const tk of str.split(' ')) { const m = /^(r|[A-G][#b]?\d)([whqes])(\.?)$/.exec(tk); if (!m) continue; const p = m[1]; o.push([p === 'r' ? -1 : 12 * (+p[p.length - 1] + 1) + SEMI[p[0]] + (p[1] === '#' ? 1 : p[1] === 'b' ? -1 : 0), BEATS[m[2]] * (m[3] ? 1.5 : 1)]) } return o }
+const music = { q: null, i: 0, at: 0, pos: 0, song: null, order: [], last: -1, timer: 0,
+  next() { if (!this.order.length) { this.order = CAROLS.map((_, i) => i); for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = this.order[i]; this.order[i] = this.order[j]; this.order[j] = t } if (this.order[this.order.length - 1] === this.last) this.order.reverse() }
+    this.last = this.order.pop(); this.song = CAROLS[this.last]; this.q = this.song.q || (this.song.q = parseTune(this.song.n)); this.i = 0; this.pos = 0 },
+  tick() { const c = snd.c; if (!c || !snd.on || c.state !== 'running' || state !== 'live') { this.at = 0; return }
+    const now = c.currentTime; if (this.at < now) this.at = now + .4;
+    while (this.at < now + 1.6) {
+      if (!this.song || this.i >= this.q.length) { const first = !this.song; this.next(); if (!first) this.at += 6 ; continue }
+      const sg = this.song, nt = this.q[this.i++], spb = 60 / sg.bpm, sec = nt[1] * spb;
+      if (nt[0] >= 0) snd.note(nt[0] + sg.tr, this.at - now, sec);
+      if (sg.bells) for (let b = Math.ceil(this.pos - 1e-6); b < this.pos + nt[1] - 1e-6; b++) snd.shake(this.at - now + (b - this.pos) * spb, b % 2 ? .008 : .014);
+      this.pos += nt[1]; this.at += sec;
+    } },
+  start() { if (!this.timer) this.timer = setInterval(() => this.tick(), 250) } };
+
+/* ---------- readouts ---------- */
+let hudAcc = 1, builtDay = -1, lastHour = -1;
+function daysToXmas() { const n = now(), y = n.getFullYear(); let x = new Date(y, 11, 25); if (n >= new Date(y, 11, 26)) x = new Date(y + 1, 11, 25); return (x - n) / 864e5 }
+function buildTicker() {
+  const d = daysToXmas(), sleeps = Math.max(0, Math.ceil(d)), pct = Math.round((sleighShown() + 1) * 10);
+  let base = d <= 0 ? ['Merry Christmas from the North Pole', 'Sleigh is home safe', 'Reindeer are having a long nap', 'Cocoa for everyone']
+    : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
+  if (d > 0 && ALT) base.unshift(ALT === 1 ? 'The Ferris wheel is turning in the square today' : 'The giant snow globe is in the square today');
+  if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
+  if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
+  const items = ['Nice List update: new names were added today', ...base];
+  const el = $('tick-in'); el.textContent = ''; for (let pass = 0; pass < 2; pass++) items.forEach(t => { const s = document.createElement('span'); s.textContent = t; if (pass) s.setAttribute('aria-hidden', 'true'); el.appendChild(s) });
+  el.style.animationDuration = clamp(items.reduce((a, t) => a + t.length + 6, 0) * .19, 60, 260) + 's';
+}
+function hud() {
+  const n = now(); $('clock').textContent = n.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  $('date').textContent = n.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  $('temp').textContent = String(Math.round(-22 + 3 * Math.sin(T / 37) + 1.5 * Math.sin(T / 11))).replace('-', '−') + '°F · Wind ' + Math.round(4 + Math.abs(wind) * 9) + ' mph';
+  const d = daysToXmas(); if (d <= 0) $('count').textContent = 'Merry Christmas!'; else { const s = Math.floor(d * 86400), p = v => String(v).padStart(2, '0'); $('count').textContent = 'Christmas in ' + Math.floor(s / 86400) + 'd ' + p(Math.floor(s % 86400 / 3600)) + 'h ' + p(Math.floor(s % 3600 / 60)) + 'm ' + p(s % 60) + 's' }
+  if (n.getDate() !== builtDay) { const first = builtDay < 0; builtDay = n.getDate(); sleighLv = sleighLevel(n); sleighSync(); buildTicker() }
+  if (n.getHours() !== lastHour) { if (lastHour >= 0 && state === 'live') snd.bells(((n.getHours() + 11) % 12) + 1); lastHour = n.getHours() }
+  snd.gust(T);
+}
+
+/* ---------- tap to connect, live, and resting ---------- */
+const APPMODE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches));
+let perfN = 0, perfT = 0, stayOn = false, frozen = false, state = 'standby', last = 0, lastInput = Date.now(), wl = null;
+const stat = $('static'), gate = $('gate'), goBtn = $('go');
+const lockOn = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wl = l }).catch(() => {}) } catch (e) {} };
+const lockOff = () => { try { wl && wl.release() } catch (e) {} wl = null };
+function still() { if (!ready) return; sleighLv = sleighLevel(now()); sleighSync(); X = C1; townRender(0) }
+let badFrames = 0;
+function frame(ts) {
+  if (state !== 'live') return; requestAnimationFrame(frame);
+  const el = ts - last; if (el < (tier > 1 ? 46 : 30) || frozen) return; last = ts; const dtR = Math.min(.5, el / 1000);
+  try { let rem = dtR; while (rem > 1e-4) { const d = Math.min(.1, rem); T += d; update(d); rem -= d } render(Math.min(.2, dtR)); badFrames = 0 }
+  catch (e) { g.setTransform(Q, 0, 0, Q, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (++badFrames > 40) { badFrames = 0; try { SCENES[cur].populate() } catch (e2) {} } }
+  hudAcc += dtR; if (hudAcc >= .5) { hudAcc = 0; hud() }
+  if (++perfN > 30) { perfT += Math.min(el, 300); if (perfN >= 120) { const slow = perfT / 90 > 56; perfN = 0; perfT = 0; if (slow && !easeOff()) perfN = -1e9 } }          // under about 18 frames a second: ease off a step and measure again
+  if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest();          // full screen, or opened from the home screen: it is a display and stays on
+}
+function connect() {
+  if (state !== 'standby') return; state = 'connecting'; snd.init(); pollStory();
+  if (santaDays(now()) && !santaSheet) loadImg('santa' + SFX + '.webp').then(i => { santaSheet = i }).catch(() => {}); goBtn.hidden = true; $('dial').hidden = false;
+  const txt = $('dial-text'), bar = $('dial-bar'), steps = ['Finding the satellite…', 'Pointing at the North Pole…', 'Signal locked']; bar.style.width = '0'; const t0 = performance.now();
+  steps.slice(0, 2).forEach((s, i) => setTimeout(() => { if (state !== 'connecting') return; txt.textContent = s; bar.style.width = ((i + 1) / 3 * 100) + '%'; snd.chime(PENT[2 + i * 2], 0, .5, .06) }, i * 850 + 30));
+  loadAll().then(altLoad).then(() => { setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
+    .catch(() => { state = 'standby'; txt.textContent = 'The signal dropped. Tap to try again.'; goBtn.textContent = 'Tap to connect'; goBtn.hidden = false });
+}
+function goLive() {
+  state = 'live'; perfN = 0; perfT = 0; music.start(); app.classList.remove('off'); gate.hidden = true; lastInput = Date.now(); last = performance.now(); cur = 0; X = C1; switching = false; prints.length = 0; breaths.length = 0; XD = xday(now()); if (propsDirty) { propsDirty = false; setProps() } buildTicker(); populate(); santaAt = santaDays(now()) ? T + rnd(10, 15) : 1e9; stepActors(.01); camButtons(); nextSwitch = T + CAM_SWITCH_S; if (stable) stable.load().catch(() => {});
+  tree.mode = 0; tree.L = 1; tree.next = T + 14; nextShoot = T + 12; nextDeer = T + rnd(75, 140); builtDay = -1; hud(); lockOn();
+  $('static-text').textContent = ''; stat.classList.add('on'); setTimeout(() => stat.classList.remove('on'), 380); requestAnimationFrame(frame);
+}
+function rest() {
+  if (state !== 'live') return; state = 'resting'; $('static-text').textContent = 'Camera resting'; stat.classList.add('on');
+  setTimeout(() => { state = 'standby'; app.classList.add('off'); skyEv.length = 0; for (const sc of SCENES) sc.clear(); cur = 0; stat.classList.remove('on'); lockOff(); snd.sleep();
+    $('gate-note').textContent = 'The camera took a rest. Tap to see what the North Pole is up to now.'; goBtn.textContent = 'Tap to reconnect'; goBtn.hidden = false; $('dial').hidden = true; gate.hidden = false; still(); goBtn.focus() }, 2200);
+}
+let storyT = 0;
+let STORY_URL = /(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname) ? '' : 'https://northpolecam-live.github.io/story.js';
+let propsDirty = false;          // things the story file puts down or takes away wait until nobody is watching
+function pollStory() {
+  clearTimeout(storyT); storyT = setTimeout(pollStory, 10 * 60 * 1000);
+  try { const sc = document.createElement('script'); sc.src = (STORY_URL || 'story.js') + '?t=' + Math.floor(Date.now() / 60000); sc.onload = () => { sc.remove(); const s = window.NP_STORY; if (s && String(s.updated || '') !== STORY.updated && applyStory(s)) { propsDirty = true; if (state !== 'live') { propsDirty = false; setProps() } buildTicker() } }; sc.onerror = () => { sc.remove(); if (STORY_URL) { STORY_URL = ''; pollStory() } }; document.head.appendChild(sc) } catch (e) {}
+}
+let idleT = 0; const touch = () => { lastInput = Date.now(); app.classList.remove('quiet'); clearTimeout(idleT); idleT = setTimeout(() => app.classList.add('quiet'), 4500) };
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(e => window.addEventListener(e, touch, { passive: true }));
+const goFull = () => { try { const p = app.requestFullscreen && !document.fullscreenElement ? app.requestFullscreen() : null; if (p && p.catch) p.catch(() => {}) } catch (e) {} };
+goBtn.addEventListener('click', () => { goFull(); try { localStorage.setItem('np-display', String(Date.now())) } catch (e) {} connect() });
+/* The page starts by itself. Sound and full screen still need one click, which every browser insists on: a small note says so until that click. */
+const AUTO = /[?&]auto\b/.test(location.search);          // normally the page waits for the tap; ?auto starts it by itself (used in tests)
+const hint = $('hint');
+document.addEventListener('click', ev => { if (stayOn && state !== 'standby') { snd.init(); if (hint) hint.hidden = true; if (!ev.target.closest('button')) goFull() } });
+$('snd').addEventListener('click', () => { snd.init(); snd.set(!snd.on); $('snd').textContent = snd.on ? 'Music on' : 'Music off'; $('snd').setAttribute('aria-pressed', String(!snd.on)) });
+const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); p && p.catch && p.catch(() => {}) } } catch (e) {} };
+for (let i = 0; i < 2; i++) { const b = $('cam' + (i + 1)); if (b) b.addEventListener('click', () => setCam(i)) }
+$('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $('fs').hidden = true;
+document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
+touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(); if (hint) hint.hidden = false } }).catch(() => {});
+window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return altU }, get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, tree, deerFly, shoot, elves, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
+/* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
+try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
+})();
