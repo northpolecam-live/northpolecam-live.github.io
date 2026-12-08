@@ -1,15 +1,15 @@
 window.NP_STORY = {
-  "updated": "2026-12-08T05:38-08:00",
+  "updated": "2026-12-08T09:38-08:00",
   "ticker": [
-    "Good morning from the stables: the herd is having breakfast by the barn door",
-    "The elves swapped the water buckets for fresh hay bales in the east paddock",
-    "Flight training starts a little sooner now. Comet and Cupid are first up today",
-    "Fresh snow is falling this morning. Watch for reindeer landing in the Town Square"
+    "The calves found the carrot crates! The herd has gathered in the middle paddock",
+    "Some of the reindeer are warming up by the fire between training flights",
+    "The elves put a little Christmas tree in the school yard where the igloo was",
+    "The snow is falling softly now. Look for reindeer strolling in the Town Square"
   ],
-  "snow": 1.2,
+  "snow": 0.9,
   "stable": {
-    "herd": 9, "calves": 3, "gather": ["barn-door", "paddock-east"], "flightEvery": 45, "flightTeam": 2, "elves": 8,
-    "props": [{ "k": "igloo", "at": "school-yard" }, { "k": "carrots", "at": "paddock-mid" }, { "k": "lantern", "at": "meadow-west" }, { "k": "haybales", "at": "paddock-east" }]
+    "herd": 9, "calves": 3, "gather": ["fire", "paddock-mid"], "flightEvery": 45, "flightTeam": 2, "elves": 8,
+    "props": [{ "k": "minitree", "at": "school-yard" }, { "k": "carrots", "at": "paddock-mid" }, { "k": "lantern", "at": "meadow-west" }, { "k": "haybales", "at": "paddock-east" }]
   },
   "town": {
     "visitors": 4, "visitEvery": 50, "elves": 11, "skaters": 5, "play": 1,
