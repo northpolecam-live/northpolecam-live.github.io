@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
 async function loadImg(src0, raw) {
@@ -884,7 +884,7 @@ function drawTownFx(n, dt) {
 }
 const teamFly = () => { if (skyEv.some(e => e.k === 'deer')) return false; deerFly(); return true };
 /* ---------- Advent, the other half: a new kind of happening for every day from the 7th to the 24th. Each joins the rotation on its day (and comes up most that day). ---------- */
-const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl glides over the roofs'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
+const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl flies in and lands on a roof'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
   11: ['balloon', 'the gift balloon is out for a float'], 12: ['deerline', 'reindeer walk through in a line'], 13: ['fountain', 'sparkle fountains over the hills'], 14: ['ring', 'the elves dance in a ring'], 15: ['hares', 'snow hares hop across the snow'],
   16: ['bells', 'the bell ringers are practising'], 17: ['wave', 'the lights ripple in waves'], 18: ['rainbow', 'the northern lights turn every colour'], 19: ['comet', 'a comet with a long sparkling tail'], 20: ['lantwalk', 'a long lantern walk winds through'],
   21: ['sleighfly', 'the sleigh goes up for a test flight'], 22: ['snowroll', 'the elves roll a giant snowball'], 23: ['shimmer', 'every light shimmers together'], 24: ['eve', 'the whole team gets ready for tonight'] };
@@ -935,15 +935,34 @@ function lanternsNow(c, spots) {          // a handful of paper lanterns let go 
   if (fly.some(f => f.k === 'lan') || !spots || !spots.length) return false; const o = {}, from = [pick(spots), pick(spots)], n = 9 + Math.floor(R() * 5);
   for (let i = 0; i < n; i++) after(i * rnd(1.1, 2.1), () => { const q = from[i % 2]; c.proj(q[0] + rnd(-5, 5), q[1] + rnd(-5, 5), q[2] + 2.5, o); if (o.x < 30 || o.x > BW - 30 || o.y < 120) return; fly.push({ k: 'lan', t: 0, life: rnd(36, 50), x: o.x, y: o.y, vx: rnd(-3, 3), vy: -rnd(8, 14), s: clamp(o.s * .55, 4.5, 8.5), ph: R() * TAU }) });
   return true }
-function owlNow() { if (fly.some(f => f.k === 'owl')) return false; const d = R() < .5 ? 1 : -1; fly.push({ k: 'owl', t: 0, life: rnd(10, 12), d, y0: rnd(250, 380), dip: rnd(60, 150), sc: rnd(1.5, 1.9) }); return true }
+/* The snowy owl keeps its distance: it comes in small over the hills, brakes, lands on a roof, sits a while turning its head, then lifts off and flies away.
+   PERCH: a point on each roof it may use (the top edge above it is found from the depth picture). It is drawn about twice life size so it can be seen, like the seal. */
+const PERCH = [[[1437, 590], [1164, 512], [712, 535], [1560, 600], [640, 430], [830, 520], [1700, 640], [400, 640]], [[720, 480], [345, 485], [1530, 575], [1150, 470]]], OWLK = 2.6, BSO = 288, BPMO = 180, perchC = [null, null];
+function perches() {
+  if (perchC[cur]) return perchC[cur]; const out = [], D = X.DEP, o = {}; if (!D) return out; X.proj(0, 0, 0, o); const F = o.s * o.d, at = (x, y) => D[(y - X.DY0) * BW + x] / 65535 * 1500;
+  for (const [sx, sy] of PERCH[cur] || []) { const d0 = at(sx, sy); if (!(d0 > 5 && d0 < 400)) continue; let y = sy; while (y > X.DY0 + 2) { const d = at(sx, y - 1); if (d < d0 * .85 || d > d0 * 1.3) break; y-- } if (sy - y > 120) continue; out.push({ x: sx, y: y + 1, s: Math.max(30, F / at(sx, y) * OWLK) }) }
+  return perchC[cur] = out;
+}
+function owlNow() {
+  if (fly.some(f => f.k === 'owl')) return false; const P = perches(); if (!P.length) return false; const p = pick(P), d = R() < .5 ? 1 : -1, x0 = d > 0 ? -70 : BW + 70, y0 = Math.min(rnd(150, 330), p.y - 110), d2 = R() < .7 ? d : -d;
+  fly.push({ k: 'owl', t: 0, life: 1e9, d, d2, p, x0, y0, x1: d2 > 0 ? BW + 80 : -80, y1: Math.min(rnd(110, 280), p.y - 90), tin: Math.hypot(p.x - x0, p.y - y0) / rnd(150, 190), sit: rnd(14, 24), out: 0, wing: 0, head: 0, hn: 2.5, x: x0, y: y0 }); return true }
 function balloonNow() { if (fly.some(f => f.k === 'bal')) return false; const d = R() < .5 ? 1 : -1; fly.push({ k: 'bal', t: 0, life: 38, d, y0: rnd(170, 250), sc: rnd(.9, 1.1) }); return true }
 function drawFly(n, dt) {
   for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; if (f.t > f.life) { fly.splice(i, 1); continue } const u = f.t / f.life;
     if (f.k === 'lan') { f.x += (f.vx + wind * 7 + 2.5 * Math.sin(f.t * .6 + f.ph)) * dt; f.y += f.vy * dt * (1 - .35 * u); const s = f.s * (1 - .45 * u), a = Math.min(1, f.t * .7) * clamp((1 - u) * 3, 0, 1) * (.75 + .25 * n);
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * (.34 + .06 * Math.sin(f.t * 3.1 + f.ph)) * (.45 + .55 * n); g.drawImage(warm, f.x - s * 2.2, f.y - s * 2.2, s * 4.4, s * 4.4);
       g.globalCompositeOperation = 'source-over'; bit2Draw(BITK2.lant, f.x, f.y, 2.56 * s, .1 * Math.sin(f.t * .7 + f.ph), n, a, false, .33, 0); continue }
-    if (f.k === 'owl') { const x = f.d > 0 ? lerp(-90, BW + 90, u) : lerp(BW + 90, -90, u), y = f.y0 + f.dip * Math.sin(Math.PI * u) + 8 * Math.sin(f.t * 1.3), fl = (f.t % 3.2) < 1.3 ? Math.sin((f.t % 3.2) / 1.3 * TAU * 2) : .12 * Math.sin(f.t * 2), s = f.sc, li = lerp(255, 208, n) | 0, col = 'rgb(' + li + ',' + Math.min(255, li + 8) + ',' + Math.min(255, li + 24) + ')';
-      bit2Draw(BITK2.owl + (fl > .55 ? 0 : fl > .15 ? 1 : fl > -.3 ? 2 : 3), x, y, BPM2 * s * .5, .06 * Math.sin(f.t * 1.1) * f.d, n, 1, f.d < 0, .39, .22 * n); continue }
+    if (f.k === 'owl') {
+      const p = f.p, k = p.s / 40, FL = 1.0, UP = .8, ax = p.x - f.d * 78 * k, ay = p.y - 50 * k, bez = (a, b, c, v) => (1 - v) * (1 - v) * a + 2 * v * (1 - v) * b + v * v * c; let cell = 0, x, y, sc, flip, rot = 0, perched = false;
+      if (f.t < f.tin) { const v = 1 - Math.pow(1 - f.t / f.tin, 1.35), glide = v > .34 && v < .62; x = bez(f.x0, lerp(f.x0, ax, .55), ax, v); y = bez(f.y0, Math.min(f.y0, ay) - 70, ay, v); sc = p.s * lerp(.42, 1, v);          // the way in: steady wing beats with one long glide in the middle
+        f.wing += dt * (glide ? 0 : 2.3) * 12; if (glide) f.wing += ((Math.round(f.wing / 12) * 12) - f.wing) * Math.min(1, dt * 3); cell = ((Math.floor(f.wing) % 12) + 12) % 12; y -= 2.2 * k * Math.sin(f.wing / 12 * TAU); flip = f.d < 0; rot = .05 * Math.sin(f.t * 1.1) * f.d }
+      else if (f.t < f.tin + FL) { const v = smooth((f.t - f.tin) / FL); x = lerp(ax, p.x, v); y = lerp(ay, p.y, v * v) - 12 * k * Math.sin(Math.PI * v) * (1 - v); sc = p.s; cell = v < .55 ? 12 : 13; flip = f.d < 0 }          // braking: body tipped up, legs out, down onto the roof
+      else if (f.t < f.tin + FL + f.sit) { perched = true; x = p.x; y = p.y; sc = p.s; f.hn -= dt; if (f.hn <= 0) { f.hn = rnd(1.8, 4.2); f.head = (f.head + 1 + Math.floor(R() * 2)) % 3 } cell = 14 + f.head; flip = false }          // sitting: the head turns one way, then the other
+      else { if (!f.out) { f.out = f.t; f.wing = 0 } const w = f.t - f.out, tout = Math.hypot(f.x1 - p.x, f.y1 - p.y) / 175 + UP;
+        if (w < UP) { const v = w / UP; x = p.x + f.d2 * 30 * k * v * v; y = p.y - 44 * k * smooth(v); sc = p.s; cell = v < .3 ? 13 : 12; flip = f.d2 < 0 }          // a push off the roof, wings up
+        else { const v = Math.pow((w - UP) / (tout - UP), 1.25), sx = p.x + f.d2 * 30 * k, sy = p.y - 44 * k; x = bez(sx, lerp(sx, f.x1, .4), f.x1, v); y = bez(sy, Math.min(sy, f.y1) - 60, f.y1, v); sc = p.s * lerp(1, .4, v); f.wing += dt * 2.7 * 12; cell = Math.floor(f.wing) % 12; y -= 2.2 * k * Math.sin(f.wing / 12 * TAU); flip = f.d2 < 0; if (w >= tout) f.t = f.life + 1 } }
+      f.x = x; f.y = y; f.per = perched; f.sc = sc; if (perched) { g.globalAlpha = .28 * (1 - .4 * n); g.fillStyle = '#0a1830'; g.beginPath(); g.ellipse(x + sc * .05, y, sc * .2, sc * .06, 0, 0, TAU); g.fill(); g.globalAlpha = 1 }
+      bitAny(A.owl, BSO, BPMO, cell, x, y, sc, rot, n, 1, flip, perched ? .6 : .39, perched ? -1 : .22 * n); continue }
     /* the balloon: striped, with a parcel swinging underneath, and it sheds a few sparkles */
     const x = f.d > 0 ? lerp(-110, BW + 110, u) : lerp(BW + 110, -110, u), y = f.y0 - 34 * Math.sin(Math.PI * u) + 7 * Math.sin(f.t * .8), s = f.sc, sw = .07 * Math.sin(f.t * 1.4), dim = lerp(1, .62, n);
     bit2Draw(BITK2.bal, x, y, BPM2 * s * .73, sw * .4, n, 1, false, .3, .36 * n);
@@ -1503,7 +1522,10 @@ const stable = (() => {
   const runs = Array.from({ length: 8 }, mkRun), run = runs[0]; let nextRun = 0;
   function stepOne(run, dt) {
     if (run.wait > 0) { run.wait -= dt; return }
-    if (run.s < LIFT) { const sp = run.s < 0 ? 2.6 : 5.6; run.s += sp * dt; run.dist += sp * dt * .55; run.x = C0[0] + CDX * run.s; run.y = C0[1] + CDY * run.s; run.fade = clamp((run.s + 8.6) / 1.1, 0, 1); const u = (run.s - H1) / 2.3; run.air = Math.abs(u) < 1 ? 1.6 * (1 - u * u) : 0; if (run.s >= LIFT) snd.jingle(6, .04) }
+    if (run.pre) {          // out of the barn door and down to the start of the runway at a trot: nobody simply turns up on the snow
+      const wp = run.pre[run.pi], dx = wp[0] - run.x, dy = wp[1] - run.y, d = Math.hypot(dx, dy), st = 2.6 * dt; run.h = ang(run.h, Math.atan2(dy, dx), Math.min(1, dt * 5)); run.dist += st * .55; run.fade = 1; run.air = 0;
+      if (d <= st) { run.x = wp[0]; run.y = wp[1]; if (++run.pi >= run.pre.length) { run.pre = null; run.s = -8.6 } } else { run.x += dx / d * st; run.y += dy / d * st } return }
+    if (run.s < LIFT) { const sp = run.s < 0 ? 2.6 : 5.6; run.s += sp * dt; run.dist += sp * dt * .55; run.x = C0[0] + CDX * run.s; run.y = C0[1] + CDY * run.s; run.fade = 1; run.h = ang(run.h, CR, Math.min(1, dt * 4)); const u = (run.s - H1) / 2.3; run.air = Math.abs(u) < 1 ? 1.6 * (1 - u * u) : 0; if (run.s >= LIFT) snd.jingle(6, .04) }
     else { run.tf += dt; const tf = run.tf, sp = 5.6 + tf * .9; run.h = CR + smooth(clamp((tf - .15) / 2.2, 0, 1)) * 2.3; run.x += Math.cos(run.h) * sp * dt; run.y += Math.sin(run.h) * sp * dt; run.dist += sp * dt * .55;
       run.air = 2.6 * Math.pow(tf, .8) + .12 * tf * tf; run.fade = clamp((13 - tf) / 2.5, 0, 1); if (tf > 13) run.on = false }
     if (run.air > 1.7 && run.P.s && R() < .9) sparks.push([run.P.x + rnd(-6, 6), run.P.y - run.P.s * .7 + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]);
@@ -1516,7 +1538,9 @@ const stable = (() => {
   const sring = Ring({ ctx, K, list: () => els, cx: -13.2, cy: -5.4, radii: [3.4, 3.8, 4.3, 4.8], n: 6 }), sroll = Roll({ ctx, K, list: () => els, play: splay, free: sfree });
   const sbell = Gather({ ctx, list: () => els, spots: rowSpots, len: 8.6, begin() { ringBells(sbell.there() || [], sparks) } });
   function stampede() { const hs = deer.filter(d => d.state !== 'gone' && !d.leaving && !d.fed && !(d.zoom > 0)); if (hs.length < 3) return false; for (const d of hs) { d.zoom = rnd(9, 13); d.zt = 0; d.sp0 = d.sp; d.sp = d.parent ? rnd(3.6, 4.2) : rnd(3.0, 3.7); zoomTo(d) } snd.jingle(5, .03); return true }
-  function launchRuns(n) { for (let i = 0; i < n; i++) { const r = runs[i]; r.on = true; r.wait = i * 2.6; r.s = -8.6; r.tf = 0; r.h = CR; r.air = 0; r.fade = 0; r.tm = -1; r.v = R() < .5 ? 3 : Math.floor(R() * 3); r.x = C0[0] + CDX * r.s; r.y = C0[1] + CDY * r.s } snd.jingle(3, .03) }
+  function launchRuns(n) { const S0 = [C0[0] - CDX * 8.6, C0[1] - CDY * 8.6], o = BARN.out, rt = K.route(BARN.gate[0], BARN.gate[1], S0[0], S0[1]) || [S0];
+    for (let i = 0; i < n; i++) { const r = runs[i]; r.on = true; r.wait = i * 2.6; r.s = -8.6; r.tf = 0; r.air = 0; r.fade = 1; r.tm = -1; r.v = R() < .5 ? 3 : Math.floor(R() * 3);
+      r.pre = []; for (let k = o.length - 2; k >= 0; k--) r.pre.push(o[k]); r.pre.push(BARN.gate); for (const w of rt) r.pre.push(w); r.pre[r.pre.length - 1] = S0; r.pi = 0; r.x = o[o.length - 1][0]; r.y = o[o.length - 1][1]; r.h = Math.atan2(r.pre[0][1] - r.y, r.pre[0][0] - r.x) } snd.jingle(3, .03) }
   const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on)) return false; launchRuns(3); return true }], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()],
     ['team', 2, teamFly], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
     ['run', 3, stampede, 10], ['eve', 3, () => { if (runs.some(r => r.on)) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots)), [14, 22], '1');
@@ -1573,7 +1597,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -1584,6 +1608,7 @@ function tapAt(cx, cy) {
   if (!(x >= 0 && x <= BW && y >= 0 && y <= BH)) return null; x = (x - CAMV.tx) / CAMV.z; y = (y - CAMV.ty) / CAMV.z; for (let k = 0; k < 10; k++) fsp.push([x + rnd(-7, 7), y + rnd(-7, 7), rnd(-36, 36), rnd(-50, 12), 0, rnd(.5, 1.1), R() < .5 ? 2 : 0]);
   const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors) : sc.els.concat(sc.deer); let best = null, bd = 1e9;
   for (const a of L) { if (a.state === 'gone' || !a.P || !(a.P.s > 0)) continue; const hgt = a.P.s * (a.kind === 'deer' ? 1.15 * (a.sc || 1) : .95), d = Math.hypot(a.P.x - x, a.P.y - hgt * .5 - y); if (d < Math.max(40, hgt * .85) && d < bd) { bd = d; best = a } }
+  if (!CAMV.shot && CAMV.mark.live && CAMV.mark.a > .3 && Math.hypot(x - CAMV.mark.x, y - CAMV.mark.y) < 90 && zoomIn()) return 'zoom';
   snd.chime(PENT[(tapN++) % 7] * 2, 0, .3, .025); if (!best) return 'sparkle';
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
   if (best.kind === 'deer') {
@@ -1597,40 +1622,60 @@ function stepTurn(dt) { for (let i = turning.length - 1; i >= 0; i--) { const [a
 cv.addEventListener('pointerdown', ev => { if (ev.isPrimary !== false) tapAt(ev.clientX, ev.clientY) });
 /* ---------- the camera operator: when something is going on, the camera pushes in on it, follows it, holds, and pulls back to the whole view.
    One close-up at a time, none across a camera change, and the whole view comes back for a while between two of them. ?nozoom switches it off. ---------- */
-const NOZOOM = /[?&]nozoom\b/.test(location.search), CAMV = { z: 1, x: BW / 2, y: BH / 2, tx: 0, ty: 0, shot: null, cue: null, next: 0, seenSanta: null, n: 0 };
+const NOZOOM = /[?&]nozoom\b/.test(location.search), CAMV = { z: 1, x: BW / 2, y: BH / 2, tx: 0, ty: 0, shot: null, cue: null, seenSanta: null, n: 0, else_: 0, mark: { x: 0, y: 0, a: 0, live: false } };
 const cenP = L => { let x = 0, y = 0, n = 0; for (const a of L) if (a && a.P && a.P.s > 0 && a.state !== 'gone') { x += a.P.x; y += a.P.y - a.P.s * .5; n++ } return n ? [x / n, y / n] : null };
 const FOCUS = { '0': {
     decor: { z: 1.9, hold: 24, when: () => hdo && hdo.phase >= 1, at: () => { if (!hdo) return null; const sw = hdo.h.rows[hdo.row].sw, s_ = sw[sw.length >> 1]; return [s_.cx, s_.cy + 34] } },
     market: { z: 1.8, hold: 16, when: () => mkt && mkt.phase > 0, at: () => mkt ? cenP(mkt.who) : null },
     parade: { z: 1.7, hold: 18, when: () => tparade.now && tparade.now.who.some(e => !e.q && e.state === 'idle'), at: () => { const q = tparade.now, b = NP.slbox; return q && q.phase < 2 ? [(b[0] + b[2]) / 2 - 30, (b[1] + b[3]) / 2 + 10] : null } },
     carol: { z: 1.7, hold: 13, when: () => !!carol.there(), at: () => { const w = carol.there(); return w ? cenP(w) : null } },
-    play: { z: 1.6, hold: 16, when: () => tplay.now && tplay.now.phase === 1, at: () => tplay.now && tplay.now.phase === 1 ? cenP(tplay.now.who) : null } },
+    play: { z: 1.6, hold: 16, when: () => tplay.now && tplay.now.phase === 1, at: () => tplay.now && tplay.now.phase === 1 ? cenP(tplay.now.who) : null },
+    owl: { z: 2.1, hold: 30, when: () => fly.some(f => f.k === 'owl' && f.per), at: () => { const f = fly.find(q => q.k === 'owl'); return f ? [f.x, f.y - (f.sc || 30) * .3] : null } } },
   '1': stable ? {
     carrot: { z: 1.9, hold: 13, when: () => stable.treat && stable.treat.phase >= 1, at: () => { const q = stable.treat; return q ? cenP([q.e, q.d]) : null } },
     parade: { z: 1.7, hold: 17, when: () => { const q = stable.sparade.now; return q && q.who.some(e => !e.q && e.state === 'idle') }, at: () => { const q = stable.sparade.now; return q && (q.phase < 2 || q.t < 4) ? cenP(q.who.map(e => e.to && e.to[4]).filter(Boolean)) : null } },
     feed: { z: 1.5, hold: 14, when: () => stable.feed && stable.feed.phase === 1, at: () => stable.feed ? cenP([stable.feed.e]) : null },
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     fire: { z: 1.7, hold: 12, when: () => !!stable.camp.there(), at: () => { const w = stable.camp.there(); return w ? cenP(w) : null } },
-    play: { z: 1.6, hold: 16, when: () => stable.splay.now && stable.splay.now.phase === 1, at: () => stable.splay.now && stable.splay.now.phase === 1 ? cenP(stable.splay.now.who) : null } } : {} },
+    play: { z: 1.6, hold: 16, when: () => stable.splay.now && stable.splay.now.phase === 1, at: () => stable.splay.now && stable.splay.now.phase === 1 ? cenP(stable.splay.now.who) : null },
+    owl: { z: 2.1, hold: 30, when: () => fly.some(f => f.k === 'owl' && f.per), at: () => { const f = fly.find(q => q.k === 'owl'); return f ? [f.x, f.y - (f.sc || 30) * .3] : null } } } : {} },
   FOCUS_V = { z: 1.6, hold: 24, when: () => santa && santa.P && santa.P.s > 0 && santa.P.x > 140 && santa.P.x < 1780, at: () => santa && santa.P && santa.P.s > 0 ? [santa.P.x, santa.P.y - santa.P.s * .8] : null };          // the visitor on Dec 21 to 24 is followed across the square
-function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const f = FOCUS[id] && FOCUS[id][k], s = CAMV.shot; if (f) CAMV.cue = { f, t0: T };
-  else if (s && s.out < 0 && (daily || !QUIET.has(k))) { s.out = Math.max(s.t, .01); if (daily) CAMV.hold = T + 16 } }          /* something is starting elsewhere (a flight, the train, today's new happening): the camera pulls back so it is not missed */
-function camReset() { CAMV.shot = null; CAMV.cue = null; CAMV.z = 1; CAMV.tx = CAMV.ty = 0; CAMV.next = T + 2.5 }
+/* The camera never moves by itself. While something is going on, a ring of sparkle marks the spot in the picture and the Zoom button glows:
+   a tap on the ring, or on the button, takes the camera in. It stays in while the happening lasts and comes back a few seconds after it ends,
+   or at once when Zoom out is pressed. With nothing marked, the button goes in on the middle of the square or the paddock. */
+function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const f = FOCUS[id] && FOCUS[id][k], s = CAMV.shot; if (f) CAMV.cue = { f, t0: T, live: false };
+  else if (s && s.out < 0 && (daily || !QUIET.has(k))) CAMV.else_ = T + 9 }          /* something is starting elsewhere while the camera is close: the Zoom out button glows for a while */
+function camReset() { const c = CAMV; c.shot = null; c.cue = null; c.z = 1; c.tx = c.ty = 0; c.else_ = 0; c.mark.live = false; c.mark.a = 0; zoomBtn() }
+const FOCUS_D = [{ z: 1.6, hold: 75, when: () => true, at: () => [960, 800] }, { z: 1.6, hold: 75, when: () => true, at: () => [960, 760] }], zb = $('zoom'), zw = $('zwrap'); let zbKey = '';
+function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0), hot = !NOZOOM && state === 'live' && (inn ? T < (c.else_ || 0) : c.mark.live), key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
+  zb.textContent = inn ? 'Zoom out' : 'Zoom in'; zb.setAttribute('aria-pressed', String(inn)); zb.classList.toggle('hot', hot); zw.classList.toggle('hot', hot); zb.hidden = NOZOOM }
+function zoomIn() { const c = CAMV; if (NOZOOM || c.shot || switching || state !== 'live') return false; const live = c.mark.live && c.cue, f = live ? c.cue.f : FOCUS_D[cur] || FOCUS_D[0]; let p = null; try { p = f.at() } catch (e) {} if (!p) return false;
+  c.x = p[0]; c.y = p[1]; c.shot = { f, t: 0, out: -1, lost: -1 }; if (live) c.cue = null; c.mark.live = false; c.else_ = 0; c.n++; snd.chime(PENT[4] * 2, 0, .35, .03); zoomBtn(); return true }
+function zoomOut() { const s = CAMV.shot; if (s && s.out < 0) { s.out = s.t; zoomBtn() } }
 function stepCam(dt) {
-  const c = CAMV; let s = c.shot;
-  if (!s) { c.z = 1; if (!NOZOOM && cur === 0 && santa && c.seenSanta !== santa && !c.cue) { c.seenSanta = santa; c.cue = { f: FOCUS_V, t0: T } }
-    const q = c.cue; if (!q || switching) return; if (T - q.t0 > 50) { c.cue = null; return } let p = null; try { if (T >= c.next && T >= (c.hold || 0) && q.f.when()) p = q.f.at() } catch (e) { c.cue = null; return } if (!p) return;
-    c.cue = null; c.x = p[0]; c.y = p[1]; s = c.shot = { f: q.f, t: 0, out: -1 }; c.n++ }
-  s.t += dt; let p = null; try { p = s.f.at() } catch (e) {} const IN = 2.8, OUT = 3;
-  if (s.out < 0 && (!p || s.t > IN + s.f.hold)) s.out = s.t; if (p && s.out < 0) { const k = Math.min(1, dt * 1.4); c.x += (p[0] - c.x) * k; c.y += (p[1] - c.y) * k }
+  const c = CAMV, m = c.mark, s = c.shot;
+  if (!NOZOOM && cur === 0 && santa && c.seenSanta !== santa && !c.cue && !s) { c.seenSanta = santa; c.cue = { f: FOCUS_V, t0: T, live: false } }
+  const q = c.cue; let mp = null; if (q && !s && !switching) { try { if (q.f.when()) mp = q.f.at() } catch (e) {} if (mp) q.live = true; else if (q.live || T - q.t0 > 60) c.cue = null }          // a mark shows only while its happening can be seen
+  m.live = !!mp; if (mp) { if (m.a < .05) { m.x = mp[0]; m.y = mp[1] } else { const k = Math.min(1, dt * 3); m.x += (mp[0] - m.x) * k; m.y += (mp[1] - m.y) * k } }
+  if (!s) { c.z = 1; zoomBtn(); return }
+  s.t += dt; let p = null; try { p = s.f.at() } catch (e) {} const IN = 2.4, OUT = 2.6;
+  if (p) { s.lost = -1; if (s.out < 0) { const k = Math.min(1, dt * 1.4); c.x += (p[0] - c.x) * k; c.y += (p[1] - c.y) * k } } else if (s.lost < 0) s.lost = s.t;
+  if (s.out < 0 && ((s.lost >= 0 && s.t - s.lost > 5) || s.t > IN + Math.max(s.f.hold, 75))) s.out = s.t;
   c.z = 1 + (s.f.z - 1) * smooth(Math.min(1, s.t / IN)) * (s.out < 0 ? 1 : 1 - smooth(Math.min(1, (s.t - s.out) / OUT)));
-  if (s.out >= 0 && s.t - s.out >= OUT) { c.shot = null; c.z = 1; c.next = T + 12 }
+  if (s.out >= 0 && s.t - s.out >= OUT) { c.shot = null; c.z = 1 } zoomBtn();
+}
+function drawMark(dt) {          // made to be noticed among the village lights: a ring that keeps opening out, with a turning circle of bright sparkle round it
+  const c = CAMV, m = c.mark; m.a += clamp((m.live && !c.shot && !switching ? 1 : 0) - m.a, -dt * 2.5, dt * 1.4); if (m.a < .02) return;
+  const r = 46 + 5 * Math.sin(T * 2.2); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 * m.a; g.drawImage(warm, m.x - r * 1.9, m.y - r * 1.9, r * 3.8, r * 3.8);
+  for (let k = 0; k < 2; k++) { const u = ((T * .7 + k * .5) % 1), rr = r * (.55 + .95 * u); g.globalAlpha = m.a * .75 * (1 - u); g.strokeStyle = '#fff3c4'; g.lineWidth = 2.6 - 1.4 * u; g.beginPath(); g.ellipse(m.x, m.y, rr, rr * .72, 0, 0, TAU); g.stroke() }
+  for (let k = 0; k < 10; k++) { const a = T * 1.1 + k * TAU / 10, tw = .5 + .5 * Math.sin(T * 6 + k * 2.1), z_ = 15 + 11 * tw; g.globalAlpha = m.a * (.6 + .4 * tw); g.drawImage(glint[k % 2 ? 2 : 0], m.x + r * Math.cos(a) - z_ / 2, m.y + r * .72 * Math.sin(a) - z_ / 2, z_, z_) }
+  g.restore();
 }
 function drawVig(n) { g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); g.globalAlpha = lerp(.47, 1, n); g.drawImage(vig, 0, 0, BW, BH); g.restore(); g.globalAlpha = 1 }
 function render(dt) {
-  X = SCENES[cur].ctx; const z = CAMV.z; if (!(z > 1.001)) { CAMV.tx = CAMV.ty = 0; SCENES[cur].render(dt); return }
+  X = SCENES[cur].ctx; const z = CAMV.z; if (!(z > 1.001)) { CAMV.tx = CAMV.ty = 0; SCENES[cur].render(dt); drawMark(dt); return }
   const tx = clamp(BW / 2 - CAMV.x * z, BW - BW * z, 0), ty = clamp(BH / 2 - CAMV.y * z, BH - BH * z, 0); CAMV.tx = tx; CAMV.ty = ty;
-  g.save(); g.translate(tx, ty); g.scale(z, z); try { SCENES[cur].render(dt) } finally { g.restore() }
+  g.save(); g.translate(tx, ty); g.scale(z, z); try { SCENES[cur].render(dt); drawMark(dt) } finally { g.restore() }
 }
 function update(dt) {
   wind = .55 * Math.sin(T * .05) + .3 * Math.sin(T * .13 + 2);
@@ -1779,11 +1824,12 @@ document.addEventListener('click', ev => { if (stayOn && state !== 'standby') { 
 $('snd').addEventListener('click', () => { snd.init(); snd.set(!snd.on); $('snd').textContent = snd.on ? 'Music on' : 'Music off'; $('snd').setAttribute('aria-pressed', String(!snd.on)) });
 const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); p && p.catch && p.catch(() => {}) } } catch (e) {} };
 for (let i = 0; i < 2; i++) { const b = $('cam' + (i + 1)); if (b) b.addEventListener('click', () => setCam(i)) }
+if (zb) zb.addEventListener('click', () => { if (CAMV.shot) zoomOut(); else zoomIn() });
 $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $('fs').hidden = true;
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
 touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(); if (hint) hint.hidden = false } }).catch(() => {});
-window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, tree, deerFly, shoot, elves, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
+window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, tree, deerFly, shoot, elves, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
 /* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
 try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
 })();

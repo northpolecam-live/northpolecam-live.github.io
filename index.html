@@ -85,6 +85,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btns button{background:rgba(6,18,48,.72);border:1.5px solid rgba(255,255,255,.75);border-radius:6px;padding:.35em .7em;
   font-size:clamp(11px,1.1vw,15px);letter-spacing:.06em;text-transform:uppercase}
 .btns button:hover{background:rgba(255,255,255,.2)}
+.bgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#app.quiet #zwrap.hot{opacity:1;pointer-events:auto}
+#zoom.hot{border-color:var(--gold);color:#fff;animation:zglow 1.1s ease-in-out infinite alternate}
+#zoom.hot::before{content:"\2726\00a0";color:var(--gold)}
+@keyframes zglow{from{box-shadow:0 0 4px 1px rgba(255,210,110,.4)}to{box-shadow:0 0 16px 5px rgba(255,222,140,.95)}}
+@media (prefers-reduced-motion:reduce){#zoom.hot{animation:none;box-shadow:0 0 10px 3px rgba(255,222,140,.8)}}
 #ticker{overflow:hidden;white-space:nowrap;background:var(--berry);color:#fff;border-top:1.5px solid #fff;
   font-family:"Mountains of Christmas",var(--display);font-weight:700;font-size:clamp(12px,1.12vw,17px);letter-spacing:.04em;line-height:1.15;padding:.14em 0 .2em}
 #tick-in{display:inline-block;animation:tick 90s linear infinite}
@@ -104,9 +110,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="low">
   <div class="row">
     <div id="count">Christmas countdown</div>
-    <div class="btns">
-      <button type="button" id="snd" aria-pressed="false">Music on</button>
-      <button type="button" id="fs" aria-pressed="false">Full screen</button>
+    <div class="bgrp">
+      <div class="btns" id="zwrap"><button type="button" id="zoom" aria-pressed="false">Zoom in</button></div>
+      <div class="btns">
+        <button type="button" id="snd" aria-pressed="false">Music on</button>
+        <button type="button" id="fs" aria-pressed="false">Full screen</button>
+      </div>
     </div>
   </div>
   <div id="ticker"><div id="tick-in"></div></div>
