@@ -14,7 +14,7 @@ const app = $('app'), cv = $('c'), g = cv.getContext('2d'); let Q = 1, HD = true
 /* tablets, phones and TVs get a lighter set of pictures and a smaller canvas, so they stay smooth */
 const UA = navigator.userAgent || '', LITE = /[?&]lite\b/.test(location.search) || /iPad|iPhone|iPod|Android|Silk|Tizen|Web0S|webOS|SmartTV|SMART-TV|AppleTV|CrKey|AFT|Roku|BRAVIA|TV Safari/i.test(UA) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1) || (navigator.deviceMemory && navigator.deviceMemory < 4), SFX = LITE ? '_s' : '';
 const RES = [[2560, 1440], [1920, 1080], [1280, 720]]; let resI = LITE || /[?&]sd\b/.test(location.search) ? 1 : 0, tier = 0;
-const ASSET_V = '?v=23';          // goes on every picture address: raise it when pictures change, so the saved copies are replaced
+const ASSET_V = '?v=24';          // goes on every picture address: raise it when pictures change, so the saved copies are replaced
 try { const q = JSON.parse(localStorage.getItem('np-q') || 'null'); if (q && Date.now() - q.t < 864e5 && LITE) { resI = clamp(q.r | 0, resI, 2); tier = clamp(q.k | 0, 0, 2) } } catch (e) {}
 function easeOff() {          // the picture is not keeping up: first a smaller picture, then fewer effects
   if (resI < 2) setRes(resI + 1); else if (tier < 2) tier++; else return false;
@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
 async function loadImg(src0, raw) {
@@ -330,10 +330,10 @@ function blit(img, sx, sy, sw, sh, a, ppm, anchor, mul, n, shw) {
   if (a.G) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) * clamp(1 - a.air / 7, 0, 1) + ')'; g.beginPath(); g.ellipse(a.G.x, a.G.y, a.G.s * shw * mul, a.G.s * .12 * mul, 0, 0, TAU); g.fill() }
   else if (shw > 0 && (!hid || hid < tot * .6)) { castShadow(a, dh * anchor / P.s * .78, P.s * shw * mul, n); g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y, P.s * shw * mul, P.s * .12 * mul, 0, 0, TAU); g.fill() }
   const rk = a.rk || 0, bz = a.bz || 0, bf = a.bf || 0;          /* a walker's sway about its feet, its bounce, and how far it is toward its next walk picture */
-  if (LITE) { img = nightSheet(img, n); if (!hid) { if (a.fade < 1) g.globalAlpha = a.fade; if (rk || bz) { g.save(); g.translate(P.x, P.y - bz); g.rotate(rk); g.translate(-P.x, -P.y); g.drawImage(img, bf > .5 ? a.bx : sx, bf > .5 ? a.by : sy, sw, sh, dx, dy, dw, dh); g.restore() } else g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.globalAlpha = 1; return } }
+  if (LITE) { img = nightSheet(img, n); if (!hid) { if (a.fade < 1) g.globalAlpha = a.fade; if (rk || bz) { g.save(); g.translate(P.x, P.y - bz); g.rotate(rk); g.translate(-P.x, -P.y); g.drawImage(bf > .5 && a.bimg ? nightSheet(a.bimg, n) : img, bf > .5 ? a.bx : sx, bf > .5 ? a.by : sy, sw, sh, dx, dy, dw, dh); g.restore() } else g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.globalAlpha = 1; return } }
   const W2 = Math.ceil(iw * Q), H2 = Math.ceil(ih * Q), sc = SCS[W2 > 238 || H2 > 238 ? 1 : 0], SC = sc[0], S = sc[1];
   S.setTransform(1, 0, 0, 1, 0, 0); S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1; S.clearRect(0, 0, W2 + 2, H2 + 2); S.setTransform(Q, 0, 0, Q, 0, 0); if (rk || bz) { S.translate(P.x - ox, P.y - oy - bz); S.rotate(rk); S.translate(ox - P.x, oy - P.y) }
-  if (bf > .03) { S.globalAlpha = 1 - bf; S.drawImage(img, sx, sy, sw, sh, dx - ox, dy - oy, dw, dh); S.globalCompositeOperation = 'lighter'; S.globalAlpha = bf; S.drawImage(img, a.bx, a.by, sw, sh, dx - ox, dy - oy, dw, dh); S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1 }          /* two neighbouring walk pictures mixed, so the legs and arms move smoothly, not in twelve jumps */
+  if (bf > .03) { S.globalAlpha = 1 - bf; S.drawImage(img, sx, sy, sw, sh, dx - ox, dy - oy, dw, dh); S.globalCompositeOperation = 'lighter'; S.globalAlpha = bf; S.drawImage(a.bimg || img, a.bx, a.by, sw, sh, dx - ox, dy - oy, dw, dh); S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1 }          /* two neighbouring walk pictures mixed, so the legs and arms move smoothly, not in twelve jumps */
   else S.drawImage(img, sx, sy, sw, sh, dx - ox, dy - oy, dw, dh); S.setTransform(Q, 0, 0, Q, 0, 0);
   if (!LITE) { light(a, n); S.globalCompositeOperation = 'source-atop'; S.globalAlpha = 1 - a.tm; S.fillStyle = 'rgb(' + (a.tr * .3 | 0) + ',' + (a.tg * .32 | 0) + ',' + (a.tb * .38 | 0) + ')'; S.fillRect(0, 0, iw, ih) }
   if (hid) {          // hide the part that is behind a wall, a tree or a post
@@ -416,10 +416,14 @@ function giveWay(list, ok, dt) {          // a walking reindeer is nudged sidewa
 }
 /* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
 const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
-function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; if (d.pose && d.state === 'idle' && !d.air && A.deer2) { const idx = d.v * 80 + POSE2[d.pose] + dir16(d), w = A.deer2.width / 16, h = A.deer2.height / 20, down = d.pose === 'lie' || d.pose === 'sleep';
+function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; if (d.pose && d.state === 'idle' && !d.air && A.deer2) { const idx = d.v * 80 + POSE2[d.pose] + dir16(d), w = A.deer2.width / 16, h = A.deer2.height / 20, down = d.pose === 'lie' || d.pose === 'sleep';
     blit(A.deer2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .026 * Math.sin(T * 1.1 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
-  const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f8 = (((c % 1) + 1) % 1) * 8, i0 = Math.floor(f8) % 8, local = wk ? k * 8 + i0 : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = d.v * 192 + local;
-  if (wk) { const i1 = d.v * 192 + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * DH; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }          /* eight walk pictures mixed into a smooth stride, with a little of the body's rise and fall */
+  const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f16 = (((c % 1) + 1) % 1) * 16, j0 = Math.floor(f16) % 16, m = j0 >> 1, W = A.deerw, base = d.v * 192;
+  /* sixteen walk pictures a stride: the eight on the main sheet and the eight in-betweens on their own sheet, and each is still mixed a little with the next, plus a little of the body's rise and fall */
+  if (wk && W) { const ia = base + k * 8 + m, ib = d.v * 128 + k * 8 + m, ic = base + k * 8 + (m + 1) % 8, odd = j0 & 1, i0 = odd ? ib : ia, i1 = odd ? ic : ib; const HW = W.height / 32; d.bf = f16 - Math.floor(f16); d.bimg = odd ? A.deer : W; d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * (odd ? DH : HW); if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012)
+    blit(odd ? W : A.deer, (i0 % 16) * DW, Math.floor(i0 / 16) * (odd ? HW : DH), DW, DH, d, DW / 3.4, .8, d.sc, n, .62); return }
+  const f8 = f16 / 2, i0 = Math.floor(f8) % 8, local = wk ? k * 8 + i0 : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = base + local;
+  if (wk) { const i1 = base + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * DH; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }
   blit(A.deer, (idx % 16) * DW, Math.floor(idx / 16) * DH, DW, DH, d, DW / 3.4, .8, d.sc, n, .62) }
 /* props the story file can put down: [cell on the sheet, shadow half-width in metres, how much ground it closes off] */
 const PROPK = { snowman: [0, .45, .6], haybales: [1, .95, 1.0], carrots: [2, .7, .8], sled: [3, .75, .9], gifts: [4, .7, .8], minitree: [5, .55, .7], lantern: [6, .15, .3], snowfort: [7, 1.3, 1.4], igloo: [8, 1.1, 1.3], buckets: [9, .45, .6], bellarch: [10, 0, 0], cocoa: [11, .7, .8] };
