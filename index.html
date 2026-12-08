@@ -87,9 +87,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btns button:hover{background:rgba(255,255,255,.2)}
 .bgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #app.quiet #zwrap.hot{opacity:1;pointer-events:auto}
-#zoom.hot{border-color:var(--gold);color:#fff;animation:zglow 1.1s ease-in-out infinite alternate}
+#zoom.hot{border-color:var(--gold);color:#fff;background:rgba(120,78,6,.82);font-weight:700;animation:zglow 1.1s ease-in-out infinite alternate}
 #zoom.hot::before{content:"\2726\00a0";color:var(--gold)}
-@keyframes zglow{from{box-shadow:0 0 4px 1px rgba(255,210,110,.4)}to{box-shadow:0 0 16px 5px rgba(255,222,140,.95)}}
+@keyframes zglow{from{box-shadow:0 0 5px 1px rgba(255,210,110,.45);transform:scale(1)}to{box-shadow:0 0 22px 8px rgba(255,226,150,1);transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){#zoom.hot{animation:none;box-shadow:0 0 10px 3px rgba(255,222,140,.8)}}
 #ticker{overflow:hidden;white-space:nowrap;background:var(--berry);color:#fff;border-top:1.5px solid #fff;
   font-family:"Mountains of Christmas",var(--display);font-weight:700;font-size:clamp(12px,1.12vw,17px);letter-spacing:.04em;line-height:1.15;padding:.14em 0 .2em}

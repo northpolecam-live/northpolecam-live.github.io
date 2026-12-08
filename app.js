@@ -1643,7 +1643,6 @@ function tapAt(cx, cy) {
   if (!(x >= 0 && x <= BW && y >= 0 && y <= BH)) return null; x = (x - CAMV.tx) / CAMV.z; y = (y - CAMV.ty) / CAMV.z; for (let k = 0; k < 10; k++) fsp.push([x + rnd(-7, 7), y + rnd(-7, 7), rnd(-36, 36), rnd(-50, 12), 0, rnd(.5, 1.1), R() < .5 ? 2 : 0]);
   const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait')); let best = null, bd = 1e9;
   for (const a of L) { if (a.state === 'gone' || !a.P || !(a.P.s > 0)) continue; const hgt = a.P.s * (a.kind === 'deer' ? 1.15 * (a.sc || 1) : .95), d = Math.hypot(a.P.x - x, a.P.y - hgt * .5 - y); if (d < Math.max(40, hgt * .85) && d < bd) { bd = d; best = a } }
-  if (!CAMV.shot && CAMV.mark.live && CAMV.mark.a > .3 && Math.hypot(x - CAMV.mark.x, y - CAMV.mark.y) < 90 && zoomIn()) return 'zoom';
   snd.chime(PENT[(tapN++) % 7] * 2, 0, .3, .025); if (!best) return 'sparkle';
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
   if (best.ph) { if (best.ph === 'down') { best.upT = T + 3; return 'sled' } return 'busy' }
@@ -1678,8 +1677,8 @@ const FOCUS = { '0': {
     play: { z: 1.6, hold: 16, when: () => stable.splay.now && stable.splay.now.phase === 1, at: () => stable.splay.now && stable.splay.now.phase === 1 ? cenP(stable.splay.now.who) : null },
     owl: { z: 2.1, hold: 30, when: () => fly.some(f => f.k === 'owl' && f.per), at: () => { const f = fly.find(q => q.k === 'owl'); return f ? [f.x, f.y - (f.sc || 30) * .3] : null } } } : {} },
   FOCUS_V = { z: 1.6, hold: 24, when: () => santa && santa.P && santa.P.s > 0 && santa.P.x > 140 && santa.P.x < 1780, at: () => santa && santa.P && santa.P.s > 0 ? [santa.P.x, santa.P.y - santa.P.s * .8] : null };          // the visitor on Dec 21 to 24 is followed across the square
-/* The camera never moves by itself. While something is going on, a ring of sparkle marks the spot in the picture and the Zoom button glows:
-   a tap on the ring, or on the button, takes the camera in. It stays in while the happening lasts and comes back a few seconds after it ends,
+/* The camera never moves by itself, and nothing is drawn over the picture to point things out. While something is going on, the Zoom button
+   beside Music and Full screen glows: a tap on it takes the camera in on that spot. It stays in while the happening lasts and comes back a few seconds after it ends,
    or at once when Zoom out is pressed. With nothing marked, the button goes in on the middle of the square or the paddock. */
 function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const f = FOCUS[id] && FOCUS[id][k], s = CAMV.shot; if (f) CAMV.cue = { f, t0: T, live: false };
   else if (s && s.out < 0 && (daily || !QUIET.has(k))) CAMV.else_ = T + 9 }          /* something is starting elsewhere while the camera is close: the Zoom out button glows for a while */
@@ -1702,18 +1701,11 @@ function stepCam(dt) {
   c.z = 1 + (s.f.z - 1) * smooth(Math.min(1, s.t / IN)) * (s.out < 0 ? 1 : 1 - smooth(Math.min(1, (s.t - s.out) / OUT)));
   if (s.out >= 0 && s.t - s.out >= OUT) { c.shot = null; c.z = 1 } zoomBtn();
 }
-function drawMark(dt) {          // made to be noticed among the village lights: a ring that keeps opening out, with a turning circle of bright sparkle round it
-  const c = CAMV, m = c.mark; m.a += clamp((m.live && !c.shot && !switching ? 1 : 0) - m.a, -dt * 2.5, dt * 1.4); if (m.a < .02) return;
-  const r = 46 + 5 * Math.sin(T * 2.2); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 * m.a; g.drawImage(warm, m.x - r * 1.9, m.y - r * 1.9, r * 3.8, r * 3.8);
-  for (let k = 0; k < 2; k++) { const u = ((T * .7 + k * .5) % 1), rr = r * (.55 + .95 * u); g.globalAlpha = m.a * .75 * (1 - u); g.strokeStyle = '#fff3c4'; g.lineWidth = 2.6 - 1.4 * u; g.beginPath(); g.ellipse(m.x, m.y, rr, rr * .72, 0, 0, TAU); g.stroke() }
-  for (let k = 0; k < 10; k++) { const a = T * 1.1 + k * TAU / 10, tw = .5 + .5 * Math.sin(T * 6 + k * 2.1), z_ = 15 + 11 * tw; g.globalAlpha = m.a * (.6 + .4 * tw); g.drawImage(glint[k % 2 ? 2 : 0], m.x + r * Math.cos(a) - z_ / 2, m.y + r * .72 * Math.sin(a) - z_ / 2, z_, z_) }
-  g.restore();
-}
 function drawVig(n) { g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); g.globalAlpha = lerp(.47, 1, n); g.drawImage(vig, 0, 0, BW, BH); g.restore(); g.globalAlpha = 1 }
 function render(dt) {
-  X = SCENES[cur].ctx; const z = CAMV.z; if (!(z > 1.001)) { CAMV.tx = CAMV.ty = 0; SCENES[cur].render(dt); drawMark(dt); return }
+  X = SCENES[cur].ctx; const z = CAMV.z; if (!(z > 1.001)) { CAMV.tx = CAMV.ty = 0; SCENES[cur].render(dt); return }
   const tx = clamp(BW / 2 - CAMV.x * z, BW - BW * z, 0), ty = clamp(BH / 2 - CAMV.y * z, BH - BH * z, 0); CAMV.tx = tx; CAMV.ty = ty;
-  g.save(); g.translate(tx, ty); g.scale(z, z); try { SCENES[cur].render(dt); drawMark(dt) } finally { g.restore() }
+  g.save(); g.translate(tx, ty); g.scale(z, z); try { SCENES[cur].render(dt) } finally { g.restore() }
 }
 function update(dt) {
   wind = .55 * Math.sin(T * .05) + .3 * Math.sin(T * .13 + 2);
