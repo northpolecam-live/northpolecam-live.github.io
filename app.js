@@ -311,6 +311,15 @@ function light(a, n) {
   if (a.air > 0) { const k = clamp(a.air / 5, 0, 1); m = lerp(m, Math.max(m, .78), k); r = lerp(r, 200, k); gg = lerp(gg, 210, k); b = lerp(b, 240, k) }
   if (a.tm < 0) { a.tm = m; a.tr = r; a.tg = gg; a.tb = b } else { a.tm += (m - a.tm) * .1; a.tr += (r - a.tr) * .1; a.tg += (gg - a.tg) * .1; a.tb += (b - a.tb) * .1 }
 }
+/* By day a figure's shadow falls away from the sun, the same way as the shadows of the houses and trees in the picture (the scene's sun: down and toward the back right).
+   It is laid on the ground only: if a wall or anything else stands where it would fall, it is left out and the soft patch under the feet does the job alone. */
+const SUNV = [.833, 1.033], shTip = {};
+function castShadow(a, hgt, wid, n) {
+  const k = 1 - n; if (k < .05 || a.x === undefined || !X.proj || !(hgt > .1)) return; const P = a.P; X.proj(a.x + SUNV[0] * hgt, a.y + SUNV[1] * hgt, 0, shTip);
+  const dx = shTip.x - P.x, dy = shTip.y - P.y, L = Math.hypot(dx, dy); if (!(L > 2) || L > 260) return;
+  const D = X.DEP, Y0 = X.DY0; if (D) for (const f of [1, .55]) { const px = Math.round(P.x + dx * f), py = Math.round(P.y + dy * f); if (px < 0 || px >= BW || py < Y0 || py >= BH || D[(py - Y0) * BW + px] < (lerp(P.d, shTip.d, f) - .7) / 1500 * 65535) return }
+  g.fillStyle = 'rgba(14,34,78,' + (.17 * k).toFixed(3) + ')'; g.beginPath(); g.ellipse(P.x + dx * .5, P.y + dy * .5, L * .5 + wid * .45, Math.max(1.2, wid * .5), Math.atan2(dy, dx), 0, TAU); g.fill();
+}
 function blit(img, sx, sy, sw, sh, a, ppm, anchor, mul, n, shw) {
   const DEP = X.DEP, DY0 = X.DY0, P = a.P, k = P.s / ppm * mul, dw = sw * k, dh = sh * k, dx = P.x - dw / 2, dy = P.y - dh * anchor;
   a.vz = 1; if (P.d < 8 || dx > BW || dy > BH || dx + dw < 0 || dy + dh < 0 || dw > 320 || dh > 320) return;
@@ -319,7 +328,7 @@ function blit(img, sx, sy, sw, sh, a, ppm, anchor, mul, n, shw) {
   if (DEP) { const x0 = Math.max(0, ox), y0 = Math.max(DY0, oy), x1 = Math.min(BW, ox + iw), y1 = Math.min(BH, oy + ih); for (let y = y0; y < y1; y += 2) { const row = (y - DY0) * BW; for (let x = x0; x < x1; x += 2) { tot++; if (DEP[row + x] < dv) hid++ } } if (tot && hid === tot) return }
   a.vz = tot ? hid / tot : 0;
   if (a.G) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) * clamp(1 - a.air / 7, 0, 1) + ')'; g.beginPath(); g.ellipse(a.G.x, a.G.y, a.G.s * shw * mul, a.G.s * .12 * mul, 0, 0, TAU); g.fill() }
-  else if (shw > 0 && (!hid || hid < tot * .6)) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y, P.s * shw * mul, P.s * .12 * mul, 0, 0, TAU); g.fill() }
+  else if (shw > 0 && (!hid || hid < tot * .6)) { castShadow(a, dh * anchor / P.s * .78, P.s * shw * mul, n); g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y, P.s * shw * mul, P.s * .12 * mul, 0, 0, TAU); g.fill() }
   const rk = a.rk || 0, bz = a.bz || 0, bf = a.bf || 0;          /* a walker's sway about its feet, its bounce, and how far it is toward its next walk picture */
   if (LITE) { img = nightSheet(img, n); if (!hid) { if (a.fade < 1) g.globalAlpha = a.fade; if (rk || bz) { g.save(); g.translate(P.x, P.y - bz); g.rotate(rk); g.translate(-P.x, -P.y); g.drawImage(img, bf > .5 ? a.bx : sx, bf > .5 ? a.by : sy, sw, sh, dx, dy, dw, dh); g.restore() } else g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.globalAlpha = 1; return } }
   const W2 = Math.ceil(iw * Q), H2 = Math.ceil(ih * Q), sc = SCS[W2 > 238 || H2 > 238 ? 1 : 0], SC = sc[0], S = sc[1];
