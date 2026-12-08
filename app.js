@@ -361,12 +361,13 @@ const POSE_E = { scoop: 0, pack: 1, wind: 2, throw: 3, duck: 4, flinch: 5, lift:
 function drawElf(e, n) {
   const d = dir16(e), o = e.o; let idx; e.bf = 0; e.bz = 0; e.rk = 0;
   if (e.pose2 && e.state !== 'walk' && e.kind !== 'skate' && A.elves2) { const i2 = (o % 5) * 112 + POSE_E[e.pose2] * 16 + d, w = A.elves2.width / 48, h = A.elves2.height / 12; blit(A.elves2, (i2 % 48) * w, Math.floor(i2 / 48) * h, w, h, e, w * .75, .86, X.elfSize, n, .26); return }
-  if (e.kind === 'skate') idx = 2256 + o * 96 + d * 6 + (Math.floor(e.ph / 1.25 * 6) % 6);
+  const mix = (base, f, nfr) => { const i0 = Math.floor(f) % nfr, i1 = base + (i0 + 1) % nfr; e.bf = f - Math.floor(f); e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; return base + i0 };          /* any looping move is mixed with its next picture, so skating, waving and talking flow too */
+  if (e.kind === 'skate') idx = mix(2256 + o * 96 + d * 6, ((e.ph / 1.25 * 6) % 6 + 6) % 6, 6);
   else if (e.state === 'walk') { const c = e.dist / (ELF_STRIDE * X.elfSize), f12 = (c % 1) * 12, i0 = Math.floor(f12) % 12, base = (e.carry ? 960 : 0) + o * 192 + d * 12, i1 = base + (i0 + 1) % 12; idx = base + i0;
     e.bf = f12 - Math.floor(f12); e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; gaitBody(e, c, facing(e), clamp(e.sp / Math.max(.2, e.v * .6), 0, 1), e.carry ? .03 : .045, .028) }
-  else if (e.wave) idx = 1616 + o * 64 + d * 4 + (Math.floor(T * 5 + e.seed) & 3);
+  else if (e.wave) idx = mix(1616 + o * 64 + d * 4, (T * 5 + (e.seed || 0)) % 4, 4);
   else if (e.carry) idx = 2736 + o * 16 + d;
-  else if (e.talk) idx = 1936 + o * 64 + d * 4 + (Math.floor(T * 3.4 + e.seed) & 3);
+  else if (e.talk) idx = mix(1936 + o * 64 + d * 4, (T * 3.4 + (e.seed || 0)) % 4, 4);
   else idx = 1536 + o * 16 + d;
   if (e.state === 'idle' && !e.wave && e.kind !== 'skate') e.rk = .012 * Math.sin(T * .9 + (e.seed || 0) * 7);          /* standing: the slightest shift of weight */
   blit(X.elves, (idx % 48) * X.EW, Math.floor(idx / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, .26);
@@ -407,7 +408,7 @@ function giveWay(list, ok, dt) {          // a walking reindeer is nudged sidewa
 /* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
 const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
 function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; if (d.pose && d.state === 'idle' && !d.air && A.deer2) { const idx = d.v * 80 + POSE2[d.pose] + dir16(d), w = A.deer2.width / 16, h = A.deer2.height / 20, down = d.pose === 'lie' || d.pose === 'sleep';
-    blit(A.deer2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .013 * Math.sin(T * 1.2 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
+    blit(A.deer2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .026 * Math.sin(T * 1.1 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
   const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f8 = (((c % 1) + 1) % 1) * 8, i0 = Math.floor(f8) % 8, local = wk ? k * 8 + i0 : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = d.v * 192 + local;
   if (wk) { const i1 = d.v * 192 + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * DH; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }          /* eight walk pictures mixed into a smooth stride, with a little of the body's rise and fall */
   blit(A.deer, (idx % 16) * DW, Math.floor(idx / 16) * DH, DW, DH, d, DW / 3.4, .8, d.sc, n, .62) }
