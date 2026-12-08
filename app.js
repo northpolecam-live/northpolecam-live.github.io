@@ -454,6 +454,7 @@ const HLK = ['starpole', 'minitree', 'lightarch', 'canes', 'snowfamily', 'minitr
 const DGLOW = { minitree: 1, starpole: 1, lanternrow: 1, lightarch: 1, lantern: 1, canes: .45, wreathstand: .6 };
 const xday = d => { const m = d.getMonth(), q = d.getDate(); return m === 11 ? q : m === 0 && q <= 6 ? 31 : 0 };          // the December date; the first days of January still show everything
 let XD = xday(now()); const NPXD = window.NPX || {}, xseen = {};
+if (NPXD.townSpots && NPXD.townSpots[34]) NPXD.townSpots[34] = [-76, 84, 8.71];          // the Dec 24 hill decoration moves over: the merry-go-round now stands where it was to go
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 /* the added lights of one camera: [x, y, colour, size, day, group], in day order. The lit ones are kept on a picture of their own, so drawing them costs one picture and a few twinkles. */
 function XLights(rows) {
@@ -1176,6 +1177,7 @@ function drawActors(n) {
   for (const p of tprops) { proj(p.x, p.y, groundZ(p.x, p.y), p.P); acts.push(p) }
   for (const p of hillT) { proj(p.x, p.y, p.z, p.P); acts.push(p) }
   for (const e of hikers) if (e.on) { proj(e.x, e.y, e.z, e.P); acts.push(e) }
+  if (hcS) { proj(hcAct.x, hcAct.y, hcAct.z, hcAct.P); acts.push(hcAct) }
   for (const e of benchers) { proj(e.x, e.y, 0, e.P); acts.push(e) }
   for (const p of bstack) { const sl = p.t0 === undefined ? 1 : smooth(clamp((T - p.t0) / .45, 0, 1)); if (sl >= 1) proj(p.x, p.y, p.z, p.P); else proj(lerp(p.x0, p.x, sl), lerp(p.y0, p.y, sl), lerp(p.z0, p.z, sl), p.P); acts.push(p) }
   for (const u of tconvoy.units) if (u.on) { proj(u.x, u.y, groundZ(u.x, u.y), u.P); acts.push(u) }
@@ -1253,6 +1255,17 @@ function drawWheel(n) {
   g.globalCompositeOperation = 'source-over';
   if (n < .98) { altBlend(0, S.d, i0, i1, fr, FW, fwMix); g.globalAlpha = 1; g.drawImage(fwMix[0], bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]) }
   if (n > .02) { altBlend(1, S.n, i0, i1, fr, FW, fwMix); g.globalAlpha = n; g.drawImage(fwMix[1], bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]) }
+  g.globalAlpha = 1;
+}
+/* The merry-go-round turns out on the hill now, to the left of the clock tower, where the lantern trail passes in front of it: a background piece like the big wheel.
+   It takes its turn among the elves and decorations by distance, so the walkers on the trail and anything nearer are drawn over it. */
+const HCB = { box: [501, 381.75, 627, 473.25], nf: 24, rows: 3, fps: 3.2 }, hcMix = [null, null], hcAct = { kind: 'hcar', P: {}, draw: drawHillCar, x: -57, y: 112, z: 10.4 }; let hcS = null;
+async function hcLoad() { if (hcS) return; try { const HV = '?h=1&', [n, d] = await Promise.all([loadImg('hc_n' + SFX + '.webp' + HV), loadImg('hc_d' + SFX + '.webp' + HV)]); hcS = { n, d } } catch (e) { hcS = null } }          /* if its pictures do not arrive, the hill simply has no merry-go-round */
+function drawHillCar(a, n) {
+  if (!hcS) return; const f = (T * HCB.fps) % HCB.nf, i0 = Math.floor(f) % HCB.nf, i1 = (i0 + 1) % HCB.nf, fr = f - Math.floor(f), bx = HCB.box, w = bx[2] - bx[0], h = bx[3] - bx[1];
+  if (n > .02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .2 * n; g.drawImage(warm, bx[0] + w * .1, bx[3] - h * .5, w * .8, h * .55); g.globalCompositeOperation = 'source-over' }          /* its lights on the snow bank at night */
+  if (n < .98) { altBlend(0, hcS.d, i0, i1, fr, HCB, hcMix); g.globalAlpha = 1; g.drawImage(hcMix[0], bx[0], bx[1], w, h) }
+  if (n > .02) { altBlend(1, hcS.n, i0, i1, fr, HCB, hcMix); g.globalAlpha = n; g.drawImage(hcMix[1], bx[0], bx[1], w, h) }
   g.globalAlpha = 1;
 }
 function drawAlt(n, t, top) {
@@ -1908,7 +1921,7 @@ function connect() {
   if (santaDays(now()) && !santaSheet) loadImg('santa' + SFX + '.webp').then(i => { santaSheet = i }).catch(() => {}); goBtn.hidden = true; $('dial').hidden = false;
   const txt = $('dial-text'), bar = $('dial-bar'), steps = ['Finding the satellite…', 'Pointing at the North Pole…', 'Signal locked']; bar.style.width = '0'; const t0 = performance.now();
   steps.slice(0, 2).forEach((s, i) => setTimeout(() => { if (state !== 'connecting') return; txt.textContent = s; bar.style.width = ((i + 1) / 3 * 100) + '%'; snd.chime(PENT[2 + i * 2], 0, .5, .06) }, i * 850 + 30));
-  loadAll().then(altLoad).then(fwLoad).then(() => { mvLoad(); setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
+  loadAll().then(altLoad).then(fwLoad).then(hcLoad).then(() => { mvLoad(); setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
     .catch(() => { state = 'standby'; txt.textContent = 'The signal dropped. Tap to try again.'; goBtn.textContent = 'Tap to connect'; goBtn.hidden = false });
 }
 function goLive() {
