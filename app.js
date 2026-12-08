@@ -1151,7 +1151,7 @@ function sheetCell(img, i, bx, alpha) { const w = bx[2] - bx[0], h = bx[3] - bx[
    The part of the wheel or globe above `top` is drawn after the elves, so anyone walking behind it shows between the spokes and through the glass; below it the depth picture hides them as usual. */
 const ALTS = { 2: { box: [699, 742.5, 828, 913.5], dbox: [670, 738, 848, 922], nf: 40, rows: 5, fps: 8.6, top: 855, c: [764.1, 826.8], r: 50.4, floor: 858.6 } };
 let ALT = 0, forceAlt = null, depKeep = null; const altSheets = {}, DEPALL = [656, 676, 864, 922], SHB = [630, 660, 900, 945];          // SHB: where each piece's shadow and its light on the snow are laid
-const altFor = d => { if (forceAlt != null) return forceAlt; const q = /[?&]alt=(\d)/.exec(location.search); if (q) return +q[1]; return d.getMonth() === 11 && d.getDate() % 2 === 0 ? 2 : 0 };          // the snow globe takes the merry-go-round's place on even days of December
+const altFor = d => { if (forceAlt != null) return forceAlt; const q = /[?&]alt=(\d)/.exec(location.search); if (q) return +q[1]; return 0 };          // the snow globe is retired (Dec 8): the merry-go-round stays every day until something the elves do takes that spot; ?alt=2 still shows the globe for a look
 function depRegion(bx, src) {
   const D = C1.DEP, w = bx[2] - bx[0], h = bx[3] - bx[1], o = src || new Uint16Array(w * h);
   for (let j = 0; j < h; j++) { const r = (bx[1] + j - DY0) * BW + bx[0]; if (src) for (let i = 0; i < w; i++) D[r + i] = src[j * w + i]; else for (let i = 0; i < w; i++) o[j * w + i] = D[r + i] }
