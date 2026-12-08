@@ -126,7 +126,8 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const A = {}, FILES = { night: 'night' + SFX + '.jpg', day: 'day' + SFX + '.jpg', mask: 'mask' + SFX + '.png', halo: 'halo.jpg', treeoff: 'treeoff' + SFX + '.jpg', depth: 'depth.png', carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+const BV = '?b=2&';          // raise it when the town's base pictures change (Dec 8: the street lamp in front of the toy workbench was taken out), so saved copies are replaced
+const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png', halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
 async function loadImg(src0, raw) {
@@ -1210,7 +1211,7 @@ async function altLoad() {
   const want = altFor(now()); if (want === ALT) return;
   if (depKeep && C1.DEP) depRegion(DEPALL, depKeep); ALT = 0; if (!ALTS[want]) return;
   try {
-    if (!altSheets[want]) { const AV = '?a=2&', [n, d, dep] = await Promise.all([loadImg('alt' + want + '_n' + SFX + '.webp' + AV), loadImg('alt' + want + '_d' + SFX + '.webp' + AV), loadImg('alt' + want + '_dep.png' + AV, true)]); const opt = f => loadImg(f + AV).catch(() => null), [shn, shd, gln] = await Promise.all([opt('alt' + want + '_sh_n.jpg'), opt('alt' + want + '_sh_d.jpg'), opt('alt' + want + '_gl_n.jpg')]);          /* AV: raise it when these pictures change */ altSheets[want] = { n, d, dep: depRead(dep), shn, shd, gln } }
+    if (!altSheets[want]) { const AV = '?a=3&', [n, d, dep] = await Promise.all([loadImg('alt' + want + '_n' + SFX + '.webp' + AV), loadImg('alt' + want + '_d' + SFX + '.webp' + AV), loadImg('alt' + want + '_dep.png' + AV, true)]); const opt = f => loadImg(f + AV).catch(() => null), [shn, shd, gln] = await Promise.all([opt('alt' + want + '_sh_n.jpg'), opt('alt' + want + '_sh_d.jpg'), opt('alt' + want + '_gl_n.jpg')]);          /* AV: raise it when these pictures change */ altSheets[want] = { n, d, dep: depRead(dep), shn, shd, gln } }
     if (C1.DEP) { if (!depKeep) depKeep = depRegion(DEPALL); depRegion(ALTS[want].dbox, altSheets[want].dep) }
     ALT = want;
   } catch (e) { ALT = 0 }          // if its pictures do not arrive, the merry-go-round stays
