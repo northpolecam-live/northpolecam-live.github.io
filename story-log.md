@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-08 13:38 PT: herd now gathers by the snowman and in the school yard (calves around the little tree); a cocoa stand in the west paddock replaced the west-meadow lantern; a little more snow.
 - 2026-12-08 09:38 PT: herd now gathers by the fire and the middle paddock (calves at the carrot crates); a little Christmas tree in the school yard replaced the igloo; gentler snow.
 - 2026-12-08 05:38 PT: herd now gathers by the barn door and the east paddock; hay bales in the east paddock replaced the west-paddock buckets; flight training a little more often; a little more snow.
 - 2026-12-07 17:38 PT: herd now gathers in the meadow and by the gate; a lantern in the west meadow replaced the east-paddock bell arch; gentler snow.
