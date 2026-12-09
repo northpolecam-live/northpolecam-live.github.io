@@ -423,15 +423,18 @@ function giveWay(list, ok, dt) {          // a walking reindeer is nudged sidewa
 }
 /* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
 const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
-function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; if (d.pose && d.state === 'idle' && !d.air && A.deer2) { const idx = d.v * 80 + POSE2[d.pose] + dir16(d), w = A.deer2.width / 16, h = A.deer2.height / 20, down = d.pose === 'lie' || d.pose === 'sleep';
-    blit(A.deer2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .026 * Math.sin(T * 1.1 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
-  const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f16 = (((c % 1) + 1) % 1) * 16, j0 = Math.floor(f16) % 16, m = j0 >> 1, W = A.deerw, base = d.v * 192;
+function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; const cf = !!((d.parent || d.calf) && A.calf && A.calfw && A.calf2), S1 = cf ? A.calf : A.deer, S2 = cf ? A.calf2 : A.deer2, SW = cf ? A.calfw : A.deerw, v = cf ? 0 : d.v, dw = cf ? S1.width / 16 : DW, dh = cf ? S1.height / 12 : DH;          /* a calf has its own pictures (a baby's build, no antlers yet), one coat, laid out like one adult coat */
+  if (cf && d.ju >= 0 && A.calfj) { const J = A.calfj, jh = J.height / 8, k = dir16(d), ff = clamp(d.ju, 0, .999) * 8, i0 = Math.floor(ff), i1 = Math.min(7, i0 + 1); d.bf = smooth((ff - i0 - .2) / .6); d.bimg = J; d.bx = ((k * 8 + i1) % 16) * dw; d.by = Math.floor((k * 8 + i1) / 16) * jh;          /* the jump: eight pictures from the take-off to the landing */
+    blit(J, ((k * 8 + i0) % 16) * dw, Math.floor((k * 8 + i0) / 16) * jh, dw, jh, d, dw / 3.4, .8, d.sc, n, .62); return }
+  if (d.pose && d.state === 'idle' && !d.air && S2) { const idx = v * 80 + POSE2[d.pose] + dir16(d), w = S2.width / 16, h = S2.height / (cf ? 5 : 20), down = d.pose === 'lie' || d.pose === 'sleep';
+    blit(S2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .026 * Math.sin(T * 1.1 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
+  const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f16 = (((c % 1) + 1) % 1) * 16, j0 = Math.floor(f16) % 16, m = j0 >> 1, W = SW, base = v * 192;
   /* sixteen walk pictures a stride: the eight on the main sheet and the eight in-betweens on their own sheet, and each is still mixed a little with the next, plus a little of the body's rise and fall */
-  if (wk && W) { const ia = base + k * 8 + m, ib = d.v * 128 + k * 8 + m, ic = base + k * 8 + (m + 1) % 8, odd = j0 & 1, i0 = odd ? ib : ia, i1 = odd ? ic : ib; const HW = W.height / 32; d.bf = f16 - Math.floor(f16); d.bimg = odd ? A.deer : W; d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * (odd ? DH : HW); if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012)
-    blit(odd ? W : A.deer, (i0 % 16) * DW, Math.floor(i0 / 16) * (odd ? HW : DH), DW, DH, d, DW / 3.4, .8, d.sc, n, .62); return }
+  if (wk && W) { const ia = base + k * 8 + m, ib = v * 128 + k * 8 + m, ic = base + k * 8 + (m + 1) % 8, odd = j0 & 1, i0 = odd ? ib : ia, i1 = odd ? ic : ib; const HW = W.height / (cf ? 8 : 32); d.bf = f16 - Math.floor(f16); d.bimg = odd ? S1 : W; d.bx = (i1 % 16) * dw; d.by = Math.floor(i1 / 16) * (odd ? dh : HW); if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012)
+    blit(odd ? W : S1, (i0 % 16) * dw, Math.floor(i0 / 16) * (odd ? HW : dh), dw, dh, d, dw / 3.4, .8, d.sc, n, .62); return }
   const f8 = f16 / 2, i0 = Math.floor(f8) % 8, local = wk ? k * 8 + i0 : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = base + local;
-  if (wk) { const i1 = base + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * DW; d.by = Math.floor(i1 / 16) * DH; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }
-  blit(A.deer, (idx % 16) * DW, Math.floor(idx / 16) * DH, DW, DH, d, DW / 3.4, .8, d.sc, n, .62) }
+  if (wk) { const i1 = base + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * dw; d.by = Math.floor(i1 / 16) * dh; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }
+  blit(S1, (idx % 16) * dw, Math.floor(idx / 16) * dh, dw, dh, d, dw / 3.4, .8, d.sc, n, .62) }
 /* props the story file can put down: [cell on the sheet, shadow half-width in metres, how much ground it closes off] */
 const PROPK = { snowman: [0, .45, .6], haybales: [1, .95, 1.0], carrots: [2, .7, .8], sled: [3, .75, .9], gifts: [4, .7, .8], minitree: [5, .55, .7], lantern: [6, .15, .3], snowfort: [7, 1.3, 1.4], igloo: [8, 1.1, 1.3], buckets: [9, .45, .6], bellarch: [10, 0, 0], cocoa: [11, .7, .8] };
 function drawProp(p, n) {          // grow < 1: only the lower part shows yet (a snowman being built)
@@ -1232,7 +1235,7 @@ function altPhase(a) { const dt = clamp(T - altUT, 0, .1); altUT = T; altU += dt
 const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, shb: [930, 210, 1380, 525] }; let fwS = null, fwU = 0, fwUT = 0; const fwMix = [null, null], altStop = { next: 30, at: -1, hold: 0, go: -99 };
 /* Moves taken from recordings of real people (elvesm.webp): climbing a ladder, reaching up to hang something, bending to set a parcel down.
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
-const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
+const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
 function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
@@ -1505,7 +1508,7 @@ const stable = (() => {
     shoo(x, y, r) { for (const d of deer) if (d.state !== 'gone' && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseDeer(d) } });
   /* Presents for the reindeer: elves bring parcels up the path, and each sets its parcel down in the snow in front of a reindeer, which turns to it and puts its nose down.
      The parcels stay where they were put (until the page is opened afresh); once eight lie in the paddock no more are brought. */
-  const gifts = [], GIFT_MAX = 8, blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])));
+  const gifts = [], GIFT_MAX = 8, JSZ = .27, blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])).concat([[-6.9, -21.0, 1.75], [-5.1, -21.0, 1.75]]));          // JSZ: how high the snow lies where the jump school is; its oval is kept clear of everyone else
   function drawGift(a, n) { const ppm = a.P.s * .6, w = ppm * .34; g.globalAlpha = .3 * (1 - .35 * n); g.fillStyle = '#0a1830'; g.beginPath(); g.ellipse(a.P.x + w * .15, a.P.y, w * 1.05, w * .34, 0, 0, TAU); g.fill(); g.globalAlpha = 1; bitDraw(BITK.parcel + a.k, a.P.x, a.P.y, ppm, a.rot, n, 1, false, .545) }
   const sparade = Parade({ ctx, list: () => els, pose: 'scoop',
     plan() {
@@ -1534,6 +1537,53 @@ const stable = (() => {
     if (f.phase === 0) { if (f.e.state === 'idle') { f.phase = 1; f.t = 0; f.e.wave = true; for (let i = 0; i < 5; i++) snd.chime(1318.51, i * .42, .9, .045);
         for (const d of deer) if (d.state !== 'gone' && !d.leaving && !d.parent && !(d.zoom > 0) && !d.pose && !d.nz && !(nap && nap.A === d)) { d.fed = true; d.sp0 = d.sp; d.sp = d.sp0 * 1.75; chooseDeer(d) } } else if (f.t > 40) endFeed(); return }
     if (f.t > 3.5) { f.e.wave = false; f.e.talk = true } if (f.t > 26) endFeed();
+  }
+  /* The jump school, on the open snow in front of the yard: two candy-cane jumps on a little oval track, three calves trotting round it and hopping over them, and an elf in the middle
+     who cheers each clean jump. A calf does two or three rounds, stops for a breather at the end of the track, and goes again, so somebody is jumping nearly all the time.
+     The calves and the elf belong to the school (they are not part of the herd); the jumps are pictures made in 3D like the other things set down in the snow. */
+  const JS = { cx: -6.0, cy: -21.0, L: 1.25, r: 1.35 }, JPER = 4 * JS.L + TAU * JS.r, JBAR = [JS.L, 3 * JS.L + Math.PI * JS.r], jumpers = [], jbars = []; let coach = null;
+  function jpos(s, o) { s = ((s % JPER) + JPER) % JPER; const L2 = 2 * JS.L, arc = Math.PI * JS.r;
+    if (s < L2) { o.x = JS.cx - JS.L + s; o.y = JS.cy - JS.r; o.h = 0 }                                                                              // the near side, left to right
+    else if (s < L2 + arc) { const a = (s - L2) / JS.r; o.x = JS.cx + JS.L + JS.r * Math.sin(a); o.y = JS.cy - JS.r * Math.cos(a); o.h = a }      // round the right-hand end
+    else if (s < 2 * L2 + arc) { o.x = JS.cx + JS.L - (s - L2 - arc); o.y = JS.cy + JS.r; o.h = Math.PI }                                         // the far side, right to left
+    else { const a = (s - 2 * L2 - arc) / JS.r; o.x = JS.cx - JS.L - JS.r * Math.sin(a); o.y = JS.cy + JS.r * Math.cos(a); o.h = Math.PI + a }      // round the left-hand end
+    return o }
+  function schoolMake() { jumpers.length = 0; jbars.length = 0;
+    for (let i = 0; i < 3; i++) { const d = { kind: 'deer', calf: true, P: {}, draw: drawDeer, v: 1, sc: .6, x: 0, y: 0, h: 0, z: 0, state: 'walk', dist: R() * 3, graze: false, look: 0, pose: null, ju: -1, s: i * JPER / 3 + rnd(-.4, .4), sp: rnd(1.75, 2.05), laps: 2 + Math.floor(R() * 2), rest: 0, restAt: 4 * JS.L + Math.PI * JS.r + (.3 + .22 * i) * Math.PI * JS.r, pt: 0, jn: -1, tm: -1, tr: 0, tg: 0, tb: 0 }; jpos(d.s, d); jumpers.push(d) }
+    for (const s_ of JBAR) { const b = { kind: 'jbar', P: {}, draw: drawJbar, s: s_, tm: -1, tr: 0, tg: 0, tb: 0 }; jpos(s_, b); jbars.push(b) }
+    coach = { kind: 'elf', P: {}, draw: drawElf, o: 1 + Math.floor(R() * 2), x: JS.cx - .35, y: JS.cy + .15, h: -Math.PI / 2, v: .8, sp: 0, seed: R() * 9, talk: false, wave: false, carry: false, state: 'idle', t: 0, dist: R(), busy: true, temp: true, waveT: 0, tm: -1, tr: 0, tg: 0, tb: 0, face: null, mv: null } }
+  function drawJbar(a, n) { const J = A.jumpprop; if (!J) return; blit(J, 0, 0, J.width, J.height, a, J.width / 3.4, .8, 1, n, .3) }
+  function stepSchool(dt) {
+    for (const d of jumpers) {
+      if (d.rest > 0) { d.rest -= dt; d.state = 'idle'; d.pt -= dt; if (d.pt <= 0) { d.pt = rnd(2, 4); d.graze = R() < .35; d.look = d.graze ? 0 : Math.floor(R() * 3.4) } if (d.rest <= 0) { d.state = 'walk'; d.graze = false; d.look = 0; d.laps = 2 + Math.floor(R() * 2) } continue }
+      let v = d.sp; for (const o of jumpers) if (o !== d) { const gap = (((o.s - d.s) % JPER) + JPER) % JPER; if (gap < 2.6) v *= clamp((gap - 1.2) / 1.4, 0, 1) }          // no bumping into the one in front
+      const s0 = d.s; d.s += v * dt; d.dist += v * dt; d.state = v > .05 ? 'walk' : 'idle'; const sm = ((d.s % JPER) + JPER) % JPER; jpos(d.s, d); d.ju = -1; d.z = 0;
+      for (let j = 0; j < 2; j++) { const u = (sm - (JBAR[j] - .75)) / 1.5; if (u >= 0 && u <= 1) { d.ju = u; d.z = .52 * 4 * u * (1 - u); if (d.jn !== j && u > .55) { d.jn = j; if (coach && j === 0) coach.waveT = T + 1.5 } } else if (d.jn === j && (u < 0 || u > 1)) d.jn = -1 }
+      if (Math.floor(d.s / JPER) > Math.floor(s0 / JPER)) d.laps--;
+      if (d.laps <= 0 && d.ju < 0) { const g = (((d.restAt - sm) % JPER) + JPER) % JPER; if (g < .12 && !jumpers.some(o => o !== d && o.rest > 0 && Math.abs(o.restAt - d.restAt) < .1)) { d.rest = rnd(9, 17); d.pt = 0 } }
+    }
+    if (coach) { coach.wave = T < coach.waveT; coach.talk = !coach.wave && (Math.floor(T / 7) & 1) === 0 }
+  }
+  /* Brushing. Most of the time an elf with a grooming brush is looking after somebody: a reindeer standing in the yard, or the mother or the calf lying down together.
+     The elf walks up, brushes with long strokes for a while (bending right over for one that is lying down), gives a wave and goes. */
+  let care = null, careT = 7;
+  function careStart() {
+    if (care || !A.elvesc) return false; const P = spare(els).filter(e => e.o < 3); if (!P.length) return false; const cs = [];
+    if (nap && nap.phase === 2 && nap.t < nap.len - 20) cs.push(nap.A, nap.C, nap.C);
+    for (const d of deer) if (restOK(d) && Math.abs(d.x) < 15 && d.y > -21 && d.y < 4 && !(treat && treat.d === d) && seenAt(ctx, d.x, d.y, 1.0) && !splay.near(d.x, d.y, 6)) cs.push(d);
+    for (let k = 0; k < 8 && cs.length; k++) { const d = k < 2 && nap && cs[0] === nap.A ? cs[k + 1] : pick(cs), low = !!d.pose, ac = Math.atan2(K.CAMY - d.y, K.CAMX - d.x), r = (low ? .62 : .78) * d.sc + .42; let at = null;
+      for (const da of [1.0, -1.0, 1.45, -1.45, .5, -.5]) { const a = ac + da, x = d.x + r * Math.cos(a), y = d.y + r * Math.sin(a); if (K.isWalk(x, y) && seenAt(ctx, x, y, .6) && !deer.some(q => q !== d && Math.hypot(q.x - x, q.y - y) < (low ? .55 : 1.1))) { at = [x, y, a]; break } }
+      if (!at) continue; P.sort((a, b) => Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(b.x - at[0], b.y - at[1])); if (!sendElfK(ctx, P[0], at[0], at[1], at[2] + Math.PI, 1.5)) continue;
+      if (!low) { d.t = 60; d.pt = 1e9; d.graze = false; d.look = 0 } care = { d, e: P[0], t: 0, phase: 0, low, len: rnd(13, 20) }; return true }
+    return false }
+  function endCare() { if (!care) return; const q = care; care = null; q.e.mv = null; freeElf(q.e); if (!q.low) { q.d.pt = 0; if (q.d.state === 'idle') q.d.t = rnd(2, 6) } }
+  function stepCare(dt) {
+    if (!care) { careT -= dt; if (careT <= 0) careT = careStart() ? rnd(5, 10) : 3; return } const q = care, d = q.d, e = q.e; q.t += dt;
+    if (d.state !== 'idle' || d.leaving || d.fed || e.kill || !els.includes(e) || (q.low && !d.pose) || (!q.low && d.pose)) return endCare();
+    if (q.phase === 0) { if (!q.low) d.t = 60; if (e.state === 'idle') { q.phase = 1; q.t = 0; if (!CAMV.cue && !CAMV.shot) camCue('1', 'brush') } else if (q.t > 40) endCare(); return }
+    if (!q.low) { d.t = 60; d.pt = 1e9; d.graze = false; d.look = (q.t % 9) > 6.5 ? 1 + (Math.floor(q.t / 9) & 1) : 0 }          // now and then it turns its head to see who is brushing
+    if (q.phase === 1) { e.mv = { k: q.low ? 'brushlow' : 'brush', f: q.t / 1.15 * 12 }; if (q.t > q.len) { q.phase = 2; q.t = 0; e.mv = null; e.wave = true; snd.jingle(2, .02) } return }
+    if (q.t > 2.2) endCare();
   }
   /* a carrot for one reindeer: an elf walks up to a standing reindeer and holds a carrot out; the reindeer turns to it and crunches it in three bites */
   let treat = null;
@@ -1592,7 +1642,7 @@ const stable = (() => {
       if (q.hA === undefined) q.hA = Math.atan2(K.CAMY - A_.y, K.CAMX - A_.x) + (R() < .5 ? 1 : -1) * rnd(1.0, 1.45);
       for (const [d, h] of [[A_, q.hA], [C, q.hA + .25]]) if (!d.pose) { let dh = h - d.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); d.h += clamp(dh, -2.4 * dt, 2.4 * dt) }
       if (q.t > 1.8) A_.pose = q.t < 2.55 ? 'kneel' : 'lie'; if (q.t > 3.1) C.pose = q.t < 3.75 ? 'kneel' : 'lie'; if (q.t > 8.5) { q.phase = 2; q.t = 0 } return }
-    if (q.phase === 2) { C.pose = 'sleep'; if (q.t > 3.5) A_.pose = 'sleep'; if (q.t > q.len) { q.phase = 3; q.t = 0 } return }
+    if (q.phase === 2) { const br = care && care.phase === 1 ? care.d : null; C.pose = br === C ? 'lie' : 'sleep'; if (q.t > 3.5) A_.pose = br === A_ ? 'lie' : 'sleep'; if (q.t > q.len && !(care && (care.d === A_ || care.d === C))) { q.phase = 3; q.t = 0 } return }          // whoever is being brushed lifts its head
     A_.pose = q.t < 2.8 ? 'lie' : q.t < 3.5 ? 'kneel' : null; C.pose = q.t < 1.4 ? 'sleep' : q.t < 3.9 ? 'lie' : q.t < 4.5 ? 'kneel' : null; if (q.t > 4.7) endNap();
   }
   /* The nursery. A mother and her calf are nearly always to be seen lying together, the calf tucked against her side: when one pair gets up, another pair lies down a little later.
@@ -1625,8 +1675,9 @@ const stable = (() => {
   function zoomOne(d) { if (!d.parent || d.zoom > 0 || d.gift || d.state === 'gone' || d.pose) return false; d.zoom = rnd(7, 10); d.zt = 0; d.sp0 = d.sp; d.sp = rnd(3.5, 4.3); zoomTo(d); return true }
   function zoomies() { const cs = deer.filter(d => d.parent && d.state !== 'gone' && !(d.zoom > 0) && !d.gift && !d.pose && !d.nz && !(nap && nap.C === d)); if (!cs.length) return false; for (const d of cs) { d.zoom = rnd(12, 16); d.zt = 0; d.sp0 = d.sp; d.sp = rnd(3.5, 4.3); zoomTo(d) } snd.jingle(3, .025); return true }
   let rdy = false, ld = null;
+  function loadCare() { for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop']) if (!A[k]) loadImg(k + SFX + '.webp?k=1&').then(im => { A[k] = im }).catch(() => {}) }
   function load() {
-    if (ld) return ld; const keys = Object.keys(FILES2);
+    if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
       const cut = img => { const c = mk(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(B.mask, 0, 0, img.width, img.height); return c };
       B.plateN = cut(B.night); B.plateD = cut(B.day); bakeDusk(B.plateD, B.plateN); ctx.elves = A.elves; ctx.EW = A.elves.width / 48; ctx.EH = A.elves.height / 58; ctx.halo = B.halo;
@@ -1734,16 +1785,16 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
-      if (i >= nh) { d.parent = deer[i - nh]; d.sc = .56; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
+      if (i >= nh) { d.parent = deer[i - nh]; d.sc = .6; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
       else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
       deer.push(d) }
     for (const r of runs) r.on = false; nextRun = T + rnd(12, 25);
   }
-  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
   const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
   const SPK = N2.sparkle || [];
@@ -1769,6 +1820,7 @@ const stable = (() => {
     for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) }
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
     for (const p of props2) { P2(p.x, p.y, 0, p.P); acts2.push(p) }
+    for (const d of jumpers) { P2(d.x, d.y, JSZ + d.z, d.P); acts2.push(d) } for (const b of jbars) { P2(b.x, b.y, JSZ, b.P); acts2.push(b) } if (coach) { P2(coach.x, coach.y, JSZ, coach.P); acts2.push(coach) }
     for (const p of gifts) { const sl = p.t0 === undefined ? 1 : smooth(clamp((T - p.t0) / .45, 0, 1)); if (sl >= 1) P2(p.x, p.y, 0, p.P); else P2(lerp(p.x0, p.x, sl), lerp(p.y0, p.y, sl), 0, p.P); acts2.push(p) }
     for (const e of sleds) if (e.ph !== 'wait') { P2(e.x, e.y, e.z, e.P); if (e.ph === 'up') P2(e.S.x, e.S.y, e.S.z, e.S.P); acts2.push(e) }
     for (const p of hillS) { P2(p.x, p.y, p.z, p.P); acts2.push(p) }
@@ -1779,7 +1831,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -1821,6 +1873,8 @@ const FOCUS = { '0': {
     sledrace: { z: 2.2, hold: 40, when: () => stable.sleds.some(e => e.ph === 'down' && e.s > 7), at: () => { const L = stable.sleds.filter(e => e.ph === 'down' || e.ph === 'stop'); return L.length ? cenP(L) : null } },
     feed: { z: 1.5, hold: 14, when: () => stable.feed && stable.feed.phase === 1, at: () => stable.feed ? cenP([stable.feed.e]) : null },
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
+    school: { z: 2.0, hold: 20, when: () => true, at: () => [(stable.jumpers[0].P.x + stable.jumpers[1].P.x + stable.jumpers[2].P.x) / 3, (stable.jumpers[0].P.y + stable.jumpers[1].P.y + stable.jumpers[2].P.y) / 3 - 20] },
+    brush: { z: 2.4, hold: 16, when: () => stable.care && stable.care.phase === 1, at: () => stable.care ? cenP([stable.care.e, stable.care.d]) : null },
     nuzzle: { z: 2.3, hold: 10, when: () => stable.nuz && stable.nuz.phase === 1, at: () => stable.nuz ? cenP([stable.nuz.A, stable.nuz.C]) : null },
     fire: { z: 1.7, hold: 12, when: () => !!stable.camp.there(), at: () => { const w = stable.camp.there(); return w ? cenP(w) : null } },
     play: { z: 1.6, hold: 16, when: () => stable.splay.now && stable.splay.now.phase === 1, at: () => stable.splay.now && stable.splay.now.phase === 1 ? cenP(stable.splay.now.who) : null },
