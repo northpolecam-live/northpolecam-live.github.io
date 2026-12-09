@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <style>
 #app{position:relative;height:100%;overflow:hidden;background:#020716}
 #view{position:absolute;inset:0;overflow:hidden}
-#c{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:#050d24}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:#050d24;touch-action:none;-webkit-user-select:none;user-select:none}
 #top{position:absolute;z-index:2;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
   padding:clamp(8px,1.8vw,22px) clamp(16px,2.4vw,30px);font-family:var(--hud);font-size:clamp(10px,1.3vw,19px);letter-spacing:.07em;
   text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7);pointer-events:none;line-height:1.5}

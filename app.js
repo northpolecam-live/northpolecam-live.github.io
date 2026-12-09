@@ -1752,7 +1752,6 @@ function tapAt(cx, cy) {
   if (best.state === 'walk') { best.sp = 0; best.state = 'idle' } best.t = Math.max(best.state === 'idle' ? 3.2 : 0, 3.2); best.wave = true; best.talk = false; best.face = toCam; return 'elf';
 }
 function stepTurn(dt) { for (let i = turning.length - 1; i >= 0; i--) { const [a, h, until] = turning[i]; if (T > until || a.state !== 'idle') { turning.splice(i, 1); continue } const d = Math.atan2(Math.sin(h - a.h), Math.cos(h - a.h)); a.h += clamp(d, -2.4 * dt, 2.4 * dt) } }
-cv.addEventListener('pointerdown', ev => { if (ev.isPrimary !== false) tapAt(ev.clientX, ev.clientY) });
 /* ---------- the camera operator: when something is going on, the camera pushes in on it, follows it, holds, and pulls back to the whole view.
    One close-up at a time, none across a camera change, and the whole view comes back for a while between two of them. ?nozoom switches it off. ---------- */
 const NOZOOM = /[?&]nozoom\b/.test(location.search), CAMV = { z: 1, x: BW / 2, y: BH / 2, tx: 0, ty: 0, shot: null, cue: null, seenSanta: null, n: 0, else_: 0, mark: { x: 0, y: 0, a: 0, live: false } };
@@ -1780,20 +1779,52 @@ const FOCUS = { '0': {
    beside Music and Full screen glows: a tap on it takes the camera in on that spot. It stays in while the happening lasts and comes back a few seconds after it ends,
    or at once when Zoom out is pressed. With nothing marked, the button goes in on the middle of the square or the paddock. */
 function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const f = FOCUS[id] && FOCUS[id][k], s = CAMV.shot; if (f) CAMV.cue = { f, t0: T, live: false };
-  else if (s && s.out < 0 && (daily || !QUIET.has(k))) CAMV.else_ = T + 9 }          /* something is starting elsewhere while the camera is close: the Zoom out button glows for a while */
-function camReset() { const c = CAMV; c.shot = null; c.cue = null; c.z = 1; c.tx = c.ty = 0; c.else_ = 0; c.mark.live = false; c.mark.a = 0; zoomBtn() }
+  else if (((s && s.out < 0) || CAMV.man) && (daily || !QUIET.has(k))) CAMV.else_ = T + 9 }          /* something is starting elsewhere while the camera is close: the Zoom out button glows for a while */
+function camReset() { const c = CAMV; c.shot = null; c.cue = null; c.man = false; c.goal = null; c.z = 1; c.tx = c.ty = 0; c.else_ = 0; c.mark.live = false; c.mark.a = 0; zoomBtn() }
 const FOCUS_D = [{ z: 1.6, hold: 75, when: () => true, at: () => [960, 800] }, { z: 1.6, hold: 75, when: () => true, at: () => [960, 760] }], zb = $('zoom'), zw = $('zwrap'); let zbKey = '';
-function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0), hot = !NOZOOM && state === 'live' && (inn ? T < (c.else_ || 0) : c.mark.live), key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
+function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0) || (!c.shot && !!c.man && !(c.goal && c.goal.z <= 1)), hot = !NOZOOM && state === 'live' && (inn ? T < (c.else_ || 0) : c.mark.live), key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
   zb.textContent = inn ? 'Zoom out' : 'Zoom in'; zb.setAttribute('aria-pressed', String(inn)); zb.classList.toggle('hot', hot); zw.classList.toggle('hot', hot); zw.classList.toggle('in', inn); zb.hidden = NOZOOM }          /* the button stays in view while the camera is close, so there is always a way back out */
-function zoomIn() { const c = CAMV; if (NOZOOM || c.shot || switching || state !== 'live') return false; const live = c.mark.live && c.cue, f = live ? c.cue.f : FOCUS_D[cur] || FOCUS_D[0]; let p = null; try { p = f.at() } catch (e) {} if (!p) return false;
+function zoomIn() { const c = CAMV; if (NOZOOM || c.shot || c.man || c.goal || switching || state !== 'live') return false; const live = c.mark.live && c.cue, f = live ? c.cue.f : FOCUS_D[cur] || FOCUS_D[0]; let p = null; try { p = f.at() } catch (e) {} if (!p) return false;
   c.x = p[0]; c.y = p[1]; c.shot = { f, t: 0, out: -1, lost: -1 }; if (live) c.cue = null; c.mark.live = false; c.else_ = 0; c.n++; snd.chime(PENT[4] * 2, 0, .35, .03); zoomBtn(); return true }
 function zoomOut() { const s = CAMV.shot; if (s && s.out < 0) { s.out = s.t; zoomBtn() } }
+/* Zoom anywhere, by hand: pinch on a touch screen, the scroll wheel or a trackpad pinch on a computer, a double tap (or double click) to go in on that spot
+   and again to come back, a drag to move around while close, and + - 0 and the arrow keys on a keyboard. It stays where it is put until it is brought back out
+   (the camera still never moves by itself), and a camera change starts from the whole view again. A plain tap still makes the sparkle and the wave. */
+const ZMAX = 3, zoomOK = () => !NOZOOM && state === 'live' && !switching;
+function toBase(cx, cy) { const r = cv.getBoundingClientRect(), s = Math.max(r.width / BW, r.height / BH) || 1; return [(cx - r.left - (r.width - BW * s) / 2) / s, (cy - r.top - (r.height - BH * s) / 2) / s, s] }
+const worldAt = (bx, by) => [(bx - CAMV.tx) / CAMV.z, (by - CAMV.ty) / CAMV.z];
+function manStart() { const c = CAMV; c.goal = null; if (c.shot) { c.shot = null; if (c.z > 1.001) { c.x = (BW / 2 - c.tx) / c.z; c.y = (BH / 2 - c.ty) / c.z } } if (!(c.z > 1.001)) { c.z = 1; c.tx = c.ty = 0; c.x = BW / 2; c.y = BH / 2 } c.else_ = 0 }
+function manSet(z, bx, by, wx, wy) { const c = CAMV; z = clamp(z, 1, ZMAX); const tx = clamp(bx - wx * z, BW - BW * z, 0), ty = clamp(by - wy * z, BH - BH * z, 0);          /* world point (wx, wy) goes under screen point (bx, by) */
+  c.shot = null; c.z = z; c.tx = tx; c.ty = ty; c.x = (BW / 2 - tx) / z; c.y = (BH / 2 - ty) / z; c.man = z > 1.001; if (!c.man) { c.z = 1; c.tx = c.ty = 0; c.goal = null } zoomBtn() }
+function manOut() { const c = CAMV; if (!c.man) return; c.goal = { z: 1, bx: BW / 2, by: BH / 2, wx: c.x, wy: c.y }; zoomBtn() }
+function stepGoal(dt) { const c = CAMV, q = c.goal; if (!q) return; let z = c.z + (q.z - c.z) * Math.min(1, dt * 4.5); if (Math.abs(z - q.z) < .012) z = q.z; manSet(z, q.bx, q.by, q.wx, q.wy); if (z === q.z) c.goal = null }
+function dblZoom(cx, cy) { const c = CAMV, b = toBase(cx, cy); manStart(); const w = worldAt(b[0], b[1]); c.goal = c.z > 1.45 ? { z: 1, bx: b[0], by: b[1], wx: w[0], wy: w[1] } : { z: 2.2, bx: b[0], by: b[1], wx: w[0], wy: w[1] }; snd.chime(PENT[4] * 2, 0, .3, .025) }
+const ptr = new Map(); let pz = null, tap0 = null, lastTap = null;
+function pinchInit() { pz = null; if (ptr.size < 2 || !zoomOK()) return; const [a, b] = [...ptr.values()], m = toBase((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); manStart(); pz = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: CAMV.z, w: worldAt(m[0], m[1]) } }
+cv.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && ev.button !== 0) return; ptr.set(ev.pointerId, [ev.clientX, ev.clientY]); try { cv.setPointerCapture(ev.pointerId) } catch (e) {}
+  if (ptr.size === 1) tap0 = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: performance.now(), moved: false }; else { if (tap0) tap0.moved = true; pinchInit() } });
+cv.addEventListener('pointermove', ev => { const p = ptr.get(ev.pointerId); if (!p) return; const dx = ev.clientX - p[0], dy = ev.clientY - p[1]; p[0] = ev.clientX; p[1] = ev.clientY;
+  if (ptr.size >= 2) { if (!pz) return; const [a, b] = [...ptr.values()], m = toBase((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); manSet(pz.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pz.d, m[0], m[1], pz.w[0], pz.w[1]); return }
+  if (!tap0 || tap0.id !== ev.pointerId) return; if (!tap0.moved && Math.hypot(ev.clientX - tap0.x, ev.clientY - tap0.y) > 9) tap0.moved = true;
+  if (tap0.moved && CAMV.z > 1.001 && zoomOK()) { const c = CAMV, s = toBase(0, 0)[2]; manStart(); manSet(c.z, BW / 2 + dx / s, BH / 2 + dy / s, c.x, c.y) } });
+function ptrUp(ev, cancel) { const had = ptr.delete(ev.pointerId); if (ptr.size < 2) pz = null; const t = tap0;
+  if (ptr.size === 1) { const [id, p] = [...ptr.entries()][0]; tap0 = { id, x: p[0], y: p[1], t: 0, moved: true }; return }          /* the finger left on the glass goes on as a drag, never a tap */
+  tap0 = null; if (!had || cancel || !t || t.id !== ev.pointerId || t.moved || performance.now() - t.t > 600) return; const tn = performance.now();
+  if (lastTap && tn - lastTap.t < 330 && Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) < 44 && zoomOK()) { lastTap = null; dblZoom(ev.clientX, ev.clientY); return }
+  lastTap = { t: tn, x: ev.clientX, y: ev.clientY }; if (ev.isPrimary !== false) tapAt(ev.clientX, ev.clientY) }
+cv.addEventListener('pointerup', ev => ptrUp(ev, false)); cv.addEventListener('pointercancel', ev => ptrUp(ev, true));
+cv.addEventListener('wheel', ev => { if (!zoomOK()) return; ev.preventDefault(); const c = CAMV, b = toBase(ev.clientX, ev.clientY); manStart(); const w = worldAt(b[0], b[1]);
+  manSet(c.z * Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? .05 : ev.ctrlKey ? .012 : .0016)), b[0], b[1], w[0], w[1]) }, { passive: false });
+['gesturestart', 'gesturechange'].forEach(k => document.addEventListener(k, ev => ev.preventDefault(), { passive: false }));          /* iPad: the page itself must not be pinched */
+window.addEventListener('keydown', ev => { if (!zoomOK() || ev.ctrlKey || ev.metaKey || ev.altKey) return; const c = CAMV, k = ev.key, st = 90 / c.z;
+  if (k === '+' || k === '=') { manStart(); manSet(c.z * 1.25, BW / 2, BH / 2, c.x, c.y) } else if (k === '-' || k === '_') { if (c.z <= 1.001) return; manStart(); manSet(c.z / 1.25, BW / 2, BH / 2, c.x, c.y) }
+  else if (k === '0') manOut(); else if (k.indexOf('Arrow') === 0 && c.z > 1.001) { manStart(); manSet(c.z, BW / 2, BH / 2, c.x + (k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0), c.y + (k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0)) } else return; ev.preventDefault() });
 function stepCam(dt) {
   const c = CAMV, m = c.mark, s = c.shot;
   if (!NOZOOM && cur === 0 && santa && c.seenSanta !== santa && !c.cue && !s) { c.seenSanta = santa; c.cue = { f: FOCUS_V, t0: T, live: false } }
   const q = c.cue; let mp = null; if (q && !s && !switching) { try { if (q.f.when()) mp = q.f.at() } catch (e) {} if (mp) q.live = true; else if (q.live || T - q.t0 > 60) c.cue = null }          // a mark shows only while its happening can be seen
   m.live = !!mp; if (mp) { if (m.a < .05) { m.x = mp[0]; m.y = mp[1] } else { const k = Math.min(1, dt * 3); m.x += (mp[0] - m.x) * k; m.y += (mp[1] - m.y) * k } }
-  if (!s) { c.z = 1; zoomBtn(); return }
+  if (!s) { if (c.goal) stepGoal(dt); else if (!c.man) c.z = 1; zoomBtn(); return }
   s.t += dt; let p = null; try { p = s.f.at() } catch (e) {} const IN = 2.4, OUT = 2.6;
   if (p) { s.lost = -1; if (s.out < 0) { const k = Math.min(1, dt * 1.4); c.x += (p[0] - c.x) * k; c.y += (p[1] - c.y) * k } } else if (s.lost < 0) s.lost = s.t;
   if (s.out < 0 && ((s.lost >= 0 && s.t - s.lost > 5) || s.t > IN + Math.max(s.f.hold, 75))) s.out = s.t;
@@ -1957,7 +1988,7 @@ document.addEventListener('click', ev => { if (stayOn && state !== 'standby') { 
 $('snd').addEventListener('click', () => { snd.init(); snd.set(!snd.on); $('snd').textContent = snd.on ? 'Music on' : 'Music off'; $('snd').setAttribute('aria-pressed', String(!snd.on)) });
 const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); p && p.catch && p.catch(() => {}) } } catch (e) {} };
 for (let i = 0; i < 2; i++) { const b = $('cam' + (i + 1)); if (b) b.addEventListener('click', () => setCam(i)) }
-if (zb) zb.addEventListener('click', () => { if (CAMV.shot) zoomOut(); else zoomIn() });
+if (zb) zb.addEventListener('click', () => { if (CAMV.shot) zoomOut(); else if (CAMV.man) manOut(); else zoomIn() });
 $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $('fs').hidden = true;
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
