@@ -126,8 +126,8 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=2&';          // raise it when the town's base pictures change (Dec 8: the street lamp in front of the toy workbench was taken out), so saved copies are replaced
-const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png', halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
+const BV = '?b=3&';          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
 async function loadImg(src0, raw) {
@@ -455,7 +455,8 @@ const HLK = ['starpole', 'minitree', 'lightarch', 'canes', 'snowfamily', 'minitr
 const DGLOW = { minitree: 1, starpole: 1, lanternrow: 1, lightarch: 1, lantern: 1, canes: .45, wreathstand: .6 };
 const xday = d => { const m = d.getMonth(), q = d.getDate(); return m === 11 ? q : m === 0 && q <= 6 ? 31 : 0 };          // the December date; the first days of January still show everything
 let XD = xday(now()); const NPXD = window.NPX || {}, xseen = {};
-if (NPXD.townSpots && NPXD.townSpots[34]) NPXD.townSpots[34] = [-76, 84, 8.71];          // the Dec 24 hill decoration moves over: the merry-go-round now stands where it was to go
+if (NPXD.townSpots && NPXD.townSpots[34]) NPXD.townSpots[34] = [-76, 84, 8.71];
+if (NPXD.townSpots && NPXD.townSpots.length > 32) { NPXD.townSpots[24] = [-8.83, 111.82, 8.13]; NPXD.townSpots[30] = [8.02, 104.99, 6.37]; NPXD.townSpots[32] = [-12.81, 108.91, 8.13] }          // three hill decorations (Dec 19, 22, 23) step out from behind the countdown tower, to open snow beside the trail          // the Dec 24 hill decoration moves over: the merry-go-round now stands where it was to go
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 /* the added lights of one camera: [x, y, colour, size, day, group], in day order. The lit ones are kept on a picture of their own, so drawing them costs one picture and a few twinkles. */
 function XLights(rows) {
@@ -892,7 +893,7 @@ function drawTownFx(n, dt) {
   const cs = carol.there(); if (cs && n > .3) for (const e of cs) { if (!e.P.s) continue; const r = e.P.s * .62; g.globalAlpha = (.3 + .08 * Math.sin(T * 7 + e.seed * 5)) * Math.min(1, n * 1.3); g.drawImage(warm, e.P.x - r, e.P.y - e.P.s * .7 - r, 2 * r, 2 * r) }
   /* the clock tower strikes: the face warms a little with each bell, and nothing else (no rings of light, no sparks) */
   if (chimeT >= 0) { const c = NP.clocks[0], ox = c[0][0], oy = c[0][1], ul = Math.hypot(c[2][0] - ox, c[2][1] - oy), ph = (chimeT % 1.5) / 1.5,
-    gl = chimeT < 6 ? .35 + .65 * Math.pow(1 - ph, 2) : Math.max(0, 1 - (chimeT - 6) / 2.2) * .35, r = ul * 2.4; g.globalAlpha = .4 * gl * Math.min(1, .35 + n); g.drawImage(warm, ox - r, oy - r, 2 * r, 2 * r) }
+    gl = chimeT < 6 ? .35 + .65 * Math.pow(1 - ph, 2) : Math.max(0, 1 - (chimeT - 6) / 2.2) * .35, r = ul * 6.4; g.globalAlpha = .34 * gl * Math.min(1, .35 + n); g.drawImage(warm, ox - r, oy - r, 2 * r, 2 * r) }
   for (let j = csparks.length - 1; j >= 0; j--) { const p = csparks[j]; p[4] += dt; if (p[4] > p[5]) { csparks.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; p[3] += 26 * dt; const a = 1 - p[4] / p[5]; g.globalAlpha = a * (.5 + .5 * Math.sin(p[4] * 30 + j)); g.drawImage(glint[p[6]], p[0] - 5, p[1] - 5, 10, 10) }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
@@ -1350,11 +1351,34 @@ function drawSnow(n, t, dt) {
     g.globalAlpha = Math.min(1, f.a * amt * (1 - .3 * day) * (1 + gustE * 1.1)); const fw = f.s * big * (1 + gustE * 3.2); g.drawImage(flake, f.x - fw / 2, f.y - f.s * big / 2, fw, f.s * big); if (gustE > .15) g.drawImage(flake, (f.x + 960) % BW - fw / 2, (f.y + 380) % BH - f.s * big / 2, fw, f.s * big) }
   g.globalAlpha = 1;
 }
-function drawClock(d) {
-  for (const c of NP.clocks) { const ox = c[0][0], oy = c[0][1], rx = c[1][0] - ox, ry = c[1][1] - oy, ux = c[2][0] - ox, uy = c[2][1] - oy, m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
-    g.strokeStyle = '#2b1a12'; g.lineCap = 'round';
-    for (const [ang, len, wd] of [[h / 12 * TAU, .9, 2.6], [m / 60 * TAU, 1.35, 1.8]]) { const s = Math.sin(ang) * len, k = Math.cos(ang) * len; g.lineWidth = wd; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + rx * s + ux * k, oy + ry * s + uy * k); g.stroke() }
-    g.fillStyle = '#c9972e'; g.beginPath(); g.arc(ox, oy, 2, 0, TAU); g.fill() }
+/* The clock tower is the countdown to Christmas. Its big dial shows the sleeps left as a gold number (a gold star on Christmas Day): one small picture per number,
+   made with the tower itself, laid on the empty blue dial. Round the rim sit 24 hour gems: all of them glow at midnight and they go out one by one, clockwise from the top,
+   as the day's hours pass. At midnight the number changes with a ring of the bells and a shower of sparks. A soft light breathes over the number, the star on the spire
+   twinkles and lets a little stardust fall. Everything the page adds here is light; the tower, the dial, the numbers and the star are part of the picture. */
+const CDB = { box: [638.25, 333.75, 797.25, 491.25], c: [718.95, 413.12], rx: [732.22, 412.85], uy: [718.48, 399.92], star: [697.3, 77.41], gems: [[724.74, 353.5], [740.06, 357.49], [753.81, 365.22], [765.08, 376.13], [773.14, 389.44], [777.5, 404.25], [777.91, 419.56], [774.37, 434.4], [767.12, 447.79], [756.64, 458.88], [743.59, 466.93], [728.8, 471.4], [713.24, 471.94], [697.93, 468.5], [683.92, 461.24], [672.19, 450.62], [663.58, 437.32], [658.72, 422.24], [658.03, 406.46], [661.54, 391.07], [669.05, 377.2], [680.01, 365.83], [693.62, 357.78], [708.89, 353.58]] }, cdDust = []; let cdS = null, cdShown = -2, cdPrev = -1, cdFlip = -1, cdDustT = 0;
+async function cdLoad() { if (cdS) return; try { const CV = '?c=1&', [n, d] = await Promise.all([loadImg('cd_n' + SFX + '.webp' + CV), loadImg('cd_d' + SFX + '.webp' + CV)]); cdS = { n, d } } catch (e) { cdS = null } }          /* if the numbers do not arrive, the dial stays empty and the gems still count the hours */
+function cdNow() { const d = daysToXmas(), fr = d - Math.floor(d); return { s: d > 24 ? -1 : Math.max(0, Math.ceil(d)), hrs: d <= 0 || d > 24 ? 24 : (fr > 0 ? fr * 24 : 24) } }
+function cdCell(v, a, n) { if (!cdS || v < 0 || v > 24 || a <= .01) return; const b = CDB.box, cw = cdS.n.width / 5, ch = cdS.n.height / 5, sx = (v % 5) * cw, sy = Math.floor(v / 5) * ch;
+  g.globalAlpha = a; g.drawImage(cdS.n, sx, sy, cw, ch, b[0], b[1], b[2] - b[0], b[3] - b[1]); if (n < .98) { g.globalAlpha = a * (1 - n); g.drawImage(cdS.d, sx, sy, cw, ch, b[0], b[1], b[2] - b[0], b[3] - b[1]) } g.globalAlpha = 1 }
+function drawCountdown(n, t, dt) {
+  if (!CDB.gems.length) return; const q = cdNow(), cx = CDB.c[0], cy = CDB.c[1], ul = Math.hypot(CDB.uy[0] - cx, CDB.uy[1] - cy), nl = .45 + .55 * n;
+  if (cdShown === -2) cdShown = q.s; else if (q.s !== cdShown && cdFlip < 0) { cdPrev = cdShown; cdShown = q.s; cdFlip = 0; if (state === 'live') { clockChime(); for (let i = 0; i < 46; i++) { const a = R() * TAU, v = rnd(26, 90); csparks.push([cx + Math.cos(a) * ul * 3.6, cy + Math.sin(a) * ul * 3.6, Math.cos(a) * v, Math.sin(a) * v - 20, 0, rnd(1, 2.4), R() < .5 ? 2 : 0]) } } }
+  let u = 1; if (cdFlip >= 0) { cdFlip += dt; u = smooth(Math.min(1, cdFlip / 2.6)); if (cdFlip >= 2.6) cdFlip = -1 }
+  if (u < 1) cdCell(cdPrev, 1 - u, n); cdCell(cdShown, u, n);
+  g.globalCompositeOperation = 'lighter';
+  /* the number's own light on the dial, breathing slowly; brighter for a moment when the number changes */
+  const br = (.1 + .035 * Math.sin(t * .8)) * nl + (cdFlip >= 0 ? .3 * Math.sin(Math.PI * Math.min(1, cdFlip / 2.6)) : 0), rr = ul * 4.3; g.globalAlpha = br; g.drawImage(warm, cx - rr, cy - rr, 2 * rr, 2 * rr);
+  /* the hour gems */
+  const passed = 24 - q.hrs, gr = ul * .62;
+  for (let i = 0; i < 24; i++) { const L = cdFlip >= 0 ? 1 : clamp(i + 1 - passed, 0, 1); if (L <= .01) continue; const p = CDB.gems[i], tw = L < 1 ? .55 + .45 * Math.sin(t * 2.2) : .86 + .14 * Math.sin(t * 1.7 + i * 1.3);
+    g.globalAlpha = .8 * L * tw * nl; g.drawImage(warm, p[0] - gr * 2.2, p[1] - gr * 2.2, gr * 4.4, gr * 4.4); g.globalAlpha = .7 * L * tw * nl; g.drawImage(glint[2], p[0] - gr, p[1] - gr, gr * 2, gr * 2) }
+  /* the star on the spire and its stardust */
+  const sx = CDB.star[0], sy = CDB.star[1], stw = .6 + .25 * Math.sin(t * 1.9) + .15 * Math.sin(t * 5.3 + 1), sr = ul * 3.1; g.globalAlpha = .5 * stw * nl; g.drawImage(warm, sx - sr, sy - sr, 2 * sr, 2 * sr);
+  g.globalAlpha = .55 * stw * nl; g.drawImage(glint[2], sx - sr * .5, sy - sr * .5, sr, sr);
+  cdDustT -= dt; if (cdDustT <= 0 && cdDust.length < 26) { cdDustT = rnd(.25, .7); cdDust.push([sx + rnd(-ul, ul), sy + rnd(-ul * .6, ul * .8), rnd(-5, 5), rnd(3, 9), 0, rnd(3.2, 6), R() * TAU]) }
+  for (let j = cdDust.length - 1; j >= 0; j--) { const p = cdDust[j]; p[4] += dt; if (p[4] > p[5]) { cdDust.splice(j, 1); continue } p[0] += (p[2] + wind * 5) * dt; p[1] += p[3] * dt; const a = Math.sin(Math.PI * p[4] / p[5]) * (.45 + .55 * Math.abs(Math.sin(p[4] * 4 + p[6])));
+    g.globalAlpha = a * .8 * nl; g.drawImage(glint[2], p[0] - 3, p[1] - 3, 6, 6) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 
 /* ---------- the river: brighter water with ripples that drift downstream ---------- */
@@ -1448,7 +1472,7 @@ function townRender(dt) {
   else { g.drawImage(A.plateN, 0, 0, BW, BH); if (tree.L < .99) { g.globalAlpha = 1 - tree.L; g.drawImage(A.treeOff, tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1]) }
     if (dayA > .02) { g.globalAlpha = dayA; g.drawImage(A.plateD, 0, 0, BW, BH) } }
   g.globalAlpha = 1;
-  drawWater(n, t); drawRiver(n); drawWheel(n); drawSleigh(n); drawCarousel(n, t); drawClock(d);
+  drawWater(n, t); drawRiver(n); drawWheel(n); drawSleigh(n); drawCarousel(n, t); drawCountdown(n, t, dt);
   drawPrints(n); drawHouseDeco(n, t); drawActors(n); if (ALT) drawAlt(n, t, true); life(acts, dt); drawBreaths(dt, n); tplay.draw(n); drawTownFx(n, dt); drawGlitter(dt); drawSmoke(n, t, NP.chims); drawLights(n, t); xlT.draw(n, t); decorGlow([tprops, hillT], n, t); tconvoy.glow(n); drawWave([[BU, BU.length], xlT.span], NP.star[0], NP.star[1]); sparkle(NP.sparkle, n, t); drawFly(n, dt); drawSnow(n, t, dt);
   drawVig(n);
 }
@@ -1913,7 +1937,7 @@ function daysToXmas() { const n = now(), y = n.getFullYear(); let x = new Date(y
 function buildTicker() {
   const d = daysToXmas(), sleeps = Math.max(0, Math.ceil(d)), pct = Math.round((sleighShown() + 1) * 10);
   let base = d <= 0 ? ['Merry Christmas from the North Pole', 'Sleigh is home safe', 'Reindeer are having a long nap', 'Cocoa for everyone']
-    : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
+    : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'The big clock on the tower is counting the sleeps', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
   if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
   if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
@@ -1953,7 +1977,7 @@ function connect(auto) { if (auto === true) gcEvent('auto-connect', 'Opened alre
   if (santaDays(now()) && !santaSheet) loadImg('santa' + SFX + '.webp').then(i => { santaSheet = i }).catch(() => {}); goBtn.hidden = true; $('dial').hidden = false;
   const txt = $('dial-text'), bar = $('dial-bar'), steps = ['Finding the satellite…', 'Pointing at the North Pole…', 'Signal locked']; bar.style.width = '0'; const t0 = performance.now();
   steps.slice(0, 2).forEach((s, i) => setTimeout(() => { if (state !== 'connecting') return; txt.textContent = s; bar.style.width = ((i + 1) / 3 * 100) + '%'; snd.chime(PENT[2 + i * 2], 0, .5, .06) }, i * 850 + 30));
-  loadAll().then(altLoad).then(fwLoad).then(hcLoad).then(() => { mvLoad(); setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
+  loadAll().then(altLoad).then(fwLoad).then(hcLoad).then(cdLoad).then(() => { mvLoad(); setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
     .catch(() => { state = 'standby'; txt.textContent = 'The signal dropped. Tap to try again.'; goBtn.textContent = 'Tap to connect'; goBtn.hidden = false });
 }
 function goLive() {
@@ -1993,7 +2017,7 @@ $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $(
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
 touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(true); if (hint) hint.hidden = false } }).catch(() => {});
-window.__np = { get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
+window.__np = { get cd() { return { shown: cdShown, prev: cdPrev, flip: cdFlip, ok: !!cdS, dust: cdDust.length } }, CDB, get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
 /* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
 try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
 })();
