@@ -1,31 +1,31 @@
 window.NP_STORY = {
-  "updated": "2026-12-11T05:40-08:00",
+  "updated": "2026-12-11T09:40-08:00",
   "ticker": [
-    "The calves found the carrot crates in the west paddock. Crunch, crunch, crunch!",
-    "Eight reindeer today! The herd is waiting by the gate and in the school yard",
-    "The northern lights have turned gold, and the snow is falling soft and slow",
-    "Flight training is getting busier: two reindeer take off together, again and again",
+    "The calves ate every last carrot, so the elves set up a cocoa stand in the paddock",
+    "The herd is keeping warm by the fire, and a sled is waiting in the east paddock",
+    "The northern lights have turned blue, and the snow is coming down thicker now",
+    "Flight training: two reindeer at a time, up through the arch, again and again",
     "A snow-white reindeer with golden antlers has come to the stables. She needs a name!"
   ],
-  "snow": 1.1,
+  "snow": 1.7,
   "pace": 1.2,
-  "sky": "gold",
+  "sky": "blue",
   "aurora": 1.3,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "gate",
-      "paddock-west",
-      "school-yard"
+      "fire",
+      "paddock-mid",
+      "meadow-west"
     ],
-    "flightEvery": 28,
+    "flightEvery": 26,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "carrots",
-        "at": "paddock-west"
+        "k": "cocoa",
+        "at": "paddock-mid"
       },
       {
         "k": "bellarch",
@@ -36,7 +36,7 @@ window.NP_STORY = {
         "at": "school-yard"
       },
       {
-        "k": "haybales",
+        "k": "sled",
         "at": "paddock-east"
       }
     ]

@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-11 09:40 PT: herd now gathers by the fire, the middle paddock and the west meadow; a cocoa stand in the middle paddock replaced the carrot crates and a sled in the east paddock replaced the hay bales; flight teams of two a little more often; blue northern lights and thicker snow.
 - 2026-12-11 05:40 PT: herd of eight now gathers by the gate, the west paddock and the school yard; carrot crates in the west paddock replaced the snow fort and a lantern in the school yard replaced the little tree; flight teams of two a little more often; gold northern lights and gentle snow.
 - 2026-12-10 22:15 PT: set by hand: a ticker line about the white reindeer with golden antlers (the page shows her by itself); flight teams of two, a little less often.
 - 2026-12-10 21:40 PT: set by hand at Krosbie's request: fewer reindeer (herd 7, calves 3, up to 3 in the square). The rules now keep the herd at 6 to 8.
