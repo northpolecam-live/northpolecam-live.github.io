@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=6&';          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const BV = '?b=7&', STAR_ON = false;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
 const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
@@ -424,14 +424,17 @@ function giveWay(list, ok, dt) {          // a walking reindeer is nudged sidewa
 }
 /* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
 const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
-function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; const cf = !!((d.parent || d.calf) && A.calf && A.calfw && A.calf2), S1 = cf ? A.calf : A.deer, S2 = cf ? A.calf2 : A.deer2, SW = cf ? A.calfw : A.deerw, v = cf ? 0 : d.v, dw = cf ? S1.width / 16 : DW, dh = cf ? S1.height / 12 : DH;          /* a calf has its own pictures (a baby's build, no antlers yet), one coat, laid out like one adult coat */
+function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; const st = !!(d.star && A.star && A.starw && A.star2), cf = !st && !!((d.parent || d.calf) && A.calf && A.calfw && A.calf2), own = cf || st, S1 = cf ? A.calf : st ? A.star : A.deer, S2 = cf ? A.calf2 : st ? A.star2 : A.deer2, SW = cf ? A.calfw : st ? A.starw : A.deerw, v = own ? 0 : d.v, dw = own ? S1.width / 16 : DW, dh = own ? S1.height / 12 : DH;
+  /* the special reindeer: snow white, with golden antlers and hooves, her own full set of pictures. The page adds only light: a soft glow round her after dark and a few gold sparkles where she steps */
+  if (st && d.P && d.P.s > 0 && (d.air || seenAt(X, d.x, d.y, .6))) { const q = d.P.s; g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.1 + .03 * Math.sin(T * 2.3)) * (.35 + .65 * n) * (d.fade === undefined ? 1 : d.fade); g.drawImage(starGlow, d.P.x - q * 2.3, d.P.y - q * 2.9, q * 4.6, q * 3.6); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    if ((d.state === 'walk' || d.air) && tier < 2 && R() < .22) fsp.push([d.P.x + rnd(-.5, .5) * q, d.P.y - rnd(.05, .5) * q, rnd(-7, 7), rnd(-16, -3), 0, rnd(.7, 1.5), R() < .65 ? 2 : 0]) }          /* a calf has its own pictures (a baby's build, no antlers yet), one coat, laid out like one adult coat */
   if (cf && d.ju >= 0 && A.calfj) { const J = A.calfj, jh = J.height / 8, k = dir16(d), ff = clamp(d.ju, 0, .999) * 8, i0 = Math.floor(ff), i1 = Math.min(7, i0 + 1); d.bf = smooth((ff - i0 - .2) / .6); d.bimg = J; d.bx = ((k * 8 + i1) % 16) * dw; d.by = Math.floor((k * 8 + i1) / 16) * jh;          /* the jump: eight pictures from the take-off to the landing */
     blit(J, ((k * 8 + i0) % 16) * dw, Math.floor((k * 8 + i0) / 16) * jh, dw, jh, d, dw / 3.4, .8, d.sc, n, .62); return }
-  if (d.pose && d.state === 'idle' && !d.air && S2) { const idx = v * 80 + POSE2[d.pose] + dir16(d), w = S2.width / 16, h = S2.height / (cf ? 5 : 20), down = d.pose === 'lie' || d.pose === 'sleep';
+  if (d.pose && d.state === 'idle' && !d.air && S2) { const idx = v * 80 + POSE2[d.pose] + dir16(d), w = S2.width / 16, h = S2.height / (own ? 5 : 20), down = d.pose === 'lie' || d.pose === 'sleep';
     blit(S2, (idx % 16) * w, Math.floor(idx / 16) * h, w, h, d, w / 3.4, .8, d.sc * (d.pose === 'sleep' ? 1 + .026 * Math.sin(T * 1.1 + d.x) : 1), n, down ? .8 : .62); return }          // asleep: the flank rises and falls a little with each slow breath
   const k = dir16(d), wk = d.state === 'walk' || d.air, c = d.dist / (DEER_STRIDE * d.sc), f16 = (((c % 1) + 1) % 1) * 16, j0 = Math.floor(f16) % 16, m = j0 >> 1, W = SW, base = v * 192;
   /* sixteen walk pictures a stride: the eight on the main sheet and the eight in-betweens on their own sheet, and each is still mixed a little with the next, plus a little of the body's rise and fall */
-  if (wk && W) { const ia = base + k * 8 + m, ib = v * 128 + k * 8 + m, ic = base + k * 8 + (m + 1) % 8, odd = j0 & 1, i0 = odd ? ib : ia, i1 = odd ? ic : ib; const HW = W.height / (cf ? 8 : 32); d.bf = f16 - Math.floor(f16); d.bimg = odd ? S1 : W; d.bx = (i1 % 16) * dw; d.by = Math.floor(i1 / 16) * (odd ? dh : HW); if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012)
+  if (wk && W) { const ia = base + k * 8 + m, ib = v * 128 + k * 8 + m, ic = base + k * 8 + (m + 1) % 8, odd = j0 & 1, i0 = odd ? ib : ia, i1 = odd ? ic : ib; const HW = W.height / (own ? 8 : 32); d.bf = f16 - Math.floor(f16); d.bimg = odd ? S1 : W; d.bx = (i1 % 16) * dw; d.by = Math.floor(i1 / 16) * (odd ? dh : HW); if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012)
     blit(odd ? W : S1, (i0 % 16) * dw, Math.floor(i0 / 16) * (odd ? HW : dh), dw, dh, d, dw / 3.4, .8, d.sc, n, .62); return }
   const f8 = f16 / 2, i0 = Math.floor(f8) % 8, local = wk ? k * 8 + i0 : (d.graze ? 144 : d.look === 1 ? 160 : d.look === 2 ? 176 : 128) + k, idx = base + local;
   if (wk) { const i1 = base + k * 8 + (i0 + 1) % 8; d.bf = f8 - Math.floor(f8); d.bx = (i1 % 16) * dw; d.by = Math.floor(i1 / 16) * dh; if (!d.air) gaitBody(d, c, facing(d), 1, .012, .012) }
@@ -540,7 +543,7 @@ function landCells() {          // clear ground to either side of the tree that 
 }
 function startVisit(fly, many) {
   const n = many || 1 + Math.floor(R() * STORY.town.visitors), ex = pick(EXITS), o = ex.out, far = o[o.length - 1]; if (!LAND) landCells(); let lc = pick(LAND); for (let k = 0; k < 12 && tplay.near(wx(lc), wy(lc), 9); k++) lc = pick(LAND); const lx = wx(lc), ly = wy(lc), ox = (lx > 0 ? 1 : -1) * rnd(3, 14); visitors.length = 0;
-  for (let i = 0; i < n; i++) { const calf = i > 0 && R() < .45, d = { kind: 'deer', P: {}, G: null, draw: drawDeer, v: calf ? 1 : Math.floor(R() * 4), sc: calf ? .56 : 1, x: far[0], y: far[1], h: 0, sp: calf ? rnd(1.15, 1.5) : rnd(.9, 1.25), state: 'wait', t: i * rnd(2.2, 3.4), dist: R() * 3, air: 0, fade: 1, fly: null, tk: null, graze: false, look: 0, stops: 3 + Math.floor(R() * 5), leaving: false, lead: i ? visitors[0] : null, dur: .1, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+  for (let i = 0; i < n; i++) { const calf = i > 0 && R() < .45, d = { kind: 'deer', P: {}, G: null, draw: drawDeer, star: i === 0 && R() < .5, v: calf ? 1 : Math.floor(R() * 4), sc: calf ? .56 : 1, x: far[0], y: far[1], h: 0, sp: calf ? rnd(1.15, 1.5) : rnd(.9, 1.25), state: 'wait', t: i * rnd(2.2, 3.4), dist: R() * 3, air: 0, fade: 1, fly: null, tk: null, graze: false, look: 0, stops: 3 + Math.floor(R() * 5), leaving: false, lead: i ? visitors[0] : null, dur: .1, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
     if (fly) {          // in over the camera's shoulder and across the river, down to a clear spot in the square (from the north they would have to come through the houses)
       let x1 = lx, y1 = ly; for (let k = 0; i && k < 12; k++) { const x = lx + rnd(-5.5, 5.5), y = ly + rnd(-3.5, 3.5); if (isWalk(x, y) && !visitors.some(q => Math.hypot(q.fly.x1 - x, q.fly.y1 - y) < 2.6) && !tprops.some(q => Math.hypot(q.x - x, q.y - y) < 2.3)) { x1 = x; y1 = y; break } }
       d.fly = { x0: x1 * .45 + ox * .4, y0: Math.max(-45, y1 - 42), x1, y1, u: 0 }; d.x = d.fly.x0; d.y = d.fly.y0; d.h = Math.atan2(y1 - d.y, x1 - d.x); d.air = 34 }
@@ -1720,7 +1723,11 @@ const stable = (() => {
   /* Santa's house stands front left. Now and then two shadows walk past its big lit window: a big man in a hat, and a round woman carrying a tray.
      They are the outlines of real figures filmed from the side (12 steps each way), laid on the warm glass and cut off by the window frame; their feet are below the sill.
      shw: who is walking: [who (0 the man, 1 the woman), direction, metres along the window, pause spot or -1, time left to stand there]. */
-  const SWIN = N2.silwin && N2.silwin[0], SW_M = 2.4, SH_M = 1.42, shw = []; let shS = null, shNext = 1e9;
+  const SWIN = N2.silwin && N2.silwin[0], SW_M = 2.4, SH_M = 1.37, shw = []; let shS = null, shNext = 1e9;
+  /* the big fieldstone chimney of Santa's house smokes properly: a thick plume that climbs, widens and leans with the wind, lit warm at its foot after dark */
+  function santaSmoke(n, t) { const c = N2.schim && N2.schim[0]; if (!c) return; const pm = c[2], img = n > .5 ? puffN : puffD;
+    for (let k = 0; k < 12; k++) { const a = (t * .07 + k / 12) % 1, r = pm * (.55 + 2.9 * a), x = c[0] + pm * ((wind * 4.2 + .6) * a * a + .45 * Math.sin(t * .6 + k * 2.1) * a), y = c[1] - pm * (.2 + 6.4 * a); g.globalAlpha = .82 * (1 - a) * Math.min(1, a * 9); g.drawImage(img, x - r, y - r, 2 * r, 2 * r) }
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.16 + .05 * Math.sin(t * 6.1)) * n; g.drawImage(warm, c[0] - pm * 1.1, c[1] - pm * 1.5, pm * 2.2, pm * 2.2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 }
   function loadShadows() { if (shS || !SWIN) return; loadImg('shadows.webp?s=1&').then(im => { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#2c1408'; x.fillRect(0, 0, c.width, c.height); shS = c }).catch(() => {}) }
   function shadowNow() { if (!SWIN || !shS || shw.length) return false; const d = R() < .5 ? 1 : -1, both = R() < .45, first = R() < .7 ? 0 : 1, go = (who, dir, lag, stop) => shw.push([who, dir, dir > 0 ? -1.0 - lag : SW_M + 1.0 + lag, stop ? rnd(.8, SW_M - .8) : -1, stop ? rnd(2.2, 4.5) : 0]);
     go(first, d, 0, R() < .5); if (both) go(1 - first, R() < .6 ? d : -d, rnd(1.2, 2.2), R() < .4); camCue('1', 'window'); return true }
@@ -1736,7 +1743,7 @@ const stable = (() => {
       const fr = ((Math.floor(Math.abs(w[2]) / 1.15 * 12) % 12) + 12) % 12, row = w[0] * 2 + (w[1] > 0 ? 0 : 1), hgt = 2.75, wid = 1.7;
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
-  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop']) if (!A[k]) loadImg(k + SFX + '.webp?k=1&').then(im => { A[k] = im }).catch(() => {}) }
+  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=1&').then(im => { A[k] = im }).catch(() => {}) }
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
@@ -1849,7 +1856,7 @@ const stable = (() => {
     splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
-    for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+    for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === 0, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
       if (i >= nh) { d.parent = deer[i - nh]; d.sc = .6; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
       else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
       deer.push(d) }
@@ -1889,7 +1896,7 @@ const stable = (() => {
     for (const h of shares.hs) if (!h.hid) { P2(h.x, h.y, 0, h.P); acts2.push(h) }
     for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) }
     acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
-    drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
+    drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
   return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
