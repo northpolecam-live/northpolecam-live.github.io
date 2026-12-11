@@ -1743,7 +1743,7 @@ const stable = (() => {
       const fr = ((Math.floor(Math.abs(w[2]) / 1.15 * 12) % 12) + 12) % 12, row = w[0] * 2 + (w[1] > 0 ? 0 : 1), hgt = 2.75, wid = 1.7;
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
-  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=3&').then(im => { A[k] = im }).catch(() => {}) }
+  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
