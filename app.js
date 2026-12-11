@@ -24,11 +24,11 @@ function easeOff() {          // the picture is not keeping up: first a smaller 
 function setRes(i) { resI = Math.min(2, i); HD = resI < 2; cv.width = RES[resI][0]; cv.height = RES[resI][1]; Q = cv.width / 1920; g.setTransform(Q, 0, 0, Q, 0, 0); g.imageSmoothingQuality = LITE ? 'medium' : 'high' }
 setRes(resI);
 /* ---------- the story file: what is different from one visit to the next (story.js, changed a few times a day) ---------- */
-const STORY = { updated: '', ticker: [], snow: 1, pace: 1, stable: { herd: 7, calves: 2, gather: [], flightEvery: 65, flightTeam: 1, elves: 8, props: [] }, town: { visitors: 2, visitEvery: 60, elves: 11, skaters: 5, play: 1, props: [] } };
+const STORY = { updated: '', ticker: [], snow: 1, pace: 1, sky: 'green', aurora: 1, stable: { herd: 7, calves: 2, gather: [], flightEvery: 65, flightTeam: 1, elves: 8, props: [] }, town: { visitors: 2, visitEvery: 60, elves: 11, skaters: 5, play: 1, props: [] } };
 const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
 function applyStory(s) {
   if (!s || typeof s !== 'object') return false; const st = s.stable || {}, tw = s.town || {}, lst = v => Array.isArray(v) ? v.slice(0, 12) : [];
-  STORY.updated = String(s.updated || ''); STORY.ticker = lst(s.ticker).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().slice(0, 90)); STORY.snow = num(s.snow, .3, 2.2, 1); STORY.pace = num(s.pace, .5, 2, 1);
+  STORY.updated = String(s.updated || ''); STORY.ticker = lst(s.ticker).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().slice(0, 90)); STORY.snow = num(s.snow, .3, 2.2, 1); STORY.pace = num(s.pace, .5, 2, 1); STORY.sky = ['green', 'pink', 'gold', 'blue', 'purple'].includes(s.sky) ? s.sky : 'green'; STORY.aurora = num(s.aurora, .6, 1.6, 1);
   Object.assign(STORY.stable, { herd: Math.round(num(st.herd, 3, 12, 7)), calves: Math.round(num(st.calves, 0, 4, 2)), gather: lst(st.gather), flightEvery: num(st.flightEvery, 20, 600, 65), flightTeam: Math.round(num(st.flightTeam, 1, 3, 1)), elves: Math.round(num(st.elves, 3, 12, 8)), props: lst(st.props) });
   Object.assign(STORY.town, { visitors: Math.round(num(tw.visitors, 0, 4, 2)), visitEvery: num(tw.visitEvery, 20, 900, 60), elves: Math.round(num(tw.elves, 6, 24, 11)), skaters: Math.round(num(tw.skaters, 0, 9, 5)), play: num(tw.play, 0, 3, 1), props: lst(tw.props).slice(0, 2) });
   return true;
@@ -195,12 +195,13 @@ function buildStatic() {
 }
 let auroraT = -1; const AUR0 = R() * 900, auroraBoost = { rainbow: 0 };
 /* five colourings, each from the foot of the curtain to its top: green into violet, ice blue, pink into violet, purple, gold-green into red; green comes round most often */
-const APAL = [[.15, .5, 1, .25, .5, .95], [.05, .2, .75, .35, 1, 1], [1, .55, .35, .2, .7, 1], [.6, .35, .3, .2, 1, .9], [.7, 1, 1, .15, .15, .2]], ASEQ = [0, 1, 0, 2, 3, 0, 4];
+const APAL = [[.15, .5, 1, .25, .5, .95], [.05, .2, .75, .35, 1, 1], [1, .55, .35, .2, .7, 1], [.6, .35, .3, .2, 1, .9], [.7, 1, 1, .15, .15, .2]], ASEQ = [0, 1, 0, 2, 3, 0, 4],
+  ASKY = { green: ASEQ, pink: [2, 3, 2, 1, 2, 3, 2], gold: [4, 0, 4, 2, 4, 0, 4], blue: [1, 3, 1, 0, 1, 3, 1], purple: [3, 2, 3, 1, 3, 2, 3] };          // the story file picks the colour the night's lights keep coming back to
 function aurora(t0) {          // the lights keep changing: how bright, how tall, where they hang, how fast they ripple, and what colour each curtain is
-  if (t0 - auroraT < (tier ? .14 : .066)) return; auroraT = t0; acc.fill(0); const t = t0 + AUR0, rb = auroraBoost.rainbow;
-  const sw = .5 + .5 * Math.sin(t * .047 + 1.8 * Math.sin(t * .019)), swell = .52 + .78 * sw * sw + .12 * Math.sin(t * .113 + 1) + .35 * rb, live = .6 + .9 * sw;
+  if (t0 - auroraT < (tier ? .14 : .066)) return; auroraT = t0; acc.fill(0); const t = t0 + AUR0, rb = auroraBoost.rainbow, SQ = ASKY[STORY.sky] || ASEQ;
+  const sw = .5 + .5 * Math.sin(t * .047 + 1.8 * Math.sin(t * .019)), swell = (.52 + .78 * sw * sw + .12 * Math.sin(t * .113 + 1) + .35 * rb) * STORY.aurora, live = .6 + .9 * sw;
   for (let b = 0; b < 3; b++) { const B = BANDS[b], ph = B[3] + t * .028 * live, hgt = B[1] * (.7 + .55 * (.5 + .5 * Math.sin(t * .037 + b * 2.1))), act = B[5] * (.5 + .5 * (.5 + .5 * Math.sin(t * .031 + b * 2.4 + Math.sin(t * .013)))) * swell * 1.15, drift = .034 * Math.sin(t * .023 + b * 2);
-    let m = rb > .01 ? t * .5 + b * 1.7 : 3.5 + 4 * Math.sin(t * .04 + b * 2.1 + 2.2 * Math.sin(t * .017 + b)); m = ((m % 7) + 7) % 7; const mi = Math.floor(m), mf = smooth((m - mi) * 1.6 - .3), PA = APAL[rb > .01 ? mi % 5 : ASEQ[mi]], PB = APAL[rb > .01 ? (mi + 1) % 5 : ASEQ[(mi + 1) % 7]];
+    let m = rb > .01 ? t * .5 + b * 1.7 : 3.5 + 4 * Math.sin(t * .04 + b * 2.1 + 2.2 * Math.sin(t * .017 + b)); m = ((m % 7) + 7) % 7; const mi = Math.floor(m), mf = smooth((m - mi) * 1.6 - .3), PA = APAL[rb > .01 ? mi % 5 : SQ[mi]], PB = APAL[rb > .01 ? (mi + 1) % 5 : SQ[(mi + 1) % 7]];
     const c = [0, 0, 0, 0, 0, 0]; for (let k = 0; k < 6; k++) c[k] = PA[k] + (PB[k] - PA[k]) * mf;
     for (let x = 0; x < AW; x++) { const xs = x * 5;
       const base = B[0] + drift + B[4] * Math.sin(xs * B[2] + ph) + B[4] * .4 * Math.sin(xs * B[2] * 2.7 + ph * 2 + t * .06);
@@ -1348,10 +1349,10 @@ function drawSmoke(n, t, CH) {
 }
 const flakes = []; for (const [cnt, size, sp, al] of [[230, 2.6, 30, .62], [120, 4.2, 52, .74], [28, 9, 96, .5]]) for (let i = 0; i < cnt; i++) flakes.push({ x: R() * BW, y: R() * BH, s: size * rnd(.7, 1.3), v: sp * rnd(.75, 1.3), a: al * rnd(.6, 1), ph: R() * TAU, k: rnd(.6, 1.8) });
 function drawSnow(n, t, dt) {
-  const sn = STORY.snow, amt = (.62 + .38 * Math.sin(t / 70)) * Math.min(1.45, Math.max(1, sn)), day = 1 - n, big = 1 + Math.max(0, sn - 1) * .3; let fi = 0;
+  const sn = STORY.snow, amt = (.62 + .38 * Math.sin(t / 70)) * Math.min(1.45, Math.max(1, sn)), day = 1 - n, big = 1 + Math.max(0, sn - 1) * .3, more = sn > 1.05 ? Math.min(tier ? 1 : 3, Math.round((sn - 1) * 2.6)) : 0; let fi = 0;          // more: when the story says it snows harder, every flake is joined by one to three more
   if (gustE > .02 && tier < 2) for (let k = 0; k < 14; k++) { const x = ((t * (430 + k * 23) + k * 311) % (BW + 900)) - 700, y = 40 + ((k * 197) % 960) + 26 * Math.sin(t * 1.7 + k); g.globalAlpha = gustE * (.26 + .06 * (k % 3)) * (1 - .2 * day); g.drawImage(flake, x, y, 760, 90 + (k % 4) * 36) }          // veils of blown snow sweeping across
   for (const f0 of flakes) { fi++; if ((sn < 1 && (fi * .618) % 1 > sn + gustE) || (tier > 1 && fi % 3)) continue; const f = f0; f.y += f.v * dt * (1 + gustE * .5); f.x += (wind * 46 + 16 * Math.sin(t * f.k + f.ph) + gustE * 330) * dt * f.v / 44; if (f.y > BH + 8) { f.y = -8; f.x = R() * BW } if (f.x > BW + 8) f.x = -8; else if (f.x < -8) f.x = BW + 8;
-    g.globalAlpha = Math.min(1, f.a * amt * (1 - .3 * day) * (1 + gustE * 1.1)); const fw = f.s * big * (1 + gustE * 3.2); g.drawImage(flake, f.x - fw / 2, f.y - f.s * big / 2, fw, f.s * big); if (gustE > .15) g.drawImage(flake, (f.x + 960) % BW - fw / 2, (f.y + 380) % BH - f.s * big / 2, fw, f.s * big) }
+    g.globalAlpha = Math.min(1, f.a * amt * (1 - .3 * day) * (1 + gustE * 1.1)); const fw = f.s * big * (1 + gustE * 3.2); g.drawImage(flake, f.x - fw / 2, f.y - f.s * big / 2, fw, f.s * big); for (let e = 1; e <= more; e++) g.drawImage(flake, (f.x + 8 + e * 611) % (BW + 16) - 8 - fw / 2, (f.y + 8 + e * 367) % (BH + 16) - 8 - f.s * big / 2, fw, f.s * big); if (gustE > .15) g.drawImage(flake, (f.x + 960) % BW - fw / 2, (f.y + 380) % BH - f.s * big / 2, fw, f.s * big) }
   g.globalAlpha = 1;
 }
 /* The clock tower is the countdown to Christmas. Its big dial shows the whole countdown in gold: the days left as a big number with the word DAYS, and under it the hours, minutes and seconds ticking

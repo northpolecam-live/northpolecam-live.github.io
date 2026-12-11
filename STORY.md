@@ -9,6 +9,8 @@ The file must stay exactly this shape: `window.NP_STORY = { ...JSON... };` with 
 | `updated` | Any new text makes open pages pick the change up | Date and time of the change, always different from last time |
 | `ticker` | Extra news lines in the red strip, shown first | 0 to 6 short lines, at most 90 characters each |
 | `snow` | How hard it snows | 0.3 (a few flakes) to 2.2 (heavy); 1 is normal |
+| `sky` | The colour the northern lights keep coming back to at night. The biggest change she can see at a glance | one of `green` (the usual), `pink`, `gold`, `blue`, `purple` |
+| `aurora` | How bright the northern lights are | 0.6 (faint) to 1.6 (very bright); 1 is normal |
 | `pace` | How often something happens (a parade of parcels, carol singers, the clock striking, a snowball fight, the dinner bell, calves racing about, and so on). The page starts these by itself; this only speeds them up or slows them down | 0.5 (calm) to 2 (busy); 1 is normal, about one every 20 seconds |
 | `stable.herd` | Grown reindeer in the paddock | 3 to 12 |
 | `stable.calves` | Calves that follow a grown reindeer | 0 to 4 |
@@ -36,6 +38,7 @@ Things (`k`): `snowman`, `haybales`, `carrots`, `sled`, `gifts`, `minitree`, `la
 - She loves watching the reindeer fly off from the stables and then finding them in the Town Square, so reindeer must always be visiting the square: keep `town.visitors` at 2 or more and `town.visitEvery` at 90 or less.
 - The Town Square stays uncluttered: 9 to 13 elves, about 5 skaters, usually nothing put down there. Put new things at the stables instead.
 - Do not repeat the arrangement from the last three entries in `story-log.md`.
+- Every change must be noticeable at a glance, not only in the details: on every run change `sky` to a colour that differs from the current one, and move `snow` by at least 0.5 from its current value (above 1.3 it visibly snows harder; 1.8 and up is a real snowfall). Say what the sky and the snow are doing in a ticker line.
 
 ## The log
 
