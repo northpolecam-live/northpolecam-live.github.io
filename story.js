@@ -1,20 +1,20 @@
 window.NP_STORY = {
-  "updated": "2026-12-10T21:10-08:00",
+  "updated": "2026-12-10T21:40-08:00",
   "ticker": [
     "Somebody is home at Santa's house tonight. Watch the big window by the stables!",
     "Fireworks over the North Pole after dark! Watch them light up the snow",
     "Big flight practice tonight! Teams of three reindeer are taking off again and again",
     "It is snowing hard at the North Pole tonight. The elves are catching snowflakes",
     "The northern lights have turned pink and purple tonight. Look up!",
-    "An eleventh reindeer came home to the herd this evening"
+    "Some of the herd have gone up to the high meadow for the night"
   ],
   "snow": 1.9,
   "pace": 1.4,
   "sky": "pink",
   "aurora": 1.4,
   "stable": {
-    "herd": 11,
-    "calves": 4,
+    "herd": 7,
+    "calves": 3,
     "gather": [
       "snowman",
       "paddock-east",
@@ -43,7 +43,7 @@ window.NP_STORY = {
     ]
   },
   "town": {
-    "visitors": 4,
+    "visitors": 3,
     "visitEvery": 28,
     "elves": 11,
     "skaters": 5,

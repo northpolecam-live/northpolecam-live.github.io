@@ -12,8 +12,8 @@ The file must stay exactly this shape: `window.NP_STORY = { ...JSON... };` with 
 | `sky` | The colour the northern lights keep coming back to at night. The biggest change she can see at a glance | one of `green` (the usual), `pink`, `gold`, `blue`, `purple` |
 | `aurora` | How bright the northern lights are | 0.6 (faint) to 1.6 (very bright); 1 is normal |
 | `pace` | How often something happens (a parade of parcels, carol singers, the clock striking, a snowball fight, the dinner bell, calves racing about, and so on). The page starts these by itself; this only speeds them up or slows them down | 0.5 (calm) to 2 (busy); 1 is normal, about one every 20 seconds |
-| `stable.herd` | Grown reindeer in the paddock | 3 to 12 |
-| `stable.calves` | Calves that follow a grown reindeer | 0 to 4 |
+| `stable.herd` | Grown reindeer in the paddock. Keep it small, 6 to 8: she asked for fewer reindeer, so each one is easier to watch | 3 to 12 |
+| `stable.calves` | Calves that follow a grown reindeer. Keep it at 3 | 0 to 4 |
 | `stable.gather` | Where the herd mostly stands | 0 to 3 of: `fire`, `barn-door`, `snowman`, `gate`, `meadow`, `paddock-west`, `paddock-mid`, `paddock-east`, `meadow-west`, `meadow-near`, `school-yard` |
 | `stable.flightEvery` | Seconds between flight-training runs | 20 to 600 |
 | `stable.flightTeam` | Reindeer per training run | 1 to 3 |

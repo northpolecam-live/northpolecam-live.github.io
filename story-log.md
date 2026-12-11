@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-10 21:40 PT: set by hand at Krosbie's request: fewer reindeer (herd 7, calves 3, up to 3 in the square). The rules now keep the herd at 6 to 8.
 - 2026-12-10 21:10 PT: set by hand: Santa's house now stands front left at the stables (the page shows it and its window shadows by itself); a ticker line about somebody being home; rest as before.
 - 2026-12-10 20:25 PT: set by hand: a fireworks line in the ticker (the page now has a fireworks show after dark); rest as before.
 - 2026-12-10 20:05 PT: set by hand at Krosbie's request: northern lights pink and purple and brighter (new `sky` and `aurora` settings); heavy snow now really falls thicker; rest as the 19:45 entry.
