@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-11 13:38 PT: herd now gathers by the snowman, the east paddock and the near meadow; an igloo in the west paddock replaced the cocoa stand, feed buckets in the east paddock replaced the sled, the bell arch moved to the near meadow and a little tree replaced the lantern in the school yard; flight teams of two a little more often; pink northern lights and light snow.
 - 2026-12-11 12:25 PT: set by hand: a ticker line about the boats on the Town Square stream (the page runs the boats by itself); rest as before.
 - 2026-12-11 11:35 PT: set by hand: a ticker line about the snow fort the elves now build in the flight-school yard (the page shows the building by itself); rest as before.
 - 2026-12-11 09:40 PT: herd now gathers by the fire, the middle paddock and the west meadow; a cocoa stand in the middle paddock replaced the carrot crates and a sled in the east paddock replaced the hay bales; flight teams of two a little more often; blue northern lights and thicker snow.
