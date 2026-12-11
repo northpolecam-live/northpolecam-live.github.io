@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=7&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const BV = '?b=8&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
 const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
@@ -1616,7 +1616,7 @@ const stable = (() => {
     if (care || !A.elvesc) return false; const P = spare(els).filter(e => e.o < 3); if (!P.length) return false; const cs = [];
     if (nap && nap.phase === 2 && nap.t < nap.len - 20) cs.push(nap.A, nap.C, nap.C);
     for (const d of deer) if (restOK(d) && Math.abs(d.x) < 15 && d.y > -21 && d.y < 4 && !(treat && treat.d === d) && seenAt(ctx, d.x, d.y, 1.0) && !splay.near(d.x, d.y, 6)) cs.push(d);
-    for (let k = 0; k < 8 && cs.length; k++) { const d = k < 2 && nap && cs[0] === nap.A ? cs[k + 1] : pick(cs), low = !!d.pose, ac = Math.atan2(K.CAMY - d.y, K.CAMX - d.x), r = (low ? .62 : .78) * d.sc + .42; let at = null;
+    for (let k = 0; k < 8 && cs.length; k++) { const d = (k < 2 && nap && nap.phase === 2 && cs[0] === nap.A ? cs[k + 1] : null) || pick(cs), low = !!d.pose, ac = Math.atan2(K.CAMY - d.y, K.CAMX - d.x), r = (low ? .62 : .78) * d.sc + .42; let at = null;
       for (const da of [1.0, -1.0, 1.45, -1.45, .5, -.5]) { const a = ac + da, x = d.x + r * Math.cos(a), y = d.y + r * Math.sin(a); if (K.isWalk(x, y) && seenAt(ctx, x, y, .6) && !deer.some(q => q !== d && Math.hypot(q.x - x, q.y - y) < (low ? .55 : 1.1))) { at = [x, y, a]; break } }
       if (!at) continue; P.sort((a, b) => Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(b.x - at[0], b.y - at[1])); if (!sendElfK(ctx, P[0], at[0], at[1], at[2] + Math.PI, 1.5)) continue;
       if (!low) { d.t = 60; d.pt = 1e9; d.graze = false; d.look = 0 } care = { d, e: P[0], t: 0, phase: 0, low, len: rnd(13, 20) }; return true }
@@ -1728,11 +1728,26 @@ const stable = (() => {
   function santaSmoke(n, t) { const c = N2.schim && N2.schim[0]; if (!c) return; const pm = c[2], img = n > .5 ? puffN : puffD;
     for (let k = 0; k < 12; k++) { const a = (t * .07 + k / 12) % 1, r = pm * (.55 + 2.9 * a), x = c[0] + pm * ((wind * 4.2 + .6) * a * a + .45 * Math.sin(t * .6 + k * 2.1) * a), y = c[1] - pm * (.2 + 6.4 * a); g.globalAlpha = .82 * (1 - a) * Math.min(1, a * 9); g.drawImage(img, x - r, y - r, 2 * r, 2 * r) }
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.16 + .05 * Math.sin(t * 6.1)) * n; g.drawImage(warm, c[0] - pm * 1.1, c[1] - pm * 1.5, pm * 2.2, pm * 2.2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 }
-  function loadShadows() { if (shS || !SWIN) return; loadImg('shadows.webp?s=1&').then(im => { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#2c1408'; x.fillRect(0, 0, c.width, c.height); shS = c }).catch(() => {}) }
+  /* Santa's house, round two: the big window is a real room in the 3D scene, and in the green armchair by the window someone sits reading by the fire. Five small pictures of that window
+     (reading, turning the page, looking up and out, a sip of cocoa, the chair empty) lie over the plate, one at a time, with a short dissolve from one to the next, so the reader is never frozen.
+     The chair is empty while the special visitor is out in the Town Square. The page itself adds only the flicker of the firelight. */
+  const SRD = N2.sread, SFI = N2.sfire && N2.sfire[0], srd = { k: 0, j: 0, f: 1, next: 1e9, back: 0, act: 0, out: false }; let srN = null, srD = null;
+  function loadRead() { if (!SRD || srN) return; loadImg('sread_n' + SFX + '.webp?r=1&').then(im => { srN = im }).catch(() => {}); loadImg('sread_d' + SFX + '.webp?r=1&').then(im => { srD = im }).catch(() => {}) }
+  function drawRead(n, nb, dt) {
+    if (!SRD || !srN || !srD) return; const q = srd, x0 = SRD[0], y0 = SRD[1], w = SRD[2] - x0, h = SRD[3] - y0, fw = srN.width / 5, fh = srN.height;
+    if (q.out) { q.k = q.j = 4; q.f = 1 } else {
+      if (q.f < 1) { q.f = Math.min(1, q.f + dt / .34); if (q.f >= 1) q.k = q.j }
+      else if (q.k !== 0 && T > q.back) { q.j = 0; q.f = 0 }          // and back to the book
+      else if (q.k === 0 && T > q.next) { const r = R(); q.j = r < .58 ? 1 : r < .8 ? 2 : 3; q.f = 0; q.back = T + (q.j === 1 ? .75 : q.j === 2 ? rnd(2.6, 4.2) : rnd(1.6, 2.2)); q.next = q.back + rnd(6, 11); q.act = q.back + 1; if (q.j !== 1 && !CAMV.cue && !CAMV.shot) camCue('1', 'window') } }
+    const put = (k, a) => { if (nb < .98) { g.globalAlpha = a; g.drawImage(srD, k * fw, 0, fw, fh, x0, y0, w, h) } if (nb > .02) { g.globalAlpha = a * nb; g.drawImage(srN, k * fw, 0, fw, fh, x0, y0, w, h) } g.globalAlpha = 1 };
+    put(q.k, 1); if (q.f < 1 && q.j !== q.k) put(q.j, smooth(q.f));
+    if (SFI && SWIN) { const r = SFI[2] * (1.5 + .12 * Math.sin(T * 9.1)); g.save(); g.beginPath(); g.moveTo(SWIN[0][0], SWIN[0][1]); for (let k = 1; k < 4; k++) g.lineTo(SWIN[k][0], SWIN[k][1]); g.closePath(); g.clip(); g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = (.1 + .07 * Math.sin(T * 7.3) * Math.sin(T * 2.9) + .03 * Math.sin(T * 17)) * (.45 + .55 * n); g.drawImage(warm, SFI[0] - r, SFI[1] - r * .8, 2 * r, 1.6 * r); g.restore(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 } }          // firelight flickering in the room
+  function loadShadows() { if (SRD) { loadRead(); return } if (shS || !SWIN) return; loadImg('shadows.webp?s=1&').then(im => { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#2c1408'; x.fillRect(0, 0, c.width, c.height); shS = c }).catch(() => {}) }
   function shadowNow() { if (!SWIN || !shS || shw.length) return false; const d = R() < .5 ? 1 : -1, both = R() < .45, first = R() < .7 ? 0 : 1, go = (who, dir, lag, stop) => shw.push([who, dir, dir > 0 ? -1.0 - lag : SW_M + 1.0 + lag, stop ? rnd(.8, SW_M - .8) : -1, stop ? rnd(2.2, 4.5) : 0]);
     go(first, d, 0, R() < .5); if (both) go(1 - first, R() < .6 ? d : -d, rnd(1.2, 2.2), R() < .4); camCue('1', 'window'); return true }
   function drawShadows(n, dt) {
-    if (!SWIN || !shS) return; if (T > shNext) { shNext = T + rnd(22, 40); shadowNow() }
+    if (SRD || !SWIN || !shS) return; if (T > shNext) { shNext = T + rnd(22, 40); shadowNow() }
     const p3 = SWIN[3], p2 = SWIN[2], p0 = SWIN[0], ax = (p2[0] - p3[0]) / SW_M, ay = (p2[1] - p3[1]) / SW_M, bx = (p0[0] - p3[0]) / SH_M, by = (p0[1] - p3[1]) / SH_M, cw = shS.width / 12, ch = shS.height / 4;
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.05 + .03 * Math.sin(T * 7.3) * Math.sin(T * 2.9)) * n; g.drawImage(warm, (p0[0] + p2[0]) / 2 - 70, (p0[1] + p2[1]) / 2 - 50, 140, 100); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;          // firelight flickering in the room
     if (!shw.length) return;
@@ -1945,7 +1960,7 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); srd.out = !!santa; srd.k = srd.j = srd.out ? 4 : 0; srd.f = 1; srd.next = T + rnd(4, 7); srd.back = 0; srd.act = 0; sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === nh - 1, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
@@ -1975,7 +1990,7 @@ const stable = (() => {
   function render(dt) {
     const n = nightAt(now()), t = T; drawSky(n, t, dt);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const nb = (n - DUSK) / (1 - DUSK); if (nb < .98) g.drawImage(B.plateD, 0, 0, BW, BH); if (nb > .02) { g.globalAlpha = nb; g.drawImage(B.plateN, 0, 0, BW, BH); g.globalAlpha = 1 }
-    drawShadows(n, dt); drawPrints(n); acts2.length = 0;
+    drawRead(n, nb, dt); drawShadows(n, dt); drawPrints(n); acts2.length = 0;
     for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, e.pz || 0, e.P); acts2.push(e) }
     for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) } psActs();
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
@@ -1991,7 +2006,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, srd, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -2034,7 +2049,7 @@ const FOCUS = { '0': {
     feed: { z: 1.5, hold: 14, when: () => stable.feed && stable.feed.phase === 1, at: () => stable.feed ? cenP([stable.feed.e]) : null },
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     school: { z: 2.0, hold: 20, when: () => true, at: () => [(stable.jumpers[0].P.x + stable.jumpers[1].P.x + stable.jumpers[2].P.x) / 3, (stable.jumpers[0].P.y + stable.jumpers[1].P.y + stable.jumpers[2].P.y) / 3 - 20] },
-    window: { z: 2.6, hold: 14, when: () => stable.shw.length > 0, at: () => { const q = stable.SWIN; return q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 - 10] : null } },
+    window: { z: 2.6, hold: 14, when: () => stable.shw.length > 0 || T < stable.srd.act, at: () => { const q = stable.SWIN; return q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 - 10] : null } },
     sleigh: { z: 1.7, hold: 70, when: () => { const q = stable.ps; return q.ph === 'pole' || q.ph === 'rope' || q.ph === 'unhitch' || (q.ph === 'call' && q.far.on && q.far.pi > q.far.path.length - 3) }, at: () => { const q = stable.ps; return q.P.s > 0 ? [q.P.x + q.P.s * 1.2, q.P.y - q.P.s * .9] : null } },
     brush: { z: 2.4, hold: 16, when: () => stable.care && stable.care.phase === 1, at: () => stable.care ? cenP([stable.care.e, stable.care.d]) : null },
     nuzzle: { z: 2.3, hold: 10, when: () => stable.nuz && stable.nuz.phase === 1, at: () => stable.nuz ? cenP([stable.nuz.A, stable.nuz.C]) : null },
