@@ -728,7 +728,7 @@ function Gather(env) {
 /* One of the happenings starts every so often, and never the same one twice running. evs: [name, weight, start()] */
 /* Quiet happenings (light, weather, a bell) never come twice running, and something big to watch (reindeer, elves at work, the train) comes at least every 45 seconds or so.
    The moment the picture comes on, or the camera changes, one of the big ones starts straight away: nobody should tap and then wait. */
-const QUIET = new Set(['chime', 'stars', 'aurora', 'gust', 'lanterns', 'wave', 'rainbow', 'shimmer', 'bells', 'fountain', 'comet']); let WELC = Math.floor(R() * 4);
+const QUIET = new Set(['chime', 'stars', 'aurora', 'gust', 'lanterns', 'wave', 'rainbow', 'shimmer', 'bells', 'fountain', 'comet', 'fireworks']); let WELC = Math.floor(R() * 4);
 /* What this screen has already shown. A happening counts as seen only if it started within 15 minutes of the last touch or "Tap to connect" on this screen,
    so a display left running all day does not use them up with nobody watching. Anything not yet seen here plays first when the picture comes on: a day that was missed, or a piece added since the last visit. */
 const SEEN = (() => { try { return JSON.parse(localStorage.getItem('np_seen') || '{}') || {} } catch (e) { return {} } })(); let seenSave = 0;
@@ -921,8 +921,41 @@ const shimmerNow = () => { if (shimT > 0) return false; shimT = 13; snd.arp(); a
 function fountainNow() { if (skyEv.some(e => e.k === 'fount')) return false; const n = 5 + Math.floor(R() * 3); for (let i = 0; i < n; i++) after(i * rnd(.9, 1.5), () => { skyEv.push({ k: 'fount', t: 0, life: 4.6, x: rnd(180, BW - 180), y0: 330, y1: rnd(60, 190), col: 1 + Math.floor(R() * 5), parts: null }); snd.chime(PENT[2 + Math.floor(R() * 6)], 1.15, 1.4, .028) }); return true }
 function cometNow() { if (skyEv.some(e => e.k === 'comet')) return false; const d = R() < .5 ? 1 : -1; skyEv.push({ k: 'comet', t: 0, life: 12, d, x0: d > 0 ? 120 : BW - 120, x1: d > 0 ? BW - 200 : 200, y0: rnd(50, 90), y1: rnd(170, 230), sp: [] }); snd.chime(PENT[9], 0, 4, .03); return true }
 function sleighNow() { if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
+/* ---- fireworks beyond the hills: shells climb from behind the skyline, open into big flowers of sparks high over the village, and for a moment each one lights the snow in its own colour.
+   Three kinds: a round flower, a ring round a small flower, and a gold willow whose sparks hang and fall. All of it is light, so it lives in the sky behind the picture and the hills hide its foot. ---- */
+const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0;          // colours of one shell: most sparks, the rest, the heart
+function fwShell(x, y1, kind, big, delay, far) { after(delay, () => { (far ? skyEv : fwE).push({ k: 'fw', t: 0, up: far ? rnd(1.05, 1.4) : rnd(1.25, 1.6), life: 8.5, x, x0: x + rnd(-50, 50) * (far ? 1 : 3), y0: far ? 350 : BH + 30, y1, kind, big, far, cs: kind === 2 ? [2, 6, 2] : pick(FWC), parts: null, L: kind === 2 ? rnd(4.4, 5.2) : rnd(2.7, 3.4), crk: kind === 0 && R() < .35 }); snd.chime(rnd(170, 230), 0, .45, .01) }) }
+/* a show: big shells that climb from below the view and open right over the village, small far ones beyond the hills between them, and a finale across the whole picture */
+function fireworksNow() {
+  if (T < fwShow || nightAt(now()) < .8) return false; const st = cur === 1, ya = st ? 38 : 58, yb = st ? 100 : 150, bg = st ? .82 : 1, n = 11 + Math.floor(R() * 4), kind = () => R() < .22 ? 2 : R() < .3 ? 1 : 0, near = (x, d, b) => fwShell(x, rnd(150, 400), kind(), b || rnd(1.35, 1.85), d, false); let t = .2, lastX = -1e9;
+  for (let i = 0; i < n; i++) { if (i % 3 === 2) { fwShell(rnd(170, BW - 170), rnd(ya, yb), kind(), bg * rnd(.8, 1.1), t, true); if (R() < .5) fwShell(rnd(170, BW - 170), rnd(ya, yb), 0, bg * rnd(.7, .95), t + rnd(.2, .6), true) } else { let x = rnd(260, BW - 260); if (Math.abs(x - lastX) < 420) x = x < BW / 2 ? x + 620 : x - 620; lastX = x; near(x, t) } t += rnd(1.5, 2.6) }
+  t += 1.4; for (let i = 0; i < 5; i++) near(260 + (BW - 520) * (i + .5) / 5 + rnd(-60, 60), t + i * .38, rnd(1.6, 1.95)); for (let i = 0; i < 4; i++) fwShell(240 + (BW - 480) * (i + .5) / 4, rnd(ya, yb), i % 2 ? 2 : 0, bg * 1.1, t + .2 + i * .42, true);
+  fwShow = T + t + 16; return true }
+function fwDraw(e, dt) {
+  g.globalCompositeOperation = 'lighter'; const C = e.cs, lo = tier > 1;
+  if (e.t < e.up) { const q = e.t / e.up; for (let k = 0; k < 10; k++) { const qq = Math.max(0, q - k * .013), xx = lerp(e.x0, e.x, qq) + Math.sin(e.t * 24 + k) * 1.3, yy = lerp(e.y0, e.y1, 1 - (1 - qq) * (1 - qq)), r = 4.5 - k * .3; g.globalAlpha = (1 - k / 10) * .8; g.drawImage(glint[2], xx - r, yy - r, 2 * r, 2 * r) } }
+  else { const tt = e.t - e.up, B = e.big;
+    if (!e.parts) { e.parts = []; const add = (cnt, sp, col, ring) => { const tilt = rnd(.3, .75), rot = R() * TAU; for (let k = 0; k < cnt; k++) { let vx, vy; if (ring) { const a = k / cnt * TAU, cx = Math.cos(a), cy = Math.sin(a) * tilt; vx = cx * Math.cos(rot) - cy * Math.sin(rot); vy = cx * Math.sin(rot) + cy * Math.cos(rot) } else { const z = R() * 2 - 1, a = R() * TAU, r = Math.sqrt(1 - z * z); vx = r * Math.cos(a); vy = r * Math.sin(a) } const v = sp * (ring ? 1 : rnd(.9, 1.06)); e.parts.push([vx * v, vy * v, R() * TAU, col(k), rnd(.82, 1)]) } }, m = lo ? .5 : 1;
+      if (e.kind === 2) add(Math.round(96 * m), 300 * B, () => 2, false); else if (e.kind === 1) { add(Math.round(64 * m), 420 * B, () => C[0], true); add(Math.round(54 * m), 200 * B, () => C[1], false) } else { add(Math.round(120 * m), 410 * B, k => k % 4 ? C[0] : C[1], false); add(Math.round(30 * m), 150 * B, () => C[2], false) }
+      fwFlash.push([e.x, e.y1, C[0], 0, e.far ? B * .6 : B]); snd.chime(rnd(64, 92), 0, .8, .05); snd.chime(PENT[3 + Math.floor(R() * 7)], .12, 1.3, .014) }
+    if (tt < .35) { const a = 1 - tt / .35, r = 230 * B * (.5 + tt * 2); g.globalAlpha = a; g.drawImage(starGlow, e.x - r, e.y1 - r, 2 * r, 2 * r) }
+    const wil = e.kind === 2, kd = wil ? 1.25 : 1.9, gv = wil ? 30 : 13, L = e.L, back = wil ? .34 : .16, hz = Math.max(0, 1 - tt / (L * .8));
+    if (hz > 0 && !lo) { const r = (wil ? 250 : 300) * B * Math.min(1, .35 + tt * 1.6); g.globalAlpha = .3 * hz; g.drawImage(FWL[C[0]], e.x - r, e.y1 - r + gv * tt * tt * .5, 2 * r, 2 * r) }          // the coloured haze the sparks light up around themselves
+    g.lineCap = 'round';
+    for (const p of e.parts) { const life = L * p[4]; if (tt > life) continue; const fade = 1 - tt / life, crk = e.crk && fade < .45, tw = crk ? (Math.sin(tt * 46 + p[2] * 9) > .1 ? 1.4 : .1) : .78 + .22 * Math.sin(tt * 15 + p[2]);
+      const dk = (1 - Math.exp(-tt * kd)) / kd, x = e.x + p[0] * dk, y = e.y1 + p[1] * dk + gv * tt * tt, tb = Math.max(0, tt - back * (.4 + .6 * fade)), db = (1 - Math.exp(-tb * kd)) / kd, xb = e.x + p[0] * db, yb = e.y1 + p[1] * db + gv * tb * tb, a = Math.min(1, Math.pow(fade, wil ? .5 : .7) * tw), col = crk ? 6 : p[3];
+      if (!lo) { g.globalAlpha = a * .75; g.strokeStyle = FWS[col]; g.lineWidth = (wil ? 2 : 2.6) * (.6 + .4 * fade); g.beginPath(); g.moveTo(xb, yb); g.lineTo(x, y); g.stroke() }
+      const r = (wil ? 7 : 9.5) * (.55 + .45 * fade) * (.8 + .25 * B); g.globalAlpha = a; g.drawImage(glint[col], x - r, y - r, 2 * r, 2 * r) } }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+/* each shell's light falls on the whole scene for a moment: a flash, then a soft glow while the sparks hang */
+function drawFwLight(dt) {
+  for (let i = fwE.length - 1; i >= 0; i--) { const e = fwE[i]; e.t += dt; if (e.t > e.life) { fwE.splice(i, 1); continue } fwDraw(e, dt) }
+  if (!fwFlash.length) return; g.globalCompositeOperation = 'lighter';
+  for (let i = fwFlash.length - 1; i >= 0; i--) { const f = fwFlash[i]; f[3] += dt; if (f[3] > 2.8) { fwFlash.splice(i, 1); continue } const a = f[4] * (.2 * Math.exp(-f[3] * 3.2) + .06 * (1 - f[3] / 2.8)); g.globalAlpha = Math.min(.34, a); g.drawImage(FWL[f[2]], f[0] - 1500, f[1] - 900, 3000, 2600) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
 function skyX(e, n, dt) {
   const u = e.t / e.life;
+  if (e.k === 'fw') { fwDraw(e, dt); return }
   if (e.k === 'fount') {
     g.globalCompositeOperation = 'lighter';
     if (e.t < 1.15) { const q = e.t / 1.15, y = lerp(e.y0, e.y1, 1 - (1 - q) * (1 - q)); for (let k = 0; k < 7; k++) { g.globalAlpha = (1 - k / 7) * .8; g.drawImage(glint[2], e.x - 4 + Math.sin(e.t * 20 + k) * 1.5, y + k * 7 - 4, 8, 8) } }
@@ -1080,13 +1113,13 @@ const troll = Roll({ ctx: C1, K: K1, list: () => elves, play: tplay, free: clear
 const tbell = Gather({ ctx: C1, list: () => elves, spots: carolSpots, len: 8.6, begin() { ringBells(tbell.there() || [], tsparks) } });
 let strainT = 0;
 const dayEv = (c, cv, path, ring, roll, bell, hares, sp) => [
-  ['lanterns', 1.3, () => lanternsNow(c, sp), 7], ['sled', 3, () => cv.start(path(R() < .5), [['deer', 0, 2], ['sled', 2.5]], 1.45) && (snd.jingle(7, .035), true), 8], ['owl', 2.5, owlNow, 9], ['balloon', 2.5, balloonNow, 11],
+  ['lanterns', 1.3, () => lanternsNow(c, sp), 7], ['sled', 3, () => cv.start(path(R() < .5), [['deer', 0, 2], ['sled', 2.5]], 1.45) && (snd.jingle(7, .035), true), 8], ['owl', 2.5, owlNow, 9], ['fireworks', 3, fireworksNow, 10], ['balloon', 2.5, balloonNow, 11],
   ['deerline', 3, () => cv.start(path(R() < .5), [['elf', 0], ['deer', 2.2], ['deer', 4.9], ['calf', 7.2], ['deer', 9.4], ['deer', 12.1], ['calf', 14.3]], 1.2) && (snd.jingle(7, .03), true), 12], ['fountain', 2.5, fountainNow, 13], ['ring', 3, () => ring.start(), 14],
   ['hares', 2.5, () => hares.start(), 15], ['bells', 3, () => bell.start(), 16], ['wave', 2.5, waveNow, 17], ['rainbow', 2.5, rainbowNow, 18], ['comet', 2.5, cometNow, 19],
   ['lantwalk', 3, () => cv.start(path(R() < .5), Array.from({ length: 10 }, (_, i) => ['elf', i * 1.5, 'lantern']), 1.05), 20], ['sleighfly', 3, sleighNow, 21], ['snowroll', 3, () => roll.start(), 22], ['shimmer', 2.5, shimmerNow, 23]];
 /* what the square opens with: an elf job first (most often the ladder and the garland), then four more happenings; a different order each time the stream is opened */
-const OPEN_T = [['decor', 'train', 'market', 'team', 'carol'], ['parade', 'decor', 'tree', 'train', 'market'], ['decor', 'team', 'parade', 'tree', 'carol'], ['market', 'decor', 'train', 'carol', 'team']],
-  OPEN_S = [['carrot', 'flight', 'parade', 'zoom', 'fire'], ['parade', 'zoom', 'carrot', 'flight', 'fire'], ['carrot', 'team', 'fire', 'flight', 'parade'], ['feed', 'zoom', 'flight', 'fire', 'carrot']];
+const OPEN_T = [['decor', 'fireworks', 'train', 'market', 'team', 'carol'], ['parade', 'fireworks', 'decor', 'tree', 'train', 'market'], ['decor', 'fireworks', 'team', 'parade', 'tree', 'carol'], ['market', 'fireworks', 'decor', 'train', 'carol', 'team']],
+  OPEN_S = [['carrot', 'fireworks', 'flight', 'parade', 'zoom', 'fire'], ['parade', 'fireworks', 'zoom', 'carrot', 'flight', 'fire'], ['carrot', 'fireworks', 'team', 'fire', 'flight', 'parade'], ['feed', 'fireworks', 'zoom', 'flight', 'fire', 'carrot']];          // after dark the fireworks are always the second thing: by day they do not start and the list moves on
 let openN = (() => { try { return (+localStorage.getItem('np_open') || 0) % 4 } catch (e) { return 0 } })();
 const openList = L => { const o = L[openN % 4]; openN++; try { localStorage.setItem('np_open', String(openN % 4)) } catch (e) {} return o };
 const dirT = Director([['tree', 3, treeShow], ['parade', 3, () => !santaDue() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
@@ -1485,7 +1518,7 @@ function townRender(dt) {
     if (dayA > .02) { g.globalAlpha = dayA; g.drawImage(A.plateD, 0, 0, BW, BH) } }
   g.globalAlpha = 1;
   drawWater(n, t); drawRiver(n); drawWheel(n); drawSleigh(n); drawCarousel(n, t); drawCountdown(n, t, dt);
-  drawPrints(n); drawHouseDeco(n, t); drawActors(n); if (ALT) drawAlt(n, t, true); life(acts, dt); drawBreaths(dt, n); tplay.draw(n); drawTownFx(n, dt); drawGlitter(dt); drawSmoke(n, t, NP.chims); drawLights(n, t); xlT.draw(n, t); decorGlow([tprops, hillT], n, t); tconvoy.glow(n); drawWave([[BU, BU.length], xlT.span], NP.star[0], NP.star[1]); sparkle(NP.sparkle, n, t); drawFly(n, dt); drawSnow(n, t, dt);
+  drawPrints(n); drawHouseDeco(n, t); drawActors(n); if (ALT) drawAlt(n, t, true); life(acts, dt); drawBreaths(dt, n); tplay.draw(n); drawTownFx(n, dt); drawGlitter(dt); drawSmoke(n, t, NP.chims); drawLights(n, t); xlT.draw(n, t); decorGlow([tprops, hillT], n, t); tconvoy.glow(n); drawWave([[BU, BU.length], xlT.span], NP.star[0], NP.star[1]); sparkle(NP.sparkle, n, t); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
   drawVig(n);
 }
 const town = { ctx: C1, label: 'North Pole Cam 1 · Town Square', ready: () => ready, load: loadAll, populate, arrive() { nextVisit = T + rnd(3, 6); flyNext = true }, update(dt) { stepActors(dt); treeStep(dt) }, render: townRender, clear() { elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; santa = null; tplay.clear(); tparade.clear(); carol.clear(); tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear() }, dir: dirT };
@@ -1837,7 +1870,7 @@ const stable = (() => {
     for (const h of shares.hs) if (!h.hid) { P2(h.x, h.y, 0, h.P); acts2.push(h) }
     for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) }
     acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
-    drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawSnow(n, t, dt);
+    drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
   return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
@@ -1967,7 +2000,7 @@ function setCam(i) {
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
   setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker() } if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
-    cur = i; skyEv.length = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
+    cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
 }
 
 /* ---------- sound: wind, chimes and bells, all made in the browser ---------- */
@@ -2078,7 +2111,7 @@ function goLive() {
 }
 function rest() {
   if (state !== 'live') return; state = 'resting'; $('static-text').textContent = 'Camera resting'; stat.classList.add('on');
-  setTimeout(() => { state = 'standby'; app.classList.add('off'); skyEv.length = 0; for (const sc of SCENES) sc.clear(); cur = 0; stat.classList.remove('on'); lockOff(); snd.sleep();
+  setTimeout(() => { state = 'standby'; app.classList.add('off'); skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; for (const sc of SCENES) sc.clear(); cur = 0; stat.classList.remove('on'); lockOff(); snd.sleep();
     $('gate-note').textContent = 'The camera took a rest. Tap to see what the North Pole is up to now.'; goBtn.textContent = 'Tap to reconnect'; goBtn.hidden = false; $('dial').hidden = true; gate.hidden = false; still(); goBtn.focus() }, 2200);
 }
 let storyT = 0;
