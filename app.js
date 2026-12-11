@@ -1731,8 +1731,12 @@ const stable = (() => {
   /* Santa's house, round two: the big window is a real room in the 3D scene, and in the green armchair by the window someone sits reading by the fire. Five small pictures of that window
      (reading, turning the page, looking up and out, a sip of cocoa, the chair empty) lie over the plate, one at a time, with a short dissolve from one to the next, so the reader is never frozen.
      The chair is empty while the special visitor is out in the Town Square. The page itself adds only the flicker of the firelight. */
-  const SRD = N2.sread, SFI = N2.sfire && N2.sfire[0], srd = { k: 0, j: 0, f: 1, next: 1e9, back: 0, act: 0, out: false }; let srN = null, srD = null;
-  function loadRead() { if (!SRD || srN) return; loadImg('sread_n' + SFX + '.webp?r=1&').then(im => { srN = im }).catch(() => {}); loadImg('sread_d' + SFX + '.webp?r=1&').then(im => { srD = im }).catch(() => {}) }
+  /* Round three: for looking at close up. The whole lower front of the house (the tree room, the door, the big window, the bench) is laid over the plate from a render with twice as many pixels each way,
+     so a zoom shows real detail, not a stretched picture; the reading pictures are at that size too. And the fire is alive: six renders of the grate, each with its own set of flames, dissolve one into the next all the time. */
+  const SRD = N2.sread, SFI = N2.sfire && N2.sfire[0], HRD = N2.hrect, SFR = N2.sfrect, srd = { k: 0, j: 0, f: 1, next: 1e9, back: 0, act: 0, out: false }, sfa = { a: 0, b: 1, f: 0 }; let srN = null, srD = null, hfN = null, hfD = null, sfN = null, sfD = null;
+  function loadRead() { if (!SRD || srN) return; const get = (k, fn) => loadImg(k + SFX + '.webp?r=2&').then(fn).catch(() => {}); get('sread_n', im => { srN = im }); get('sread_d', im => { srD = im });
+    if (HRD) { get('hfront_n', im => { hfN = im }); get('hfront_d', im => { hfD = im }) } if (SFR) { get('sfire_n', im => { sfN = im }); get('sfire_d', im => { sfD = im }) } }
+  function drawFront(nb) { if (!HRD || !hfN || !hfD) return; const x = HRD[0], y = HRD[1], w = HRD[2] - x, h = HRD[3] - y; if (nb < .98) g.drawImage(hfD, x, y, w, h); if (nb > .02) { g.globalAlpha = nb; g.drawImage(hfN, x, y, w, h); g.globalAlpha = 1 } }
   function drawRead(n, nb, dt) {
     if (!SRD || !srN || !srD) return; const q = srd, x0 = SRD[0], y0 = SRD[1], w = SRD[2] - x0, h = SRD[3] - y0, fw = srN.width / 5, fh = srN.height;
     if (q.out) { q.k = q.j = 4; q.f = 1 } else {
@@ -1741,6 +1745,8 @@ const stable = (() => {
       else if (q.k === 0 && T > q.next) { const r = R(); q.j = r < .58 ? 1 : r < .8 ? 2 : 3; q.f = 0; q.back = T + (q.j === 1 ? .75 : q.j === 2 ? rnd(2.6, 4.2) : rnd(1.6, 2.2)); q.next = q.back + rnd(6, 11); q.act = q.back + 1; if (q.j !== 1 && !CAMV.cue && !CAMV.shot) camCue('1', 'window') } }
     const put = (k, a) => { if (nb < .98) { g.globalAlpha = a; g.drawImage(srD, k * fw, 0, fw, fh, x0, y0, w, h) } if (nb > .02) { g.globalAlpha = a * nb; g.drawImage(srN, k * fw, 0, fw, fh, x0, y0, w, h) } g.globalAlpha = 1 };
     put(q.k, 1); if (q.f < 1 && q.j !== q.k) put(q.j, smooth(q.f));
+    if (SFR && sfN && sfD) { const F = sfa, fx = SFR[0], fy = SFR[1], w2 = SFR[2] - fx, h2 = SFR[3] - fy, cw = sfN.width / 6, ch = sfN.height; F.f += dt / .15; if (F.f >= 1) { F.f = Math.min(F.f - 1, .5); F.a = F.b; F.b = (F.b + 1 + Math.floor(R() * 5)) % 6 }
+      const pf = (k, a) => { if (nb < .98) { g.globalAlpha = a; g.drawImage(sfD, k * cw, 0, cw, ch, fx, fy, w2, h2) } if (nb > .02) { g.globalAlpha = a * nb; g.drawImage(sfN, k * cw, 0, cw, ch, fx, fy, w2, h2) } g.globalAlpha = 1 }; pf(F.a, 1); pf(F.b, smooth(F.f)) }
     if (SFI && SWIN) { const r = SFI[2] * (1.5 + .12 * Math.sin(T * 9.1)); g.save(); g.beginPath(); g.moveTo(SWIN[0][0], SWIN[0][1]); for (let k = 1; k < 4; k++) g.lineTo(SWIN[k][0], SWIN[k][1]); g.closePath(); g.clip(); g.globalCompositeOperation = 'lighter';
       g.globalAlpha = (.1 + .07 * Math.sin(T * 7.3) * Math.sin(T * 2.9) + .03 * Math.sin(T * 17)) * (.45 + .55 * n); g.drawImage(warm, SFI[0] - r, SFI[1] - r * .8, 2 * r, 1.6 * r); g.restore(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 } }          // firelight flickering in the room
   function loadShadows() { if (SRD) { loadRead(); return } if (shS || !SWIN) return; loadImg('shadows.webp?s=1&').then(im => { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#2c1408'; x.fillRect(0, 0, c.width, c.height); shS = c }).catch(() => {}) }
@@ -1990,7 +1996,7 @@ const stable = (() => {
   function render(dt) {
     const n = nightAt(now()), t = T; drawSky(n, t, dt);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const nb = (n - DUSK) / (1 - DUSK); if (nb < .98) g.drawImage(B.plateD, 0, 0, BW, BH); if (nb > .02) { g.globalAlpha = nb; g.drawImage(B.plateN, 0, 0, BW, BH); g.globalAlpha = 1 }
-    drawRead(n, nb, dt); drawShadows(n, dt); drawPrints(n); acts2.length = 0;
+    drawFront(nb); drawRead(n, nb, dt); drawShadows(n, dt); drawPrints(n); acts2.length = 0;
     for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, e.pz || 0, e.P); acts2.push(e) }
     for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) } psActs();
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
@@ -2006,7 +2012,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, srd, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
