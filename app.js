@@ -1734,7 +1734,7 @@ const stable = (() => {
   /* Round three: for looking at close up. The whole lower front of the house (the tree room, the door, the big window, the bench) is laid over the plate from a render with twice as many pixels each way,
      so a zoom shows real detail, not a stretched picture; the reading pictures are at that size too. And the fire is alive: six renders of the grate, each with its own set of flames, dissolve one into the next all the time. */
   const SRD = N2.sread, SFI = N2.sfire && N2.sfire[0], HRD = N2.hrect, SFR = N2.sfrect, srd = { k: 0, j: 0, f: 1, next: 1e9, back: 0, act: 0, out: false }, sfa = { a: 0, b: 1, f: 0 }; let srN = null, srD = null, hfN = null, hfD = null, sfN = null, sfD = null;
-  function loadRead() { if (!SRD || srN) return; const get = (k, fn) => loadImg(k + SFX + '.webp?r=2&').then(fn).catch(() => {}); get('sread_n', im => { srN = im }); get('sread_d', im => { srD = im });
+  function loadRead() { if (!SRD || srN) return; const get = (k, fn) => loadImg(k + SFX + '.webp?r=3&').then(fn).catch(() => {}); get('sread_n', im => { srN = im }); get('sread_d', im => { srD = im });
     if (HRD) { get('hfront_n', im => { hfN = im }); get('hfront_d', im => { hfD = im }) } if (SFR) { get('sfire_n', im => { sfN = im }); get('sfire_d', im => { sfD = im }) } }
   function drawFront(nb) { if (!HRD || !hfN || !hfD) return; const x = HRD[0], y = HRD[1], w = HRD[2] - x, h = HRD[3] - y; if (nb < .98) g.drawImage(hfD, x, y, w, h); if (nb > .02) { g.globalAlpha = nb; g.drawImage(hfN, x, y, w, h); g.globalAlpha = 1 } }
   function drawRead(n, nb, dt) {
