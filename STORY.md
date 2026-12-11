@@ -30,6 +30,8 @@ The page also changes by itself every day until Christmas, with no help from thi
 
 Things (`k`): `snowman`, `haybales`, `carrots`, `sled`, `gifts`, `minitree`, `lantern`, `snowfort`, `igloo`, `buckets`, `bellarch`, `cocoa`. An optional `"s"` between 0.7 and 1.3 makes one smaller or larger. One thing per place. Anything the page does not recognise is ignored, so a typo makes a thing vanish rather than break the page.
 
+The reindeer camera also shows Santa's house, front left, with a Christmas tree in one window. Now and then two shadows walk past its big lit window, and after dark there are fireworks. The page does both by itself. Ticker lines may mention the house, the tree in the window, the smoke from its chimney, the fireworks, or that two shadows were walking past the window. They must still never say that Santa was seen: say "someone", "two shadows" or "somebody is home".
+
 ## Rules that never change
 
 - Reindeer are the favourite: every change must alter something at the stables (where the herd gathers, how many, calves, a new thing in the paddock, flight training), and say so in a ticker line.

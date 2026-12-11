@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=5&';          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const BV = '?b=6&';          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
 const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
@@ -1526,7 +1526,7 @@ const town = { ctx: C1, label: 'North Pole Cam 1 · Town Square', ready: () => r
 /* ---------- Cam 2, the reindeer stables ---------- */
 const stable = (() => {
   const N2 = window.NP2; if (!N2) return null;
-  const K = Core(N2), B = {}, P2 = K.proj, FILES2 = { night: 'night2' + SFX + '.jpg', day: 'day2' + SFX + '.jpg', mask: 'mask2' + SFX + '.png', halo: 'halo2.jpg', depth: 'depth2.png' };
+  const K = Core(N2), B = {}, P2 = K.proj, FILES2 = { night: 'night2' + SFX + '.jpg' + BV, day: 'day2' + SFX + '.jpg' + BV, mask: 'mask2' + SFX + '.png' + BV, halo: 'halo2.jpg' + BV, depth: 'depth2.png' + BV };
   const ctx = { DEP: null, DY0: N2.depthY0, LN: null, LD: null, CAMX: K.CAMX, CAMY: K.CAMY, elves: null, EW: 0, EH: 0, halo: null, SPOTS: [], EXITS: [], CELLS: [], DROPS: [], route: K.route, wx: K.wx, wy: K.wy, carryP: .3, elfSize: 1, proj: K.proj, gz: null };
   const PADD = [], els = [], deer = [], acts2 = [], sparks = []; let props2 = [], GATH = [];
   /* named places at the stables: where the herd can be told to gather, and where something may be put down */
@@ -1717,7 +1717,26 @@ const stable = (() => {
   function zoomOne(d) { if (!d.parent || d.zoom > 0 || d.gift || d.state === 'gone' || d.pose) return false; d.zoom = rnd(7, 10); d.zt = 0; d.sp0 = d.sp; d.sp = rnd(3.5, 4.3); zoomTo(d); return true }
   function zoomies() { const cs = deer.filter(d => d.parent && d.state !== 'gone' && !(d.zoom > 0) && !d.gift && !d.pose && !d.nz && !(nap && nap.C === d)); if (!cs.length) return false; for (const d of cs) { d.zoom = rnd(12, 16); d.zt = 0; d.sp0 = d.sp; d.sp = rnd(3.5, 4.3); zoomTo(d) } snd.jingle(3, .025); return true }
   let rdy = false, ld = null;
-  function loadCare() { for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop']) if (!A[k]) loadImg(k + SFX + '.webp?k=1&').then(im => { A[k] = im }).catch(() => {}) }
+  /* Santa's house stands front left. Now and then two shadows walk past its big lit window: a big man in a hat, and a round woman carrying a tray.
+     They are the outlines of real figures filmed from the side (12 steps each way), laid on the warm glass and cut off by the window frame; their feet are below the sill.
+     shw: who is walking: [who (0 the man, 1 the woman), direction, metres along the window, pause spot or -1, time left to stand there]. */
+  const SWIN = N2.silwin && N2.silwin[0], SW_M = 2.4, SH_M = 1.42, shw = []; let shS = null, shNext = 1e9;
+  function loadShadows() { if (shS || !SWIN) return; loadImg('shadows.webp?s=1&').then(im => { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#2c1408'; x.fillRect(0, 0, c.width, c.height); shS = c }).catch(() => {}) }
+  function shadowNow() { if (!SWIN || !shS || shw.length) return false; const d = R() < .5 ? 1 : -1, both = R() < .45, first = R() < .7 ? 0 : 1, go = (who, dir, lag, stop) => shw.push([who, dir, dir > 0 ? -1.0 - lag : SW_M + 1.0 + lag, stop ? rnd(.8, SW_M - .8) : -1, stop ? rnd(2.2, 4.5) : 0]);
+    go(first, d, 0, R() < .5); if (both) go(1 - first, R() < .6 ? d : -d, rnd(1.2, 2.2), R() < .4); camCue('1', 'window'); return true }
+  function drawShadows(n, dt) {
+    if (!SWIN || !shS) return; if (T > shNext) { shNext = T + rnd(22, 40); shadowNow() }
+    const p3 = SWIN[3], p2 = SWIN[2], p0 = SWIN[0], ax = (p2[0] - p3[0]) / SW_M, ay = (p2[1] - p3[1]) / SW_M, bx = (p0[0] - p3[0]) / SH_M, by = (p0[1] - p3[1]) / SH_M, cw = shS.width / 12, ch = shS.height / 4;
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.05 + .03 * Math.sin(T * 7.3) * Math.sin(T * 2.9)) * n; g.drawImage(warm, (p0[0] + p2[0]) / 2 - 70, (p0[1] + p2[1]) / 2 - 50, 140, 100); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;          // firelight flickering in the room
+    if (!shw.length) return;
+    g.save(); g.beginPath(); g.moveTo(SWIN[0][0], SWIN[0][1]); for (let k = 1; k < 4; k++) g.lineTo(SWIN[k][0], SWIN[k][1]); g.closePath(); g.clip(); g.transform(ax, ay, bx, by, p3[0], p3[1]);
+    for (let i = shw.length - 1; i >= 0; i--) { const w = shw[i];
+      if (w[3] >= 0 && Math.abs(w[2] - w[3]) < .03 && w[4] > 0) w[4] -= dt; else { const v = .55 * w[1] * dt; if (w[3] >= 0 && w[4] > 0 && (w[3] - w[2]) * w[1] > 0 && (w[3] - w[2]) * w[1] < Math.abs(v) * 1.5) w[2] = w[3]; else w[2] += v }
+      if (w[2] < -1.4 - 3 || w[2] > SW_M + 1.4 + 3) { shw.splice(i, 1); continue }
+      const fr = ((Math.floor(Math.abs(w[2]) / 1.15 * 12) % 12) + 12) % 12, row = w[0] * 2 + (w[1] > 0 ? 0 : 1), hgt = 2.75, wid = 1.7;
+      g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
+    g.restore(); g.globalAlpha = 1 }
+  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop']) if (!A[k]) loadImg(k + SFX + '.webp?k=1&').then(im => { A[k] = im }).catch(() => {}) }
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
@@ -1774,7 +1793,7 @@ const stable = (() => {
   function pathUp(rev) { const A = ctx.EXITS[1], r = K.route(A.gate[0], A.gate[1], BARN.gate[0], BARN.gate[1]); if (!r) return null; const p = []; for (let i = A.out.length - 1; i >= 0; i--) p.push(A.out[i]); p.push(A.gate); for (const w of r) p.push(w); for (const w of BARN.out) p.push(w); return rev ? p.reverse() : p }
   function rowSpots() { const cs = [[0, -9.5], [-5, -9], [5, -9.5], [0, -13.5], [-3, -4.5], [3, -5]].sort(() => R() - .5), ok = (x, y) => K.isWalk(x, y) && seenAt(ctx, x, y, .1) && seenAt(ctx, x, y, 1.3);
     for (const c of cs) { if (splay.near(c[0], c[1], 9) || props2.some(p => Math.hypot(p.x - c[0], p.y - c[1]) < 3)) continue; const sp = []; for (let i = 0; i < 5; i++) { const x = c[0] + (i - 2) * 1.05, y = c[1] + (i % 2 ? 0 : .3); if (!ok(x, y)) break; sp.push([x, y, Math.atan2(K.CAMY - y, K.CAMX - x)]) } if (sp.length === 5) return sp } return null }
-  const sconvoy = Convoy(ctx), shares = Hares(ctx, [[[-15, -15.5], [-7, -18.5], [1, -16], [8, -19], [16, -17]], [[-12, -9.5], [-4, -11.5], [4, -10], [11, -12]]]);
+  const sconvoy = Convoy(ctx), shares = Hares(ctx, [[[-13.8, -13.6], [-9.6, -15.4], [-7, -18.5], [1, -16], [8, -19], [16, -17]], [[-12, -9.5], [-4, -11.5], [4, -10], [11, -12]]]);
   const sring = Ring({ ctx, K, list: () => els, cx: -13.2, cy: -5.4, radii: [3.4, 3.8, 4.3, 4.8], n: 6 }), sroll = Roll({ ctx, K, list: () => els, play: splay, free: sfree });
   const sbell = Gather({ ctx, list: () => els, spots: rowSpots, len: 8.6, begin() { ringBells(sbell.there() || [], sparks) } });
   function stampede() { const hs = deer.filter(d => d.state !== 'gone' && !d.leaving && !d.fed && !(d.zoom > 0) && !d.pose && !d.nz && !(nap && (nap.A === d || nap.C === d))); if (hs.length < 3) return false; for (const d of hs) { d.zoom = rnd(9, 13); d.zt = 0; d.sp0 = d.sp; d.sp = d.parent ? rnd(3.6, 4.2) : rnd(3.0, 3.7); zoomTo(d) } snd.jingle(5, .03); return true }
@@ -1827,7 +1846,7 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
@@ -1857,7 +1876,7 @@ const stable = (() => {
   function render(dt) {
     const n = nightAt(now()), t = T; drawSky(n, t, dt);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const nb = (n - DUSK) / (1 - DUSK); if (nb < .98) g.drawImage(B.plateD, 0, 0, BW, BH); if (nb > .02) { g.globalAlpha = nb; g.drawImage(B.plateN, 0, 0, BW, BH); g.globalAlpha = 1 }
-    drawPrints(n); acts2.length = 0;
+    drawShadows(n, dt); drawPrints(n); acts2.length = 0;
     for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, 0, e.P); acts2.push(e) }
     for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) }
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
@@ -1873,7 +1892,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -1916,6 +1935,7 @@ const FOCUS = { '0': {
     feed: { z: 1.5, hold: 14, when: () => stable.feed && stable.feed.phase === 1, at: () => stable.feed ? cenP([stable.feed.e]) : null },
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     school: { z: 2.0, hold: 20, when: () => true, at: () => [(stable.jumpers[0].P.x + stable.jumpers[1].P.x + stable.jumpers[2].P.x) / 3, (stable.jumpers[0].P.y + stable.jumpers[1].P.y + stable.jumpers[2].P.y) / 3 - 20] },
+    window: { z: 2.6, hold: 14, when: () => stable.shw.length > 0, at: () => { const q = stable.SWIN; return q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 - 10] : null } },
     brush: { z: 2.4, hold: 16, when: () => stable.care && stable.care.phase === 1, at: () => stable.care ? cenP([stable.care.e, stable.care.d]) : null },
     nuzzle: { z: 2.3, hold: 10, when: () => stable.nuz && stable.nuz.phase === 1, at: () => stable.nuz ? cenP([stable.nuz.A, stable.nuz.C]) : null },
     fire: { z: 1.7, hold: 12, when: () => !!stable.camp.there(), at: () => { const w = stable.camp.there(); return w ? cenP(w) : null } },
