@@ -374,20 +374,22 @@ function drawElf(e, n) {
   if (e.mv && A[MVS[e.mv.k][5] || 'elvesm'] && e.state !== 'walk' && e.kind !== 'skate') { const M = MVS[e.mv.k], W = A[M[5] || 'elvesm'], nf = M[1], base = M[0] + (o % M[3]) * 16 * nf + d * nf; let i0, i1;
     if (M[2]) { const ff = ((e.mv.f % nf) + nf) % nf; i0 = Math.floor(ff) % nf; i1 = (i0 + 1) % nf; e.bf = ff - Math.floor(ff) } else { const ff = clamp(e.mv.f, 0, nf - 1); i0 = Math.min(Math.floor(ff), nf - 2); i1 = i0 + 1; e.bf = ff - i0 }
     if (M[4]) { if (e.bf >= .5) i0 = i1; e.bf = 0 } else e.bf = smooth((e.bf - .2) / .6);          /* two different poses half-mixed look see-through, so a quick move shows whole pictures and a slow one changes over only in the middle */
-    i0 += base; i1 += base; e.bimg = W; e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; blit(W, (i0 % 48) * X.EW, Math.floor(i0 / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, .26); return }
+    i0 += base; i1 += base; e.bimg = W; e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; blit(W, (i0 % 48) * X.EW, Math.floor(i0 / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, e.nosh ? 0 : .26); return }
   if (e.pose2 && e.state !== 'walk' && e.kind !== 'skate' && A.elves2) { const i2 = (o % 5) * 112 + POSE_E[e.pose2] * 16 + d, w = A.elves2.width / 48, h = A.elves2.height / 12; blit(A.elves2, (i2 % 48) * w, Math.floor(i2 / 48) * h, w, h, e, w * .75, .86, X.elfSize, n, .26); return }
   const mix = (base, f, nfr, wb) => { const W = A.elvesw;
     if (W) { const f2 = f * 2, j0 = Math.floor(f2) % (nfr * 2), odd = j0 & 1, m = j0 >> 1, i1 = odd ? base + (m + 1) % nfr : wb + m; e.bf = f2 - Math.floor(f2); e.bimg = odd ? X.elves : W; e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; if (odd) sheet = W; return odd ? wb + m : base + m }          /* the in-between pictures sit on their own sheet: main, between, main, between */
     const i0 = Math.floor(f) % nfr, i1 = base + (i0 + 1) % nfr; e.bf = f - Math.floor(f); e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; return base + i0 };          /* any looping move is mixed with its next picture, so skating, waving and talking flow too */
   if (e.kind === 'skate') idx = mix(2256 + o * 96 + d * 6, ((e.ph / 1.25 * 6) % 6 + 6) % 6, 6, 640 + o * 96 + d * 6);
-  else if (e.state === 'walk') { const c = e.dist / (ELF_STRIDE * X.elfSize), f12 = (c % 1) * 12, i0 = Math.floor(f12) % 12, base = (e.carry ? 960 : 0) + o * 192 + d * 12, i1 = base + (i0 + 1) % 12; idx = base + i0;
-    e.bf = f12 - Math.floor(f12); e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; gaitBody(e, c, facing(e), clamp(e.sp / Math.max(.2, e.v * .6), 0, 1), e.carry ? .03 : .045, .028) }
+  else if (e.state === 'walk') { const c = e.dist / (ELF_STRIDE * X.elfSize), f12 = (c % 1) * 12, i0 = Math.floor(f12) % 12, sn = e.snow && !!A.elvesn, base = sn ? (o % 2) * 192 + d * 12 : (e.carry ? 960 : 0) + o * 192 + d * 12, i1 = base + (i0 + 1) % 12; idx = base + i0; if (sn) sheet = A.elvesn;          /* a fort builder with a block of snow in its arms */
+   
+    e.bf = f12 - Math.floor(f12); e.bx = (i1 % 48) * X.EW; e.by = Math.floor(i1 / 48) * X.EH; gaitBody(e, c, facing(e), clamp(e.sp / Math.max(.2, e.v * .6), 0, 1), e.carry || e.snow ? .03 : .045, .028) }
+  else if (e.snow && A.elvesn) { sheet = A.elvesn; idx = 384 + (o % 2) * 16 + d }
   else if (e.wave) idx = mix(1616 + o * 64 + d * 4, (T * 5 + (e.seed || 0)) % 4, 4, o * 64 + d * 4);
   else if (e.carry) idx = 2736 + o * 16 + d;
   else if (e.talk) idx = mix(1936 + o * 64 + d * 4, (T * 3.4 + (e.seed || 0)) % 4, 4, 320 + o * 64 + d * 4);
   else idx = 1536 + o * 16 + d;
   if (e.state === 'idle' && !e.wave && e.kind !== 'skate') e.rk = .012 * Math.sin(T * .9 + (e.seed || 0) * 7);          /* standing: the slightest shift of weight */
-  blit(sheet, (idx % 48) * X.EW, Math.floor(idx / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, .26);
+  blit(sheet, (idx % 48) * X.EW, Math.floor(idx / 48) * X.EH, X.EW, X.EH, e, X.EW * .75, .86, X.elfSize, n, e.nosh ? 0 : .26);
 }
 /* ---------- small signs of life: breath in the cold air, and footprints that slowly fill with snow ---------- */
 const breaths = [], prints = [], LP = {};
@@ -926,7 +928,7 @@ function cometNow() { if (skyEv.some(e => e.k === 'comet')) return false; const 
 function sleighNow() { if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
 /* ---- fireworks beyond the hills: shells climb from behind the skyline, open into big flowers of sparks high over the village, and for a moment each one lights the snow in its own colour.
    Three kinds: a round flower, a ring round a small flower, and a gold willow whose sparks hang and fall. All of it is light, so it lives in the sky behind the picture and the hills hide its foot. ---- */
-const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0, fwOnce = false;          // colours of one shell: most sparks, the rest, the heart
+const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0, fwOnce = false, SESS = 0;          // colours of one shell: most sparks, the rest, the heart
 function fwShell(x, y1, kind, big, delay, far) { after(delay, () => { (far ? skyEv : fwE).push({ k: 'fw', t: 0, up: far ? rnd(1.05, 1.4) : rnd(1.25, 1.6), life: 8.5, x, x0: x + rnd(-50, 50) * (far ? 1 : 3), y0: far ? 350 : BH + 30, y1, kind, big, far, cs: kind === 2 ? [2, 6, 2] : pick(FWC), parts: null, L: kind === 2 ? rnd(4.4, 5.2) : rnd(2.7, 3.4), crk: kind === 0 && R() < .35 }); snd.chime(rnd(170, 230), 0, .45, .01) }) }
 /* a show: big shells that climb from below the view and open right over the village, small far ones beyond the hills between them, and a finale across the whole picture */
 function fireworksNow() {          /* one show each time the page is opened, soon after it connects: not again while it stays on, so it stays special */
@@ -1272,7 +1274,7 @@ function altPhase(a) { const dt = clamp(T - altUT, 0, .1); altUT = T; altU += dt
 const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, shb: [930, 210, 1380, 525] }; let fwS = null, fwU = 0, fwUT = 0; const fwMix = [null, null], altStop = { next: 30, at: -1, hold: 0, go: -99 };
 /* Moves taken from recordings of real people (elvesm.webp): climbing a ladder, reaching up to hang something, bending to set a parcel down.
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
-const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
+const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'], nbend: [416, 6, 0, 2, 0, 'elvesn'], nput: [608, 12, 0, 2, 0, 'elvesn'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
 function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
@@ -1537,7 +1539,8 @@ const stable = (() => {
   let DSP2 = null, hillS = [], xrevAt2 = 1e9; const xlS = XLights(NPXD.stable || []);
   function setProps() {
     if (!DSP2 && rdy) DSP2 = decorPlan(ctx, K, [ctx.DROPS[0][0], ctx.DROPS[0][1]], ctx.EXITS.map(e => [e.gate[0], e.gate[1], 4.5]).concat(ctx.SPOTS.map(s_ => [s_[0], s_[1], 1.8]), ctx.DROPS.map(d => [d[0], d[1], 3]), FEEDS.map(f => [f[0], f[1], 4]), [[FIRE[0], FIRE[1], 3.5], [0, 2.5, 5]], Array.from({ length: 12 }, (_, i) => [C0[0] + CDX * (-9 + i * 1.6), C0[1] + CDY * (-9 + i * 1.6), 4])), [[-13, 8, -22, -12.5]], 2412, 4.0);
-    props2 = buildProps(K, STORY.stable.props, SLOT2); if (DSP2) addDecor(props2, DSP2, 1); hillS = hillDecor(ctx, NPXD.stableSpots, 1, 1); blockAll(); GATH = STORY.stable.gather.map(k => SLOT2[k]).filter(Boolean);
+    props2 = buildProps(K, window.NPF ? STORY.stable.props.filter(q => !q || q.k !== 'snowfort') : STORY.stable.props, SLOT2);          /* the elves build the fort themselves now: the story's ready-made one is left out */
+    if (DSP2) addDecor(props2, DSP2, 1); hillS = hillDecor(ctx, NPXD.stableSpots, 1, 1); blockAll(); GATH = STORY.stable.gather.map(k => SLOT2[k]).filter(Boolean);
   }
   const nearGather = () => { const s = pick(GATH); for (let k = 0; k < 10; k++) { const a = R() * TAU, r = 1 + R() * 6, x = s[0] + r * Math.cos(a), y = s[1] + r * Math.sin(a); if (K.isWalk(x, y)) return [x, y] } return null };
   for (let c = 0; c < K.NX * K.NY; c++) if (K.walk[c] && K.crowd[c] <= 1) { const x = K.wx(c), y = K.wy(c), inP = Math.abs(x) < 15.2 && y > -7.6 && y < 4.6; ctx.CELLS.push(c); if (inP) { ctx.CELLS.push(c); PADD.push(c) } else if (y > -20 && Math.abs(x) < 12 && K.crowd[c] === 0) PADD.push(c) }
@@ -1553,7 +1556,7 @@ const stable = (() => {
     shoo(x, y, r) { for (const d of deer) if (d.state !== 'gone' && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseDeer(d) } });
   /* Presents for the reindeer: elves bring parcels up the path, and each sets its parcel down in the snow in front of a reindeer, which turns to it and puts its nose down.
      The parcels stay where they were put (until the page is opened afresh); once eight lie in the paddock no more are brought. */
-  const gifts = [], GIFT_MAX = 8, JSZ = .27, PBLK = [], blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])).concat([[-6.9, -21.0, 1.75], [-5.1, -21.0, 1.75]]).concat(PBLK));          // JSZ: how high the snow lies where the jump school is; its oval is kept clear of everyone else
+  const gifts = [], GIFT_MAX = 8, JSZ = .27, PBLK = [], FBLK = [], blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])).concat([[-6.9, -21.0, 1.75], [-5.1, -21.0, 1.75]]).concat(PBLK, FBLK));          // JSZ: how high the snow lies where the jump school is; its oval is kept clear of everyone else
   function drawGift(a, n) { const ppm = a.P.s * .6, w = ppm * .34; g.globalAlpha = .3 * (1 - .35 * n); g.fillStyle = '#0a1830'; g.beginPath(); g.ellipse(a.P.x + w * .15, a.P.y, w * 1.05, w * .34, 0, 0, TAU); g.fill(); g.globalAlpha = 1; bitDraw(BITK.parcel + a.k, a.P.x, a.P.y, ppm, a.rot, n, 1, false, .545) }
   const sparade = Parade({ ctx, list: () => els, pose: 'scoop',
     plan() {
@@ -1765,9 +1768,10 @@ const stable = (() => {
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
   function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop', 'psleigh', 'psleighp'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
+  let fortLd = null; function loadFort() { if (!window.NPF) return Promise.resolve(); if (!fortLd) fortLd = Promise.race([Promise.all(['elvesn', 'fort'].map(k => A[k] ? 0 : loadImg(k + SFX + '.webp?f=1&').then(im => { A[k] = im }))).catch(() => {}), new Promise(r => setTimeout(r, 9000))]); return fortLd }          /* the fort's pictures are waited for (a while), so the fort is there when the camera opens and does not pop in later */
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
-    ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
+    ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') }).concat([loadFort()])).then(() => {
       const cut = img => { const c = mk(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(B.mask, 0, 0, img.width, img.height); return c };
       B.plateN = cut(B.night); B.plateD = cut(B.day); bakeDusk(B.plateD, B.plateN); ctx.elves = A.elves; ctx.EW = A.elves.width / 48; ctx.EH = A.elves.height / 58; ctx.halo = B.halo;
       try { const h = BH - ctx.DY0, c = mk(BW, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(B.depth, 0, 0);
@@ -1920,6 +1924,114 @@ const stable = (() => {
     if (a.gnd) { const im = A.psleighp, cw = im.width / 4, ch = im.height / 2, f = clamp(a.f, 0, 7), i0 = Math.min(6, Math.floor(f)), i1 = i0 + 1; a.bf = f - i0; a.bimg = im; a.bx = (i1 % 4) * cw; a.by = (i1 >> 2) * ch; blit(im, (i0 % 4) * cw, (i0 >> 2) * ch, cw, ch, a, cw / 8.6, .58, 1, n, 0) }
     else { const im = A.psleigh, cw = im.width / 8, ch = im.height / 4, k = ((Math.round((facing(a) + Math.PI / 2) / (Math.PI / 16)) % 32) + 32) % 32; a.bf = 0; a.bimg = null; blit(im, (k % 8) * cw, (k >> 3) * ch, cw, ch, a, cw / 8.6, .58, 1, n, 0) }
     if (n > .15 && a.L.s > 0 && a.vz < .6) { const r = a.L.s * (1.25 + .08 * Math.sin(T * 5.1)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 * n * a.fade; g.drawImage(warm, a.L.x - r, a.L.y - r, 2 * r, 2 * r); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 } }          // its lantern, lit after dark
+  /* ---- the snow fort in the flight-school yard. The elves build it while she watches: each block of snow is taken from the stack on the sledge, carried round the wall
+     (or in through the gate and up the snow steps), and set in its place. The wall and the tower grow a block at a time; then the flag goes up and they cheer.
+     The fort at every stage, the stack and the block-carrying elves are rendered pieces (fort.py); fort.js lists what each new block adds to the picture, so the page
+     only lays the newest piece over what it already shows. Places here are in the camera's own frame at that spot: u to the right, w away, in metres.
+     Blocks go on in building order wherever they touch: an elf who gets to the wall before the block next to its own is in waits with the block in its arms.
+     Blocks that are nowhere near each other in the picture (one on the tower, one on the front wall) can go on in either order. ---- */
+  const NF = window.NPF || null, FQ = { on: false, sess: -1, k: 0, give: 0, early: new Set(), crew: [], cB: null, cF: null, cP: null, fs: 1, kd: -1, pd: -1, flI: 0, flT: 0, doneT: -1, flagger: null, P: {}, popT: 0, cued: false };
+  const FW = (u, w) => [NF.site[0] + u * NF.rh[0] + w * NF.fh[0], NF.site[1] + u * NF.rh[1] + w * NF.fh[1]], FLo = (x, y) => { const dx = x - NF.site[0], dy = y - NF.site[1]; return [dx * NF.rh[0] + dy * NF.rh[1], dx * NF.fh[0] + dy * NF.fh[1]] }, FHd = (du, dw) => Math.atan2(du * NF.rh[1] + dw * NF.fh[1], du * NF.rh[0] + dw * NF.fh[0]);
+  const fz = (u, w) => {          // how high the snow is underfoot inside the fort: the three steps, then the flat top of the mound
+    const g_ = NF.ring; if ((u / (g_[0] - .15)) ** 2 + (w / (g_[1] - .15)) ** 2 >= 1) return 0; const st = NF.stair;
+    if (Math.abs(u) < .45 && w < st[st.length - 1][0] + .085) { let h = 0; for (const s of st) if (w > s[0] - .085) h = s[1]; return h }
+    const m = NF.mound, r = Math.hypot((u - m[0]) / m[2], (w - m[1]) / m[3]), t = clamp((r - m[5]) / (1 - m[5]), 0, 1); return m[4] * (1 - t * t * (3 - 2 * t)) };
+  const FRN = NF ? Array.from({ length: 12 }, (_, i) => [(NF.ring[0] + .8) * Math.cos(i * Math.PI / 6), (NF.ring[1] + .8) * Math.sin(i * Math.PI / 6)]) : [], fnode = (u, w) => ((Math.round(Math.atan2(w / (NF.ring[1] + .8), u / (NF.ring[0] + .8)) / (Math.PI / 6)) % 12) + 12) % 12;
+  const FRN2 = FRN.map((p, i) => i === 11 || i < 2 ? p : [p[0] * (NF.ring[0] + 1.35) / (NF.ring[0] + .8), p[1] * (NF.ring[1] + 1.35) / (NF.ring[1] + .8)]);          // those coming back empty-handed keep to an outer lane, so the two streams pass each other (by the stack there is only room for one lane)
+  const FIN = NF ? [[0, -(NF.ring[1] + .8)], [0, -NF.ring[1] - .12]].concat(NF.stair.map(s => [0, s[0]]), [[0, NF.stair[NF.stair.length - 1][0] + .2]]) : [];          // in through the gate and up the steps
+  const FPK = NF ? [{ u: NF.P.u - 1.11, w: NF.P.v + .3, fu: 1, fw: 0, ins: false }, { u: NF.P.u - .3, w: NF.P.v - 1.26, fu: 0, fw: 1, ins: false }] : [];          // where they stand to take a block: at the side of the stack, and at its front
+  const FGA = [[-1.6, -2.45], [1.5, -2.5], [-.75, -2.8], [.8, -2.85]], FHOME = [[-.82, -.12], [.82, -.12]];
+  if (NF) { FBLK.push([NF.site[0], NF.site[1], 3.9]); const p = FW(NF.P.u, NF.P.v); FBLK.push([p[0], p[1], 2.2]); for (let i = ctx.CELLS.length - 1; i >= 0; i--) { const x = K.wx(ctx.CELLS[i]), y = K.wy(ctx.CELLS[i]); if (FBLK.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] + .4)) ctx.CELLS.splice(i, 1) } }          // the reindeer and the other elves keep clear of the fort, the path round it and the stack
+  function fring(i0, i1, L) { const d = ((i1 - i0) % 12 + 12) % 12; let st = d < 6 ? 1 : d > 6 ? -1 : ((9 - i0) % 12 + 12) % 12 < 6 ? 1 : -1; const n = st > 0 ? d : 12 - d, out = [L[i0]]; for (let k = 1; k <= n; k++) out.push(L[((i0 + st * k) % 12 + 12) % 12]); return out }
+  function froute(a, b, out_) {          // a, b: { u, w, ins }. Round the outside of the wall the short way; the inside is reached through the gate only
+    if (a.ins && b.ins) return [[b.u, b.w]]; const pts = []; if (a.ins) for (let i = FIN.length - 1; i >= 1; i--) pts.push(FIN[i]);
+    const i0 = a.ins ? 9 : fnode(a.u, a.w), i1 = b.ins ? 9 : fnode(b.u, b.w); if (a.ins || b.ins || i0 !== i1 || Math.hypot(a.u - b.u, a.w - b.w) > 1.6) for (const p of fring(i0, i1, out_ ? FRN2 : FRN)) pts.push(p);
+    if (b.ins) for (let i = 1; i < FIN.length; i++) pts.push(FIN[i]); pts.push([b.u, b.w]); const hy = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), A_ = [a.u, a.w];
+    if (!a.ins) while (pts.length >= 2 && hy(A_, pts[1]) < hy(pts[0], pts[1]) + .05) pts.shift();          // no doubling back to a corner it is already past
+    if (!b.ins) while (pts.length >= 3 && hy(pts[pts.length - 3], pts[pts.length - 1]) < hy(pts[pts.length - 3], pts[pts.length - 2]) + .05) pts.splice(pts.length - 2, 1); return pts }
+  function fspot(it) {          // where an elf stands to set this block, and which way it faces
+    const k = it[0], u = it[1], w = it[2], z = it[3];
+    if (k === 'W' || k === 'B') { const g_ = NF.ring; let nx = u / (g_[0] * g_[0]), ny = w / (g_[1] * g_[1]); const l = Math.hypot(nx, ny); nx /= l; ny /= l; return { u: u + nx * .58, w: w + ny * .58, fu: -nx, fw: -ny, ins: false, hi: z > .5 } }
+    const tw = NF.tower; let a = Math.atan2(w - tw[1], u - tw[0]); if (a > -.26 && a <= Math.PI / 2) a = -.26; else if (a > Math.PI / 2 || a < -2.88) a = -2.88;          // the tower is built from in front of it and from its two sides, never from behind
+    if (a === -.26 || a === -2.88) a += (a < -1 ? 1 : -1) * .3 * (Math.round(u * 7 + z * 9) % 3 + 3) % 3;          /* blocks for the back of the tower: not all from the very same footprints */
+    const su = tw[0] + Math.cos(a) * (tw[2] + .42), sw = tw[1] + Math.sin(a) * (tw[2] + .42), l = Math.hypot(u - su, w - sw) || 1; return { u: su, w: sw, fu: (u - su) / l, fw: (w - sw) / l, ins: true, hi: z - fz(su, sw) > .5 } }
+  const fortElf = i => ({ kind: 'elf', fort: true, P: {}, draw: drawElf, o: i % 2, x: 0, y: 0, h: 0, v: 1.2, sp: 0, seed: R() * 9, talk: false, wave: false, carry: false, snow: false, state: 'idle', t: 0, dist: R() * 3, busy: true, temp: true, tm: -1, tr: 0, tg: 0, tb: 0, face: null, mv: null, pz: 0, st: 'toPile', wp: [], wi: 0, tk: -1, ins: false, pk: i % 2, waveT: 0, id: i, at: null, sp_: null });
+  const fput = (e, u, w) => { const p = FW(u, w); e.x = p[0]; e.y = p[1]; e.pz = fz(u, w); e.nosh = e.pz > .08; e.at = { u, w, ins: e.ins } };
+  function fgo(e, pts, v) { e.wp = pts.map(p => p.length > 2 ? [p[0], p[1]] : FW(p[0], p[1])); e.wi = 0; e.v = v; e.state = 'walk'; e.mv = null }
+  function fwalk(e, dt) { const w = e.wp[e.wi]; if (!w) { e.state = 'idle'; e.sp = 0; return true } const dx = w[0] - e.x, dy = w[1] - e.y, d = Math.hypot(dx, dy), st = e.v * dt; e.state = 'walk'; e.sp = e.v; turn(e, Math.atan2(dy, dx), dt);
+    let end = false; if (d <= st) { e.x = w[0]; e.y = w[1]; if (++e.wi >= e.wp.length) { e.state = 'idle'; e.sp = 0; end = true } } else { e.x += dx / d * st; e.y += dy / d * st; e.dist += st }
+    const l = FLo(e.x, e.y), z = fz(l[0], l[1]); e.pz += (z - e.pz) * Math.min(1, dt * 14); e.nosh = e.pz > .08; if (e.pz > .02) e.fd = e.dist; return end }          /* no footprints on the ground while it is up on the steps or the mound */
+  /* one movement serves for setting a block down and, run backwards, for picking one up. ph 0: the block held at the chest; .5: the hands at the wall (or on the stack); 1: empty arms back at the sides */
+  function fmv(e, hi, ph) { ph = clamp(ph, 0, 1); if (hi) e.mv = { k: 'nput', f: ph * 11 }; else if (ph < .5) e.mv = { k: 'nbend', f: ph * 10 }; else e.mv = { k: 'bend', f: 6 + (ph - .5) * 10 } }
+  function fortCanvases() { if (FQ.cB || !A.fort) return; const fs = FQ.fs = A.fort.width / NF.aw, mkc = L => mk(Math.round(L.w * fs), Math.round(L.h * fs)); FQ.cB = mkc(NF.B); FQ.cF = mkc(NF.F); FQ.cP = mkc(NF.P); FQ.kd = FQ.pd = -1 }
+  function fpatch(c, r) { const fs = FQ.fs, x = c.getContext('2d'); x.clearRect(r[0] * fs, r[1] * fs, r[2] * fs, r[3] * fs); x.drawImage(A.fort, r[4] * fs, r[5] * fs, r[2] * fs, r[3] * fs, r[0] * fs, r[1] * fs, r[2] * fs, r[3] * fs); c._v = (c._v || 0) + 1; const dk = dusk.get(c); if (dk) { dk.width = 0; dusk.delete(c) } }
+  function fnight(S, c, n) {          // after dark, packed snow is no brighter than the snow it stands on: a darker, bluer copy of the picture is drawn
+    let q = S.nc; if (!q || q.width !== c.width || q.height !== c.height) { q = S.nc = mk(c.width, c.height); S.nv = -1 } if (S.nv === c._v && Math.abs(n - S.nn) < .025) return q; S.nv = c._v; S.nn = n;
+    const x = q.getContext('2d'); x.globalCompositeOperation = 'copy'; x.globalAlpha = 1; x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = (LITE ? .48 : .36) * n; x.fillStyle = 'rgb(28,44,90)'; x.fillRect(0, 0, q.width, q.height); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; const dk = dusk.get(q); if (dk) { dk.width = 0; dusk.delete(q) } return q }
+  function fortSync() {          // bring the three pictures up to date with how far the building has got
+    fortCanvases(); if (!FQ.cB) return; const base = (c, L) => fpatch(c, [0, 0, L.w, L.h, L.base[0], L.base[1]]);
+    if (FQ.kd < 0 || FQ.kd > FQ.k) { base(FQ.cB, NF.B); base(FQ.cF, NF.F); FQ.kd = NF.k0; FQ.flI = 0 }
+    while (FQ.kd < FQ.k) { const s = NF.st[FQ.kd - NF.k0]; for (let i = 1; i < s.length; i++) fpatch(s[0] ? FQ.cF : FQ.cB, s[i]); FQ.kd++ }
+    const took = NF.pp.length - (NF.nb - FQ.give); if (FQ.pd < 0 || FQ.pd > took) { base(FQ.cP, NF.P); FQ.pd = 0 } while (FQ.pd < took) { for (const r of NF.pp[FQ.pd]) fpatch(FQ.cP, r); FQ.pd++ }
+    if (FQ.k >= NF.ns && T > FQ.flT) { FQ.flT = T + (LITE ? .34 : .17); FQ.flI = (FQ.flI + 1) % NF.fl.f.length; const r = NF.fl.r, f = NF.fl.f[FQ.flI]; fpatch(FQ.cB, [r[0], r[1], r[2], r[3], f[0], f[1]]) } }          /* the pennant ripples */
+  const fhit = (a, b) => a[0] === b[0] && a[1][0] < b[1][0] + b[1][2] && b[1][0] < a[1][0] + a[1][2] && a[1][1] < b[1][1] + b[1][3] && b[1][1] < a[1][1] + a[1][3];          // two new pieces that change the same part of the same picture
+  const fcan = t => { const st = NF.st, me = st[t - NF.k0]; for (let j = FQ.k; j < t; j++) if (!FQ.early.has(j) && fhit(st[j - NF.k0], me)) return false; return true };
+  function fcommit(t) { fortCanvases(); if (FQ.cB && FQ.kd >= 0) { const s = NF.st[t - NF.k0]; for (let i = 1; i < s.length; i++) fpatch(s[0] ? FQ.cF : FQ.cB, s[i]) } if (t === FQ.k) { FQ.k++; while (FQ.early.has(FQ.k)) { FQ.early.delete(FQ.k); FQ.k++ } } else FQ.early.add(t) }
+  const fortReady = () => !!(NF && A.fort && A.elvesn && A.elvesm);
+  function fortPop() {          // at the start of a visit the fort is part built and the crew is already at work; later in the same visit it is as far along as they have got
+    FQ.crew.length = 0; FQ.flagger = null; FQ.popT = T; FQ.on = fortReady(); if (!FQ.on) return;
+    if (FQ.sess !== SESS) { FQ.sess = SESS; FQ.k = NF.nb - 50 - Math.floor(R() * 13); FQ.doneT = -1;          /* 50 to 62 blocks still to set: about two and a half minutes to the flag, inside one stay of the camera */
+      FQ.cued = false } FQ.give = Math.min(FQ.k, NF.nb); FQ.kd = FQ.pd = -1; FQ.early.clear();
+    if (FQ.k >= NF.ns) { FQ.k = NF.ns; for (let i = 0; i < 2; i++) { const e = fortElf(i); e.ins = true; fput(e, FHOME[i][0], FHOME[i][1]); e.h = FHd(0, -1); e.st = 'home'; e.t = rnd(0, 9); FQ.crew.push(e) } if (FQ.doneT < 0) FQ.doneT = T - 99; return }
+    if (FQ.k > NF.nb) FQ.k = NF.nb; const n = 5;
+    for (let i = 0; i < n; i++) { const e = fortElf(i); FQ.crew.push(e);
+      if (i < 2 && FQ.give < NF.nb) { e.tk = FQ.give++; e.sp_ = fspot(NF.items[e.tk]); e.snow = true; const pts = [[FPK[e.pk].u, FPK[e.pk].w]].concat(froute(FPK[e.pk], e.sp_)), j = i ? 1 : Math.max(1, pts.length - 2); fput(e, pts[j - 1][0], pts[j - 1][1]); fgo(e, pts.slice(j), 1.15); e.h = Math.atan2(e.wp[0][1] - e.y, e.wp[0][0] - e.x); e.st = 'toWall' }
+      else { const nd = [0, 0, 10, 5, 8][i], s = FPK[e.pk]; fput(e, FRN[nd][0], FRN[nd][1]); fgo(e, froute({ u: FRN[nd][0], w: FRN[nd][1], ins: false }, s), 1.3); e.h = Math.atan2(e.wp[0][1] - e.y, e.wp[0][0] - e.x) } } }
+  function fortSpare(e) {          // no blocks left to fetch: one goes up to raise the flag, the rest gather in front to watch
+    if (!FQ.flagger) { FQ.flagger = e; const tw = NF.tower, s = { u: tw[0], w: tw[1] - tw[2] - .42, ins: true }; e.sp_ = s; fgo(e, froute(e.at, s), 1.3); e.st = 'toFlag'; return }
+    const j = FQ.crew.filter(q => q.ga !== undefined).length % FGA.length, s = { u: FGA[j][0], w: FGA[j][1], ins: false }; e.ga = j; e.sp_ = s; fgo(e, froute(e.at, s), 1.3); e.st = 'toGather' }
+  function stepFort(dt) {
+    if (!NF) return; if (!FQ.on) { if (T - FQ.popT < 2 && fortReady()) fortPop(); return } fortSync(); const NB = NF.nb, NS = NF.ns, toCam = e => Math.atan2(ctx.CAMY - e.y, ctx.CAMX - e.x);
+    if (!FQ.cued && FQ.k < NS && T - FQ.popT > 26 && !CAMV.cue && !CAMV.shot) { FQ.cued = true; camCue('1', 'fort') }
+    if ((FQ.k >= NB - 12 && FQ.k < NS) || (FQ.doneT > 0 && T < FQ.doneT + 7)) nextSwitch = Math.max(nextSwitch, T + 12);          /* the camera does not change over by itself just as the last blocks and the flag go up */          /* the Zoom button may glow for the building, once, when nothing else has it */
+    for (let i = FQ.crew.length - 1; i >= 0; i--) { const e = FQ.crew[i]; e.t += dt; e.wave = e.waveT > T;
+      if (e.st === 'toPile') { const w_ = e.wp[e.wp.length - 1];          /* if someone is still at that side of the stack, it stops a step short and waits its turn */
+        if (e.wi >= e.wp.length - 1 && Math.hypot(w_[0] - e.x, w_[1] - e.y) < .75 && FQ.crew.some(q => q !== e && q.pk === e.pk && q.st === 'pick')) { e.state = 'idle'; e.sp = 0; turn(e, Math.atan2(w_[1] - e.y, w_[0] - e.x), dt) }
+        else if (fwalk(e, dt)) { e.st = 'pick'; e.t = 0; e.took = false; e.ins = false; e.at = FPK[e.pk] } }
+      else if (e.st === 'pick') { const s = FPK[e.pk]; turn(e, FHd(s.fu, s.fw), dt); if (FQ.give >= NB && !e.took) { fortSpare(e); continue } if (e.t < .3) { e.hiP = NF.pile[Math.max(0, NB - FQ.give - 1)][2] > .62; continue }
+        const u = (e.t - .3) / 1.25; fmv(e, e.hiP, 1 - u); if (!e.took && u >= .5) { e.took = true; e.tk = FQ.give++ }
+        if (u >= 1) { e.mv = null; e.snow = true; e.sp_ = fspot(NF.items[e.tk]); fgo(e, froute(s, e.sp_), 1.15); e.st = 'toWall' } }
+      else if (e.st === 'toWall') { if (fwalk(e, dt)) { e.st = 'wait'; e.t = 0; e.ins = e.sp_.ins; e.at = e.sp_ } }
+      else if (e.st === 'wait') { turn(e, FHd(e.sp_.fu, e.sp_.fw), dt); if (e.t > .25 && fcan(e.tk)) { e.st = 'place'; e.t = 0; e.put = false } }
+      else if (e.st === 'place') { const u = e.t / 1.35; turn(e, FHd(e.sp_.fu, e.sp_.fw), dt); fmv(e, e.sp_.hi, u); if (!e.put && u >= .5) { e.put = true; e.snow = false; fcommit(e.tk) }
+        if (u >= 1) { e.mv = null; if (FQ.give >= NB) fortSpare(e); else { const c = [0, 0]; for (const q of FQ.crew) if (q !== e && (q.st === 'pick' || q.st === 'toPile')) c[q.pk]++; e.pk = c[0] < c[1] ? 0 : c[1] < c[0] ? 1 : 1 - e.pk; fgo(e, froute(e.at, FPK[e.pk], true), 1.3); e.st = 'toPile' } } }          /* back for another, to whichever side of the stack is less busy */
+      else if (e.st === 'toFlag') { if (fwalk(e, dt)) { e.st = 'flagWait'; e.t = 0; e.ins = true; e.at = e.sp_ } }
+      else if (e.st === 'flagWait') { turn(e, FHd(0, 1), dt); if (FQ.k >= NB && e.t > .5) { e.st = 'raise'; e.t = 0; camCue('1', 'fort') } }
+      else if (e.st === 'raise') { e.mv = { k: 'hang', f: e.t * 9 }; if (FQ.k < NS && e.t > .7 + .85 * (FQ.k - NB)) FQ.k++;          /* the pole comes up out of the tower in four pulls */
+        if (FQ.k >= NS && e.t > .7 + .85 * (NS - NB) + .3) { e.mv = null; e.st = 'cheer'; FQ.doneT = T; snd.arp(); const o = {}, p = FW(NF.tower[0], NF.tower[1]); P2(p[0], p[1], NF.pole[NF.pole.length - 1], o); for (let q = 0; q < 26; q++) sparks.push([o.x + rnd(-6, 22), o.y + rnd(-4, 12), rnd(-40, 40), rnd(-46, 8), 0, rnd(.7, 1.6), R() < .5 ? 2 : 0]) } }
+      else if (e.st === 'toGather') { if (fwalk(e, dt)) { e.st = 'gather'; e.t = 0; e.at = e.sp_ } }
+      else if (e.st === 'gather') { const l = FLo(e.x, e.y); turn(e, FHd(-l[0], .4 - l[1]), dt); if (FQ.doneT > 0 && FQ.k >= NS) { e.st = 'cheer'; e.t = 0 } }
+      else if (e.st === 'cheer') { if (e !== FQ.flagger) { const l = FLo(e.x, e.y); turn(e, FHd(-l[0], .4 - l[1]), dt) } else turn(e, toCam(e), dt); e.wave = true;
+        if (T > FQ.doneT + 6.5) { e.wave = false;          // the one who raised the flag and one more stay inside; the others go back to their work
+          if (e === FQ.flagger || !FQ.crew.some(q => q.hm === 1)) { const j = e === FQ.flagger ? 0 : 1; e.hm = j; e.sp_ = { u: FHOME[j][0], w: FHOME[j][1], ins: true }; fgo(e, froute(e.at, e.sp_), 1.1); e.st = 'toHome' }
+          else { const pts = froute(e.at, { u: FRN[11][0], w: FRN[11][1], ins: false }).map(q => FW(q[0], q[1])).map(q => [q[0], q[1], 1]); pts.push([29.4, -10.8, 1], [31.2, -12.6, 1], [37, -12.6, 1]); fgo(e, pts, 1.1); e.st = 'leave' } } }
+      else if (e.st === 'toHome') { if (fwalk(e, dt)) { e.st = 'home'; e.t = rnd(0, 6); e.ins = true; e.at = e.sp_ } }
+      else if (e.st === 'home') { turn(e, toCam(e), dt); if (e.t > e.nx) { e.t = 0; e.nx = rnd(16, 34); e.waveT = T + 3 } else if (e.nx === undefined) e.nx = rnd(8, 20) }          /* the two who stay look out over the wall, and wave now and then */
+      else if (e.st === 'leave') { if (fwalk(e, dt)) FQ.crew.splice(i, 1) }
+    } }
+  const fshade = blob(0, 8, 30, .62), fd_ = {}, fdep = (u, w) => { const p = FW(u, w); P2(p[0], p[1], 0, fd_); return fd_.d };
+  const FLY = NF ? ['B', 'F', 'P'].map(k => ({ kind: 'fort', L: k, P: {}, draw: drawFortL, a: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, x: NF.site[0], y: NF.site[1] } })) : [];
+  function drawFortL(S, n) { const c0 = S.L === 'B' ? FQ.cB : S.L === 'F' ? FQ.cF : FQ.cP, L = NF[S.L], P = S.a.P; if (!c0 || !(P.s > 0)) return; const c = n > .04 ? fnight(S, c0, n) : c0;
+    if (S.L !== 'F') { const k = S.L === 'B' ? 1 : .42, rx = P.s * 2.9 * k, ry = P.s * (S.L === 'B' ? 1.0 : .62), dy_ = P.s * (S.L === 'B' ? .05 : -.02);          /* it stands in its own soft shadow, a little longer toward the back right by day, like the buildings' */
+      g.save(); g.translate(P.x + P.s * .1, P.y + dy_); g.rotate(.15); g.globalAlpha = .5 + .12 * (1 - n); g.drawImage(fshade, -rx, -ry, 2 * rx, 2 * ry); if (n < .9) { g.globalAlpha = .34 * (1 - n); g.drawImage(fshade, -rx * .8 + P.s * .7 * k, -ry * 1.05 - P.s * .3 * k, 2 * rx, 2 * ry) } g.restore(); g.globalAlpha = 1 }
+    blit(c, 0, 0, c.width, c.height, S.a, NF.ppm * FQ.fs, L.ay / L.h, 1, n, 0) }
+  function fortActs() { if (!FQ.on || !FQ.cB) return; const o = FQ.P; P2(NF.site[0], NF.site[1], 0, o); const d0 = o.d, dc = fdep(0, 1) - d0;
+    for (const S of FLY) { const a = S.a.P; if (S.L === 'P') { const p = FW(NF.P.u, NF.P.v); P2(p[0], p[1], 0, S.P); a.x = S.P.x; a.y = S.P.y; a.s = S.P.s; a.d = fdep(NF.P.u, NF.P.v - 1.25); S.a.x = p[0]; S.a.y = p[1]; S.sd = d0 + dc * NF.P.v }
+      else { a.x = o.x; a.y = o.y; a.s = o.s; S.P.s = o.s; S.P.x = o.x; S.P.y = o.y; S.P.d = d0; if (S.L === 'B') { S.sd = d0 + dc * (NF.ring[1] + .3); a.d = fdep(0, -1.0) } else { S.sd = d0 + dc * (-NF.ring[1] - .28); a.d = fdep(0, -NF.ring[1] - .75) } } acts2.push(S) }
+    for (const e of FQ.crew) { P2(e.x, e.y, e.pz, e.P); e.sd = d0 + dc * FLo(e.x, e.y)[1]; acts2.push(e) } }
+  function fortGlow(n) { if (!FQ.on || !FQ.cB || n < .12) return; const o = {}; g.globalCompositeOperation = 'lighter';          // the two lanterns at the gate are lit after dark
+    for (const l of NF.lant) { const p = FW(l[0], l[1]); P2(p[0], p[1], .9, o); const r = o.s * (1.15 + .06 * Math.sin(T * 5.3 + l[0] * 9)); g.globalAlpha = .5 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = .8 * n; g.drawImage(glint[2], o.x - o.s * .16, o.y - o.s * .16, o.s * .32, o.s * .32) }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
   /* ---- the sledding lane, up in the right-hand corner: elves ride sleds down the lantern-lit lane out of the trees, glide out on the flat and brake with their heels,
      then get up and pull the sled back up the side of the lane and in among the trees, where they turn round out of sight. Heights along both lines come from the 3D hill.
      Three riders keep it going; now and then all of them wait at the top and come down one behind the other. ---- */
@@ -1973,9 +2085,9 @@ const stable = (() => {
       if (i >= nh) { d.parent = deer[(i - nh) % Math.max(1, nh - 1)]; d.sc = .6; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
       else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
       deer.push(d) }
-    for (const r of runs) r.on = false; nextRun = T + rnd(12, 25); psReset(); ps.next = 0;
+    for (const r of runs) r.on = false; nextRun = T + rnd(12, 25); psReset(); ps.next = 0; fortPop();
   }
-  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepRun(dt); stepPS(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepRun(dt); stepPS(dt); stepFort(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
   const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
   const SPK = N2.sparkle || [];
@@ -2007,12 +2119,13 @@ const stable = (() => {
     for (const p of hillS) { P2(p.x, p.y, p.z, p.P); acts2.push(p) }
     for (const u of sconvoy.units) if (u.on) { P2(u.x, u.y, 0, u.P); acts2.push(u) }
     for (const h of shares.hs) if (!h.hid) { P2(h.x, h.y, 0, h.P); acts2.push(h) }
-    for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) }
-    acts2.sort((a, b) => b.P.d - a.P.d); for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
-    drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
+    for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) } fortActs();
+    acts2.sort((a, b) => (b.sd === undefined ? b.P.d : b.sd) - (a.sd === undefined ? a.P.d : a.sd));          /* sd: the fort and its builders are put in order along the line of sight at that spot, which is not square to the picture there */
+    for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
+    drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); fortGlow(n); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -2021,7 +2134,7 @@ const turning = []; let tapN = 0;
 function tapAt(cx, cy) {
   if (state !== 'live' || switching) return null; const r = cv.getBoundingClientRect(), s = Math.max(r.width / BW, r.height / BH); let x = (cx - r.left - (r.width - BW * s) / 2) / s, y = (cy - r.top - (r.height - BH * s) / 2) / s;
   if (!(x >= 0 && x <= BW && y >= 0 && y <= BH)) return null; x = (x - CAMV.tx) / CAMV.z; y = (y - CAMV.ty) / CAMV.z; for (let k = 0; k < 10; k++) fsp.push([x + rnd(-7, 7), y + rnd(-7, 7), rnd(-36, 36), rnd(-50, 12), 0, rnd(.5, 1.1), R() < .5 ? 2 : 0]);
-  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors, benchers) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait')); let best = null, bd = 1e9;
+  const sc = SCENES[cur], L = cur === 0 ? elves.concat(visitors, benchers) : sc.els.concat(sc.deer, sc.sleds.filter(e => e.ph !== 'wait'), sc.fort ? sc.fort.crew : []); let best = null, bd = 1e9;
   for (const a of L) { if (a.state === 'gone' || !a.P || !(a.P.s > 0)) continue; const hgt = a.P.s * (a.kind === 'deer' ? 1.15 * (a.sc || 1) : .95), d = Math.hypot(a.P.x - x, a.P.y - hgt * .5 - y); if (d < Math.max(40, hgt * .85) && d < bd) { bd = d; best = a } }
   snd.chime(PENT[(tapN++) % 7] * 2, 0, .3, .025); if (!best) return 'sparkle';
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
@@ -2030,6 +2143,7 @@ function tapAt(cx, cy) {
     if (best.hit || best.pose || best.gift || best.fed || best.zoom > 0 || best.leaving || best.air) return 'busy';
     if (cur === 1 && best.parent && sc.zoomOne(best)) { snd.jingle(3, .025); return 'calf' }
     if (best.state !== 'idle') return 'busy'; best.graze = false; best.look = 0; best.pt = 3.8; best.t = Math.max(best.t, 3.8); turning.push([best, toCam, T + 2.4]); snd.jingle(2, .03); return 'deer' }
+  if (best.fort) { if (best.st !== 'home') return 'busy'; best.waveT = T + 2.8; return 'elf' }          /* the two who stay in the finished fort wave back */
   if (best.bench) { if (best.state !== 'idle' || (best.mv && best.mv.k === 'bend')) return 'busy'; best.waveT = T + 2.8; if (best.bench !== 'carry') best.rest = Math.max(best.rest, .2); return 'elf' }          /* a worker at the toy bench looks up from the job and waves */
   if (best.busy || best.carry || best.leaving || best.temp || best.drop || best.kind !== 'elf' || best.path === undefined) return 'busy';
   if (best.state === 'walk') { best.sp = 0; best.state = 'idle' } best.t = Math.max(best.state === 'idle' ? 3.2 : 0, 3.2); best.wave = true; best.talk = false; best.face = toCam; return 'elf';
@@ -2056,6 +2170,7 @@ const FOCUS = { '0': {
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     school: { z: 2.0, hold: 20, when: () => true, at: () => [(stable.jumpers[0].P.x + stable.jumpers[1].P.x + stable.jumpers[2].P.x) / 3, (stable.jumpers[0].P.y + stable.jumpers[1].P.y + stable.jumpers[2].P.y) / 3 - 20] },
     window: { z: 2.6, hold: 14, when: () => stable.shw.length > 0 || T < stable.srd.act, at: () => { const q = stable.SWIN; return q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 - 10] : null } },
+    fort: { z: 2.3, hold: 150, when: () => stable.fort.on && (stable.fort.k < NPF.ns || T < stable.fort.doneT + 9), at: () => { const P = stable.fort.P; return P.s > 0 ? [P.x + P.s * .6, P.y - P.s * 1.0] : null } },
     sleigh: { z: 1.7, hold: 70, when: () => { const q = stable.ps; return q.ph === 'pole' || q.ph === 'rope' || q.ph === 'unhitch' || (q.ph === 'call' && q.far.on && q.far.pi > q.far.path.length - 3) }, at: () => { const q = stable.ps; return q.P.s > 0 ? [q.P.x + q.P.s * 1.2, q.P.y - q.P.s * .9] : null } },
     brush: { z: 2.4, hold: 16, when: () => stable.care && stable.care.phase === 1, at: () => stable.care ? cenP([stable.care.e, stable.care.d]) : null },
     nuzzle: { z: 2.3, hold: 10, when: () => stable.nuz && stable.nuz.phase === 1, at: () => stable.nuz ? cenP([stable.nuz.A, stable.nuz.C]) : null },
@@ -2246,7 +2361,7 @@ function connect(auto) { if (auto === true) gcEvent('auto-connect', 'Opened alre
     .catch(() => { state = 'standby'; txt.textContent = 'The signal dropped. Tap to try again.'; goBtn.textContent = 'Tap to connect'; goBtn.hidden = false });
 }
 function goLive() {
-  state = 'live'; fwOnce = false; perfN = 0; perfT = 0; music.start(); app.classList.remove('off'); gate.hidden = true; lastInput = Date.now(); last = performance.now(); cur = 0; X = C1; switching = false; camReset(); prints.length = 0; breaths.length = 0; XD = xday(now()); if (propsDirty) { propsDirty = false; setProps() } buildTicker(); populate(); santaAt = santaDays(now()) ? T + rnd(10, 15) : 1e9; stepActors(.01); camButtons(); nextSwitch = T + CAM_SWITCH_S; if (stable) stable.load().catch(() => {});
+  state = 'live'; fwOnce = false; SESS++; perfN = 0; perfT = 0; music.start(); app.classList.remove('off'); gate.hidden = true; lastInput = Date.now(); last = performance.now(); cur = 0; X = C1; switching = false; camReset(); prints.length = 0; breaths.length = 0; XD = xday(now()); if (propsDirty) { propsDirty = false; setProps() } buildTicker(); populate(); santaAt = santaDays(now()) ? T + rnd(10, 15) : 1e9; stepActors(.01); camButtons(); nextSwitch = T + CAM_SWITCH_S; if (stable) stable.load().catch(() => {});
   tree.mode = 0; tree.L = 1; tree.next = T + 14; nextShoot = T + 12; nextDeer = T + rnd(75, 140); builtDay = -1; hud(); lockOn();
   $('static-text').textContent = ''; stat.classList.add('on'); setTimeout(() => stat.classList.remove('on'), 380); requestAnimationFrame(frame);
 }
