@@ -30,7 +30,7 @@ The page also changes by itself every day until Christmas, with no help from thi
 
 Things (`k`): `snowman`, `haybales`, `carrots`, `sled`, `gifts`, `minitree`, `lantern`, `snowfort`, `igloo`, `buckets`, `bellarch`, `cocoa`. An optional `"s"` between 0.7 and 1.3 makes one smaller or larger. One thing per place. Anything the page does not recognise is ignored, so a typo makes a thing vanish rather than break the page.
 
-The reindeer camera also shows Santa's house, front left, with a Christmas tree in one window. Now and then two shadows walk past its big lit window, and after dark there are fireworks. The page does both by itself. Ticker lines may mention the house, the tree in the window, the smoke from its chimney, the fireworks, or that two shadows were walking past the window. They must still never say that Santa was seen: say "someone", "two shadows" or "somebody is home".
+The reindeer camera also shows Santa's house, front left, with a Christmas tree in one window. Now and then two shadows walk past its big lit window, and after dark there is one fireworks show soon after the page is opened (only one each time it is opened, so do not promise more). The page does both by itself. Ticker lines may mention the house, the tree in the window, the smoke from its chimney, the fireworks, or that two shadows were walking past the window. They must still never say that Santa was seen: say "someone", "two shadows" or "somebody is home".
 
 One reindeer at the stables is special: snow white, with golden antlers and hooves and a red harness. The page shows her by itself, in the paddock and sometimes leading the reindeer that fly into the Town Square. Ticker lines may mention the white reindeer with the golden antlers. She has no name yet: do not give her one.
 
@@ -47,3 +47,5 @@ One reindeer at the stables is special: snow white, with golden antlers and hoov
 ## The log
 
 Add one line at the top of the list in `story-log.md` for every change: date and time (Pacific), then what changed in a few words.
+
+The flight school has its own practice sleigh at the reindeer stables: a plain green open sleigh with an empty bench, parked by the FLIGHT TRAINING arch. It never carries presents (the big red sleigh in the Town Square is the one being filled). Several times an hour two reindeer in harness and the white reindeer are hitched to it by two elves, pull it through the arch, fly a round and land again. The page does this by itself. Ticker lines may mention the practice sleigh, the team being hitched up, the take-off through the arch and the landing; never say it carries presents, and never say who rides in it (nobody does).

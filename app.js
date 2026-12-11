@@ -324,7 +324,7 @@ function castShadow(a, hgt, wid, n) {
 }
 function blit(img, sx, sy, sw, sh, a, ppm, anchor, mul, n, shw) {
   const DEP = X.DEP, DY0 = X.DY0, P = a.P, k = P.s / ppm * mul, dw = sw * k, dh = sh * k, dx = P.x - dw / 2, dy = P.y - dh * anchor;
-  a.vz = 1; if (P.d < 8 || dx > BW || dy > BH || dx + dw < 0 || dy + dh < 0 || dw > 320 || dh > 320) return;
+  a.vz = 1; if (P.d < 8 || dx > BW || dy > BH || dx + dw < 0 || dy + dh < 0 || dw > (a.big || 320) || dh > (a.big || 320)) return;
   const ox = Math.floor(dx), oy = Math.floor(dy), iw = Math.ceil(dw) + 2, ih = Math.ceil(dh) + 2, dv = (P.d - .45) / 1500 * 65535;
   let hid = 0, tot = 0;
   if (DEP && !a.nodep) { const x0 = Math.max(0, ox), y0 = Math.max(DY0, oy), x1 = Math.min(BW, ox + iw), y1 = Math.min(BH, oy + ih); for (let y = y0; y < y1; y += 2) { const row = (y - DY0) * BW; for (let x = x0; x < x1; x += 2) { tot++; if (DEP[row + x] < dv) hid++ } } if (tot && hid === tot) return }
@@ -926,11 +926,11 @@ function cometNow() { if (skyEv.some(e => e.k === 'comet')) return false; const 
 function sleighNow() { if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
 /* ---- fireworks beyond the hills: shells climb from behind the skyline, open into big flowers of sparks high over the village, and for a moment each one lights the snow in its own colour.
    Three kinds: a round flower, a ring round a small flower, and a gold willow whose sparks hang and fall. All of it is light, so it lives in the sky behind the picture and the hills hide its foot. ---- */
-const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0;          // colours of one shell: most sparks, the rest, the heart
+const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0, fwOnce = false;          // colours of one shell: most sparks, the rest, the heart
 function fwShell(x, y1, kind, big, delay, far) { after(delay, () => { (far ? skyEv : fwE).push({ k: 'fw', t: 0, up: far ? rnd(1.05, 1.4) : rnd(1.25, 1.6), life: 8.5, x, x0: x + rnd(-50, 50) * (far ? 1 : 3), y0: far ? 350 : BH + 30, y1, kind, big, far, cs: kind === 2 ? [2, 6, 2] : pick(FWC), parts: null, L: kind === 2 ? rnd(4.4, 5.2) : rnd(2.7, 3.4), crk: kind === 0 && R() < .35 }); snd.chime(rnd(170, 230), 0, .45, .01) }) }
 /* a show: big shells that climb from below the view and open right over the village, small far ones beyond the hills between them, and a finale across the whole picture */
-function fireworksNow() {
-  if (T < fwShow || nightAt(now()) < .8) return false; const st = cur === 1, ya = st ? 38 : 58, yb = st ? 100 : 150, bg = st ? .82 : 1, n = 11 + Math.floor(R() * 4), kind = () => R() < .22 ? 2 : R() < .3 ? 1 : 0, near = (x, d, b) => fwShell(x, rnd(150, 400), kind(), b || rnd(1.35, 1.85), d, false); let t = .2, lastX = -1e9;
+function fireworksNow() {          /* one show each time the page is opened, soon after it connects: not again while it stays on, so it stays special */
+  if (fwOnce || T < fwShow || nightAt(now()) < .8) return false; fwOnce = true; const st = cur === 1, ya = st ? 38 : 58, yb = st ? 100 : 150, bg = st ? .82 : 1, n = 11 + Math.floor(R() * 4), kind = () => R() < .22 ? 2 : R() < .3 ? 1 : 0, near = (x, d, b) => fwShell(x, rnd(150, 400), kind(), b || rnd(1.35, 1.85), d, false); let t = .2, lastX = -1e9;
   for (let i = 0; i < n; i++) { if (i % 3 === 2) { fwShell(rnd(170, BW - 170), rnd(ya, yb), kind(), bg * rnd(.8, 1.1), t, true); if (R() < .5) fwShell(rnd(170, BW - 170), rnd(ya, yb), 0, bg * rnd(.7, .95), t + rnd(.2, .6), true) } else { let x = rnd(260, BW - 260); if (Math.abs(x - lastX) < 420) x = x < BW / 2 ? x + 620 : x - 620; lastX = x; near(x, t) } t += rnd(1.5, 2.6) }
   t += 1.4; for (let i = 0; i < 5; i++) near(260 + (BW - 520) * (i + .5) / 5 + rnd(-60, 60), t + i * .38, rnd(1.6, 1.95)); for (let i = 0; i < 4; i++) fwShell(240 + (BW - 480) * (i + .5) / 4, rnd(ya, yb), i % 2 ? 2 : 0, bg * 1.1, t + .2 + i * .42, true);
   fwShow = T + t + 16; return true }
@@ -1122,7 +1122,7 @@ const dayEv = (c, cv, path, ring, roll, bell, hares, sp) => [
   ['lantwalk', 3, () => cv.start(path(R() < .5), Array.from({ length: 10 }, (_, i) => ['elf', i * 1.5, 'lantern']), 1.05), 20], ['sleighfly', 3, sleighNow, 21], ['snowroll', 3, () => roll.start(), 22], ['shimmer', 2.5, shimmerNow, 23]];
 /* what the square opens with: an elf job first (most often the ladder and the garland), then four more happenings; a different order each time the stream is opened */
 const OPEN_T = [['decor', 'fireworks', 'train', 'market', 'team', 'carol'], ['parade', 'fireworks', 'decor', 'tree', 'train', 'market'], ['decor', 'fireworks', 'team', 'parade', 'tree', 'carol'], ['market', 'fireworks', 'decor', 'train', 'carol', 'team']],
-  OPEN_S = [['carrot', 'fireworks', 'flight', 'parade', 'zoom', 'fire'], ['parade', 'fireworks', 'zoom', 'carrot', 'flight', 'fire'], ['carrot', 'fireworks', 'team', 'fire', 'flight', 'parade'], ['feed', 'fireworks', 'zoom', 'flight', 'fire', 'carrot']];          // after dark the fireworks are always the second thing: by day they do not start and the list moves on
+  OPEN_S = [['sleigh', 'fireworks', 'carrot', 'parade', 'zoom', 'fire'], ['sleigh', 'fireworks', 'zoom', 'carrot', 'parade', 'fire'], ['sleigh', 'fireworks', 'carrot', 'team', 'fire', 'parade'], ['sleigh', 'fireworks', 'feed', 'zoom', 'fire', 'carrot']];          // the practice sleigh's team is called out first: it takes them a while to come down from the barn;          // after dark the fireworks are always the second thing: by day they do not start and the list moves on
 let openN = (() => { try { return (+localStorage.getItem('np_open') || 0) % 4 } catch (e) { return 0 } })();
 const openList = L => { const o = L[openN % 4]; openN++; try { localStorage.setItem('np_open', String(openN % 4)) } catch (e) {} return o };
 const dirT = Director([['tree', 3, treeShow], ['parade', 3, () => !santaDue() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
@@ -1553,7 +1553,7 @@ const stable = (() => {
     shoo(x, y, r) { for (const d of deer) if (d.state !== 'gone' && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseDeer(d) } });
   /* Presents for the reindeer: elves bring parcels up the path, and each sets its parcel down in the snow in front of a reindeer, which turns to it and puts its nose down.
      The parcels stay where they were put (until the page is opened afresh); once eight lie in the paddock no more are brought. */
-  const gifts = [], GIFT_MAX = 8, JSZ = .27, blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])).concat([[-6.9, -21.0, 1.75], [-5.1, -21.0, 1.75]]));          // JSZ: how high the snow lies where the jump school is; its oval is kept clear of everyone else
+  const gifts = [], GIFT_MAX = 8, JSZ = .27, PBLK = [], blockAll = () => K.block(props2.map(q => [q.x, q.y, q.br]).concat(gifts.map(q => [q.x, q.y, .5])).concat([[-6.9, -21.0, 1.75], [-5.1, -21.0, 1.75]]).concat(PBLK));          // JSZ: how high the snow lies where the jump school is; its oval is kept clear of everyone else
   function drawGift(a, n) { const ppm = a.P.s * .6, w = ppm * .34; g.globalAlpha = .3 * (1 - .35 * n); g.fillStyle = '#0a1830'; g.beginPath(); g.ellipse(a.P.x + w * .15, a.P.y, w * 1.05, w * .34, 0, 0, TAU); g.fill(); g.globalAlpha = 1; bitDraw(BITK.parcel + a.k, a.P.x, a.P.y, ppm, a.rot, n, 1, false, .545) }
   const sparade = Parade({ ctx, list: () => els, pose: 'scoop',
     plan() {
@@ -1743,7 +1743,7 @@ const stable = (() => {
       const fr = ((Math.floor(Math.abs(w[2]) / 1.15 * 12) % 12) + 12) % 12, row = w[0] * 2 + (w[1] > 0 ? 0 : 1), hgt = 2.75, wid = 1.7;
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
-  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
+  function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop', 'psleigh', 'psleighp'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') })).then(() => {
@@ -1796,7 +1796,7 @@ const stable = (() => {
       run.air = 2.6 * Math.pow(tf, .8) + .12 * tf * tf; run.fade = clamp((13 - tf) / 2.5, 0, 1); if (tf > 13) run.on = false }
     if (run.air > 1.7 && run.P.s && R() < .9) sparks.push([run.P.x + rnd(-6, 6), run.P.y - run.P.s * .7 + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]);
   }
-  const sfree = (x, y, r) => !deer.some(d => d.state !== 'gone' && Math.hypot(d.x - x, d.y - y) < r - 1.5) && !props2.some(p => Math.hypot(p.x - x, p.y - y) < r + p.br) && !(feed && Math.hypot(feed.x - x, feed.y - y) < r + 7);
+  const sfree = (x, y, r) => !psNear(x, y, r + 1.2) && !deer.some(d => d.state !== 'gone' && Math.hypot(d.x - x, d.y - y) < r - 1.5) && !props2.some(p => Math.hypot(p.x - x, p.y - y) < r + p.br) && !(feed && Math.hypot(feed.x - x, feed.y - y) < r + 7);
   function pathUp(rev) { const A = ctx.EXITS[1], r = K.route(A.gate[0], A.gate[1], BARN.gate[0], BARN.gate[1]); if (!r) return null; const p = []; for (let i = A.out.length - 1; i >= 0; i--) p.push(A.out[i]); p.push(A.gate); for (const w of r) p.push(w); for (const w of BARN.out) p.push(w); return rev ? p.reverse() : p }
   function rowSpots() { const cs = [[0, -9.5], [-5, -9], [5, -9.5], [0, -13.5], [-3, -4.5], [3, -5]].sort(() => R() - .5), ok = (x, y) => K.isWalk(x, y) && seenAt(ctx, x, y, .1) && seenAt(ctx, x, y, 1.3);
     for (const c of cs) { if (splay.near(c[0], c[1], 9) || props2.some(p => Math.hypot(p.x - c[0], p.y - c[1]) < 3)) continue; const sp = []; for (let i = 0; i < 5; i++) { const x = c[0] + (i - 2) * 1.05, y = c[1] + (i % 2 ? 0 : .3); if (!ok(x, y)) break; sp.push([x, y, Math.atan2(K.CAMY - y, K.CAMX - x)]) } if (sp.length === 5) return sp } return null }
@@ -1807,6 +1807,98 @@ const stable = (() => {
   function launchRuns(n) { const S0 = [C0[0] - CDX * 8.6, C0[1] - CDY * 8.6], o = BARN.out, rt = K.route(BARN.gate[0], BARN.gate[1], S0[0], S0[1]) || [S0];
     for (let i = 0; i < n; i++) { const r = runs[i]; r.on = true; r.wait = i * 2.6; r.s = -8.6; r.tf = 0; r.air = 0; r.fade = 1; r.tm = -1; r.v = R() < .5 ? 3 : Math.floor(R() * 3);
       r.pre = []; for (let k = o.length - 2; k >= 0; k--) r.pre.push(o[k]); r.pre.push(BARN.gate); for (const w of rt) r.pre.push(w); r.pre[r.pre.length - 1] = S0; r.pi = 0; r.x = o[o.length - 1][0]; r.y = o[o.length - 1][1]; r.h = Math.atan2(r.pre[0][1] - r.y, r.pre[0][0] - r.x) } snd.jingle(3, .03) }
+  /* ---- the practice sleigh. Nothing like the big red one in the Town Square, which is being filled with presents: this is the flight school's plain green open sleigh, with an empty bench and nothing on board, ever.
+     It stands on its own strip of snow by the FLIGHT TRAINING arch, its pole resting on the snow. Now and then a team is hitched up: two reindeer in harness trot down from the barn, one to each side of the pole,
+     an elf lifts the pole and buckles them in, the white reindeer comes down to lead and a second elf clips her rope on. Then the team pulls the sleigh through the arch, lifts off, and flies a round;
+     they come back in from the left, set down on the strip, and are unhitched again. Every picture of the sleigh is from the 3D model (32 sides hitched; 8 pictures of the pole coming up and the rope going on),
+     the reindeer and elves are the ordinary ones with their ordinary moves; the page adds only the shadow on the snow, the lantern's glow and the sparkle behind the runners. ---- */
+  const PQ = 5.2, PS0 = -1, PLX = CDY, PLY = -CDX, PSC = 1.65, PSLIFT = 3.0, PTD = -2.9, PPX = 2.72, PLD = 6.4, PZL = [.40, .36, .38, .36, .36, .38, .35, .31, .30, .28, .27, .24, .23, .27, .29, .26, .30, .34, .31, .33], LQ = {};
+  const pzl = s => { const u = clamp(s + 4, 0, 18.999), i = Math.floor(u); return lerp(PZL[i], PZL[i + 1], u - i) * smooth(clamp((s + 5.3) / .9, 0, 1)) };          // how high the snow lies along the strip, measured in the 3D scene: the sleigh and its team stand on it, not in it
+  const pzAt = (x, y) => { const dx = x - C0[0], dy = y - C0[1]; return pzl(dx * CDX + dy * CDY) * smooth(clamp((dx * PLX + dy * PLY - 1.4) / 1.2, 0, 1)) };
+  const psA = () => Object.assign(mkRun(), { hit: true, v: 3, state: 'idle', z: 0, path: null, pi: 0, sp: 2.6, wait: 0, look: 0, G: null });
+  const ps = { kind: 'psleigh', P: {}, B: {}, R: {}, L: {}, draw: drawPS, big: 436, x: 0, y: 0, z: 0, sx: 0, sy: 0, h: CR, s: PS0, air: 0, fade: 1, sc: 1, tm: -1, tr: 0, tg: 0, tb: 0, f: 0, ph: 'park', t: 0, tf: 0, v: 0, u: 0, far: psA(), near: psA(), lead: null, lst: 0, e1: null, e2: null, next: 0, len: 0, gnd: true };
+  const ploc = (lx, la) => { const c = Math.cos(ps.h), s = Math.sin(ps.h); return [ps.sx + c * lx - s * la, ps.sy + s * lx + c * la] };          // a point given along the sleigh (ahead of the seat) and to its left
+  const psSeat = () => { ps.sx = C0[0] + CDX * ps.s + PLX * PQ; ps.sy = C0[1] + CDY * ps.s + PLY * PQ; ps.z = pzl(ps.s) };
+  for (let s = PS0 + 2.2; s < PS0 + 7.3; s += 1.1) PBLK.push([C0[0] + CDX * s + PLX * PQ, C0[1] + CDY * s + PLY * PQ, .7]);          // nobody else walks over the pole and the rope
+  const psBusy = () => ps.ph !== 'park' && ps.ph !== 'away', psNear = (x, y, r) => { const dx = x - C0[0], dy = y - C0[1], s = dx * CDX + dy * CDY, q = dx * PLX + dy * PLY; return Math.hypot(s - clamp(s, -2.5, 8), q - PQ) < r };
+  const psTeam = () => [ps.far, ps.near, ps.lead].filter(a => a && a.on);
+  function psReset() { const q = ps; q.ph = 'park'; q.t = 0; q.f = 0; q.s = PS0; q.h = CR; q.air = 0; q.fade = 1; q.v = 0; q.gnd = true; q.far.on = q.near.on = false; if (q.lead) { q.lead.hit = false; q.lead.on = false } q.lead = null; q.e1 = q.e2 = null; q.next = T + 20; psSeat() }
+  function psWalk(a, dt) {          // along its way-points at its own pace (a trot down from the barn, a walk for the last steps); true once it is there
+    if (!a.path || a.pi >= a.path.length) return true; const last = a.pi === a.path.length - 1, sp = last ? Math.min(a.sp, 1.25) : a.sp, wp = a.path[a.pi], dx = wp[0] - a.x, dy = wp[1] - a.y, dd = Math.hypot(dx, dy), am = Math.atan2(dy, dx), er = Math.atan2(Math.sin(am - a.h), Math.cos(am - a.h)), st = sp * dt * Math.max(.3, Math.cos(Math.min(Math.abs(er), 1.4)));
+    a.state = 'walk'; a.dist += st * (sp > 1.8 ? .55 : 1); if (dd <= st) { a.x = wp[0]; a.y = wp[1]; a.pi++ } else { a.x += dx / dd * st; a.y += dy / dd * st; a.h += clamp(er, -3.2 * dt, 3.2 * dt) }
+    a.z = pzAt(a.x, a.y); if (a.pi >= a.path.length) { a.state = 'idle'; return true } return false }
+  function psTurn(a, h, dt) { const q = Math.atan2(Math.sin(h - a.h), Math.cos(h - a.h)); if (Math.abs(q) < .04) { a.h = h; a.state = 'idle'; return true } a.h += clamp(q, -1.7 * dt, 1.7 * dt); a.state = 'walk'; a.dist += .45 * dt; return false }          // the last small turn on the spot, stepping round
+  const psIn = (a, dt) => { if (a.wait > 0) { a.wait -= dt; return false } a.on = true; return psWalk(a, dt) && psTurn(a, CR, dt) };
+  function psFromBarn(a, pts, wait) { const o = BARN.out, p = []; for (let k = o.length - 2; k >= 0; k--) p.push(o[k]); p.push(BARN.gate); for (const w of K.route(BARN.gate[0], BARN.gate[1], pts[0][0], pts[0][1]) || [pts[0]]) p.push(w); for (let i = 1; i < pts.length; i++) p.push(pts[i]);
+    a.x = o[o.length - 1][0]; a.y = o[o.length - 1][1]; a.h = Math.atan2(p[0][1] - a.y, p[0][0] - a.x); a.path = p; a.pi = 0; a.sp = 2.6; a.wait = wait; a.on = false; a.air = 0; a.fade = 1; a.z = 0; a.G = null; a.state = 'walk'; a.hit = true }
+  function psToBarn(a, pts) { const l = pts[pts.length - 1], p = pts.concat(K.route(l[0], l[1], BARN.gate[0], BARN.gate[1]) || [BARN.gate]); for (const w of BARN.out) p.push(w); a.path = p; a.pi = 0; a.sp = 2.2; a.state = 'walk' }
+  function psSend(e, ax, ay, fx, fy, face) { const p = K.route(e.x, e.y, ax, ay); if (!p) return false; if (fx !== undefined) p.push([fx, fy]); if (e.spot) { e.spot.busy = false; e.spot = null } e.busy = true; e.wave = e.talk = e.waveNext = false; e.face = face; e.dur = 1e4; if (!e.v0) e.v0 = e.v; e.v = 1.5; go(e, p); return true }
+  const psStep2 = (e, x, y, face) => { e.face = face; e.dur = 1e4; go(e, [[x, y]]) }, psFree = () => { for (const e of [ps.e1, ps.e2]) if (e) { e.pz = 0; freeElf(e) } ps.e1 = ps.e2 = null };
+  const psElves = () => { const c = ploc(4.5, -2.6), L = spare(els).filter(e => e.state !== 'gone').sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1])); return L.length >= 2 ? L.slice(0, 2) : null };
+  const psAt = (e, lx, la) => { const p = ploc(lx, la); return e.state === 'idle' && Math.hypot(e.x - p[0], e.y - p[1]) < .35 };
+  function hitchNow() {
+    const q = ps; if (q.ph !== 'park' || T < q.next || !A.psleigh || !A.psleighp || runs.some(r => r.on)) return false;
+    const st = deer.find(d => d.star); if (!st || st.leaving || st.pose || st.nz || st.fed || st.zoom > 0 || st.gift || (nap && (nap.A === st || nap.C === st)) || (care && care.d === st) || (treat && treat.d === st) || (nuz && (nuz.A === st || nuz.C === st)) || (feed && feed.phase === 1)) return false;
+    const es = psElves(); if (!es) return false; const t1 = ploc(4.8, -1.9), t2 = ploc(5.55, -2.5);
+    if (!psSend(es[0], t1[0], t1[1], ploc(4.8, -.15)[0], ploc(4.8, -.15)[1], CR + Math.PI)) return false; if (!psSend(es[1], t2[0], t2[1], undefined, undefined, CR + Math.PI / 2)) { freeElf(es[0]); return false }
+    q.e1 = es[0]; q.e2 = es[1]; q.ph = 'call'; q.t = 0; q.u = 0; q.f = 0; q.gnd = true; q.lst = 0;
+    psFromBarn(q.far, [[1.2, -15.4], [2.3, -15.4], ploc(.3, 1.9), ploc(PPX, .62)], 0); psFromBarn(q.near, [[1.2, -19.9], [2.3, -19.9], ploc(.3, -1.9), ploc(PPX, -.62)], 1.6);
+    const lp = [[1.2, -15.4], [2.3, -15.4], ploc(.2, 2.9), ploc(2.9, 2.75), ploc(4.5, 2.7), ploc(5.3, 2.1), ploc(5.9, 1.4)];          /* round the outside of the lamp, then in between the lamp and the end of the first hurdle */ deer.splice(deer.indexOf(st), 1); q.lead = st; st.hit = true; st.on = true; st.graze = false; st.look = 0; st.air = 0; st.fade = 1; st.z = 0; st.G = null;
+    if (st.state === 'gone') { psFromBarn(st, lp, 4.5); st.v = 0 } else { st.path = (K.route(st.x, st.y, lp[0][0], lp[0][1]) || [lp[0]]).concat(lp.slice(1)); st.pi = 0; st.wait = 0; st.state = 'walk' } st.sp = 2.2; st.on = !(st.wait > 0);
+    snd.jingle(4, .03); if (!CAMV.cue && !CAMV.shot) camCue('1', 'sleigh'); return true }
+  function psLead(dt) { const q = ps, L = q.lead; if (L.wait > 0) { L.wait -= dt; return } L.on = true; if (q.lst === 0) { if (psWalk(L, dt)) { L.state = 'idle'; L.look = (q.t % 7) > 4.5 ? 1 : 0 } } else if (q.lst === 1 && psWalk(L, dt) && psTurn(L, CR, dt)) q.lst = 2 }          // the white reindeer: down to the strip, a wait while the pole is lifted, then into her place in front
+  function psRigid() { const q = ps, set = (a, lx, la) => { const p = ploc(lx, la); a.x = p[0]; a.y = p[1]; a.h = q.h; a.air = q.air; a.fade = q.fade; a.z = q.z }; set(q.far, PPX, .62); set(q.near, PPX, -.62); if (q.lead) set(q.lead, PLD, 0) }
+  function psGo(dt, sp) { for (const a of psTeam()) { a.state = 'walk'; a.dist += sp * dt * .55 } }
+  function stepPS(dt) {
+    const q = ps; q.t += dt; if (q.ph === 'park') return; const L = q.lead, e1 = q.e1, e2 = q.e2; for (const e of [e1, e2]) if (e) e.pz = pzAt(e.x, e.y);
+    if (q.ph === 'call') {          // the pair come down the lantern path and round to the yoke, one each side; the white reindeer comes as far as the strip and waits; an elf goes to the tip of the pole
+      const a = psIn(q.far, dt), b = psIn(q.near, dt); psLead(dt);
+      if ((a && b && (psAt(e1, 4.8, -.15) || q.t > 70)) || q.t > 90) { q.ph = 'pole'; q.t = 0; q.u = 0 } return }
+    if (q.ph === 'pole') {          // he bends, takes hold of the pole and stands up with it: it comes up off the snow to harness height. Then he buckles the pair in at the shoulder
+      if (q.u === 0) { e1.mv = { k: 'bend', f: 11 * (1 - clamp(q.t / 1.9, 0, 1)) }; q.f = 4 * smooth(clamp((q.t - .8) / 1.05, 0, 1)); if (q.t > 2.05) { q.u = 1; q.f = 4; e1.mv = null; const p = ploc(4.15, -.75); psStep2(e1, p[0], p[1], CR + Math.PI); q.t0 = 0; L.path = (L.path || []).slice(L.pi).concat([ploc(PLD, 0)]); L.pi = 0; q.lst = 1 } }
+      else { if (e1.state === 'idle') { q.t0 += dt; e1.mv = q.t0 < 2.6 ? { k: 'brush', f: q.t0 / 1.15 * 12 } : null } }
+      psLead(dt);
+      for (const a of [q.far, q.near]) a.look = ((q.t + (a === q.far ? 2 : 0)) % 6) > 4.4 ? 2 : 0;
+      if ((q.u === 1 && q.t0 > 2.6 && q.lst === 2 && (psAt(e2, 5.55, -2.5) || q.t > 40)) || q.t > 60) { q.ph = 'rope'; q.t = 0; q.u = 0; e1.mv = null; const p = ploc(5.5, -.95); psStep2(e2, p[0], p[1], CR + Math.PI / 2 + .5); if (q.lst < 2) { const c = ploc(PLD, 0); L.on = true; L.wait = 0; L.z = q.z; L.x = c[0]; L.y = c[1]; L.h = CR; L.state = 'idle'; q.lst = 2 } } return }
+    if (q.ph === 'rope') {          // the second elf picks the lead rope up off the snow and clips it to the white reindeer's harness
+      psRigid(); if (q.u === 0) { if (e2.state === 'idle') { q.u = 1; q.t = 0 } else if (q.t > 12) { q.u = 1; q.t = 0 } return }
+      if (q.u === 1) { e2.mv = { k: 'bend', f: 11 * (1 - clamp(q.t / 1.9, 0, 1)) }; q.f = 4 + 3 * smooth(clamp((q.t - .8) / 1.05, 0, 1)); if (q.t > 2.05) { q.u = 2; q.t = 0; q.f = 7 } return }
+      e2.mv = q.t < 1.7 ? { k: 'brush', f: q.t / 1.15 * 12 } : null; L.look = q.t > .6 ? 1 : 0;
+      if (q.t > 1.9) { q.ph = 'ready'; q.t = 0; L.look = 0; const a = ploc(3.9, -2.7), b = ploc(5.9, -2.7); if (!sendElfK(ctx, e1, a[0], a[1], CR + Math.PI / 2, 1.5)) e1.face = CR + Math.PI / 2; if (!sendElfK(ctx, e2, b[0], b[1], CR + Math.PI / 2, 1.5)) e2.face = CR + Math.PI / 2; e1.dur = e2.dur = 1e4 } return }
+    if (q.ph === 'ready') {          // the elves stand back; when the way ahead is clear the team leans into the harness
+      psRigid(); const busy = els.concat(deer).some(o => o.state !== 'gone' && o !== e1 && o !== e2 && psNear(o.x, o.y, 1.5) && (o.x - q.sx) * CDX + (o.y - q.sy) * CDY > 1.5);
+      if (q.t > 2.2 && (!busy || q.t > 9)) { q.ph = 'run'; q.t = 0; q.v = 0; q.gnd = false; snd.jingle(6, .04); e1.wave = e2.wave = true } return }
+    if (q.ph === 'run') { q.v = Math.min(5.6, q.v + 2.6 * dt); q.s += q.v * dt; psSeat(); psRigid(); psGo(dt, q.v); if (q.s >= PSLIFT) { q.ph = 'fly'; q.tf = 0; snd.jingle(8, .05) } return }
+    if (q.ph === 'fly') {          // up, and round to the left over the stables, away over the forest
+      q.tf += dt; const tf = q.tf, sp = q.v + .5 * tf; q.h = CR + smooth(clamp((tf - 1) / 3.4, 0, 1)) * 2.35; q.sx += Math.cos(q.h) * sp * dt; q.sy += Math.sin(q.h) * sp * dt; q.air = .9 * Math.pow(tf, 1.6);          /* low under the arch's board, then up steeply: over the bunting and the hurdles before the turn */ q.fade = clamp((12 - tf) / 2.5, 0, 1); psRigid(); psGo(dt, sp);
+      if (q.R.s && R() < .9) sparks.push([q.R.x + rnd(-8, 8), q.R.y + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]);
+      if (tf > 4 && (e1 || e2)) psFree(); if (tf > 12) { q.ph = 'away'; q.t = 0; q.len = rnd(14, 24); for (const a of psTeam()) a.on = false } return }
+    if (q.ph === 'away') { if (q.t > q.len && !runs.some(r => r.on)) { q.ph = 'back'; q.t = 0; q.s = -58; q.h = CR; q.fade = 1; q.v = 7.6; for (const a of [q.far, q.near, L]) a.on = true; snd.jingle(5, .03) } return }
+    if (q.ph === 'back') {          // in from the left along the strip, lower and slower, the legs still going
+      q.v = 2.5 + 5.1 * clamp((PTD - q.s) / 22, 0, 1); q.s += q.v * dt; q.air = 10.5 * clamp((PTD - q.s) / 42, 0, 1); psSeat(); psRigid(); psGo(dt, q.v);
+      if (q.air > 1.2 && q.R.s && R() < .8) sparks.push([q.R.x + rnd(-8, 8), q.R.y + rnd(-4, 4), rnd(-14, 14), rnd(6, 26), 0, rnd(.7, 1.5), R() < .5 ? 2 : 0]);
+      if (q.s >= PTD) { q.ph = 'roll'; q.air = 0; snd.jingle(4, .04); if (!CAMV.cue && !CAMV.shot) camCue('1', 'sleigh') } return }
+    if (q.ph === 'roll') { q.v = Math.max(.3, Math.min(q.v, Math.sqrt(2 * 1.7 * Math.max(0, PS0 - q.s)) + .2)); q.s = Math.min(PS0, q.s + q.v * dt); psSeat(); psRigid(); psGo(dt, q.v); if (q.s >= PS0) { q.ph = 'unhitch'; q.t = 0; q.u = 0; q.gnd = true; q.f = 7; q.v = 0; for (const a of psTeam()) a.state = 'idle' } return }
+    if (q.ph === 'unhitch') {          // the same in reverse: the rope comes off and the white reindeer walks back up to the paddock, the pole is set down on the snow and the pair trot home to the barn
+      if (q.u === 0) { psRigid(); L.look = (q.t % 5) > 3.4 ? 2 : 0; if (!e1) { const es = (q.t % 1) < dt * 1.5 ? psElves() : null; if (es) { const a = ploc(5.5, -2.5), b = ploc(4.6, -2.4); if (psSend(es[0], a[0], a[1], ploc(5.5, -.95)[0], ploc(5.5, -.95)[1], CR + Math.PI / 2 + .5) && psSend(es[1], b[0], b[1], ploc(4.15, -.75)[0], ploc(4.15, -.75)[1], CR + Math.PI)) { q.e2 = es[0]; q.e1 = es[1] } else { freeElf(es[0]); freeElf(es[1]) } } if (q.t > 50) { q.u = 9; q.t = 0 } return }
+        if ((psAt(e2, 5.5, -.95) && psAt(e1, 4.15, -.75)) || q.t > 45) { q.u = 1; q.t = 0 } return }
+      if (q.u === 1) { psRigid(); e2.mv = q.t < 1.5 ? { k: 'brush', f: q.t / 1.15 * 12 } : { k: 'bend', f: 11 * clamp((q.t - 1.5) / 1.9, 0, 1) }; q.f = 7 - 3 * smooth(clamp((q.t - 1.7) / 1.05, 0, 1)); e1.mv = q.t < 2.6 ? { k: 'brush', f: q.t / 1.15 * 12 } : null;
+        if (q.t > 3.5) { q.u = 2; q.t = 0; q.f = 4; e2.mv = null; e1.mv = null; psHome(); const p = ploc(4.8, -.15); psStep2(e1, p[0], p[1], CR + Math.PI); const b = ploc(5.9, -2.7); if (!sendElfK(ctx, e2, b[0], b[1], CR + Math.PI / 2, 1.5)) e2.face = CR + Math.PI / 2; e2.dur = 1e4 } return }
+      if (q.u === 2) { psRigid(); if (e1.state === 'idle' || q.t > 8) { q.u = 3; q.t = 0 } return }
+      if (q.u === 3) { e1.mv = { k: 'bend', f: 11 * clamp(q.t / 1.9, 0, 1) }; q.f = 4 - 4 * smooth(clamp((q.t - .25) / 1.05, 0, 1)); if (q.t > 2.0) { q.u = 4; q.t = 0; q.f = 0; e1.mv = null; e1.wave = true; psToBarn(q.far, [ploc(1.5, 1.7), ploc(.3, 1.9), [2.3, -15.4], [1.2, -15.4]]); psToBarn(q.near, [ploc(1.5, -1.7), ploc(.3, -1.9), [2.3, -19.9], [1.2, -19.9]]); q.near.wait = .9; q.far.wait = 0 } return }
+      if (q.u === 9) { q.f = 0; psHome(); psToBarn(q.far, [ploc(1.5, 1.7), ploc(.3, 1.9), [2.3, -15.4], [1.2, -15.4]]); psToBarn(q.near, [ploc(1.5, -1.7), ploc(.3, -1.9), [2.3, -19.9], [1.2, -19.9]]); q.u = 4; q.t = 0 }          // no elves came: they are let go anyway
+      let done = true; for (const a of [q.far, q.near]) if (a.on) { if (a.wait > 0) { a.wait -= dt; done = false } else if (psWalk(a, dt)) a.on = false; else done = false } if (q.t > 2.5 && (e1 || e2)) psFree();
+      if (done) { psFree(); q.ph = 'park'; q.t = 0; q.next = T + rnd(170, 260) } } }
+  function psHome() { const L = ps.lead; if (!L) return; const pts = [ploc(7.2, .9), ploc(7.5, 2.4), ploc(7.4, 3.7)], l = pts[2]; let r = null; for (let k = 0; k < 8 && !r; k++) { const c = pick(PADD); r = K.route(l[0], l[1], K.wx(c), K.wy(c)) } L.path = pts.concat(r || [[0, -10]]); L.pi = 0; L.state = 'walk'; L.hit = false; L.on = false; L.leaving = false; L.air = 0; L.fade = 1; L.G = null; L.sp = rnd(.95, 1.25); L.dur = rnd(5, 12); L.grazeNext = true; L.pt = 3; L.t = 5; deer.push(L); ps.lead = null }
+  function psActs() {          // where the sleigh and its team stand in the picture this frame
+    const q = ps; if (q.ph === 'away' || !A.psleigh || !A.psleighp) return; const z = q.z, c = Math.cos(q.h), s = Math.sin(q.h); q.x = q.sx + c * PSC; q.y = q.sy + s * PSC; P2(q.x, q.y, z + q.air, q.P); P2(q.sx - c * .15, q.sy - s * .15, z, q.B); P2(q.sx + c * 1.6, q.sy + s * 1.6, z, LQ); q.B.r = Math.atan2(LQ.y - q.B.y, LQ.x - q.B.x);
+    P2(q.sx - c * 1.6, q.sy - s * 1.6, z + q.air + .2, q.R); P2(q.sx - c * 1.34 - s * .62, q.sy - s * 1.34 + c * .62, z + q.air + 2.0, q.L); P2(q.sx + c * PPX, q.sy + s * PPX, z + q.air, LQ); q.P.d = LQ.d; acts2.push(q);
+    for (const a of [q.far, q.near, q.lead]) if (a && a.on && a.hit && !(a.wait > 0)) { P2(a.x, a.y, a.z + a.air, a.P); if (a.air > .02) { a.G = a.G2 || (a.G2 = {}); P2(a.x, a.y, a.z, a.G) } else a.G = null; acts2.push(a) } }
+  function drawPS(a, n) {
+    const B = a.B, k_ = clamp(1 - a.air / 9, 0, 1) * a.fade; if (B.s > 0 && k_ > 0 && seenAt(ctx, a.sx, a.sy, .2)) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) * k_ + ')'; g.beginPath(); g.ellipse(B.x, B.y, B.s * 1.8, B.s * .27, B.r, 0, TAU); g.fill() }          // its shadow on the snow
+    if (a.gnd) { const im = A.psleighp, cw = im.width / 4, ch = im.height / 2, f = clamp(a.f, 0, 7), i0 = Math.min(6, Math.floor(f)), i1 = i0 + 1; a.bf = f - i0; a.bimg = im; a.bx = (i1 % 4) * cw; a.by = (i1 >> 2) * ch; blit(im, (i0 % 4) * cw, (i0 >> 2) * ch, cw, ch, a, cw / 8.6, .58, 1, n, 0) }
+    else { const im = A.psleigh, cw = im.width / 8, ch = im.height / 4, k = ((Math.round((facing(a) + Math.PI / 2) / (Math.PI / 16)) % 32) + 32) % 32; a.bf = 0; a.bimg = null; blit(im, (k % 8) * cw, (k >> 3) * ch, cw, ch, a, cw / 8.6, .58, 1, n, 0) }
+    if (n > .15 && a.L.s > 0 && a.vz < .6) { const r = a.L.s * (1.25 + .08 * Math.sin(T * 5.1)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 * n * a.fade; g.drawImage(warm, a.L.x - r, a.L.y - r, 2 * r, 2 * r); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 } }          // its lantern, lit after dark
   /* ---- the sledding lane, up in the right-hand corner: elves ride sleds down the lantern-lit lane out of the trees, glide out on the flat and brake with their heels,
      then get up and pull the sled back up the side of the lane and in among the trees, where they turn round out of sight. Heights along both lines come from the 3D hill.
      Three riders keep it going; now and then all of them wait at the top and come down one behind the other. ---- */
@@ -1841,11 +1933,11 @@ const stable = (() => {
     for (let j = spray.length - 1; j >= 0; j--) { const p = spray[j]; p[4] += dt; if (p[4] > p[5]) { spray.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; p[3] += 34 * dt }
   }
   function drawSpray(n) { if (!spray.length) return; for (const p of spray) { const u = p[4] / p[5]; g.globalAlpha = (1 - u) * (.75 - .25 * n); const z = p[6] * (1 + 1.4 * u); g.drawImage(flake, p[0] - z, p[1] - z, 2 * z, 2 * z) } g.globalAlpha = 1 }
-  const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on)) return false; launchRuns(3); return true }], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()], ['sledrace', 2.2, sledRace],
+  const dir = Director([['flight', 3.5, () => { if (runs.some(r => r.on) || psBusy()) return false; launchRuns(3); return true }], ['sleigh', 3.2, hitchNow], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()], ['sledrace', 2.2, sledRace],
     ['team', 2, teamFly], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
-    ['run', 3, stampede, 10], ['eve', 3, () => { if (runs.some(r => r.on)) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots)), [14, 22], '1');
+    ['run', 3, stampede, 10], ['eve', 3, () => { if (runs.some(r => r.on) || psBusy()) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots).map(e => e[0] === 'sleighfly' ? ['sleighfly', 3, hitchNow, 21] : e)), [14, 22], '1');
   function stepRun(dt) {          // one to three in a row, a few seconds apart
-    if (!runs.some(r => r.on)) { if (T > nextRun) launchRuns(STORY.stable.flightTeam); return }
+    if (!runs.some(r => r.on)) { if (T > nextRun && !psBusy()) launchRuns(STORY.stable.flightTeam); return }          // nobody takes off from the runway while a team is being hitched or unhitched: they share the way down from the barn
     for (const r of runs) if (r.on) stepOne(r, dt);
     if (!runs.some(r => r.on)) nextRun = T + STORY.stable.flightEvery * rnd(.75, 1.3);
   }
@@ -1856,13 +1948,13 @@ const stable = (() => {
     splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
-    for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === 0, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
-      if (i >= nh) { d.parent = deer[i - nh]; d.sc = .6; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
+    for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === nh - 1, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+      if (i >= nh) { d.parent = deer[(i - nh) % Math.max(1, nh - 1)]; d.sc = .6; d.v = 1; d.sp = rnd(1.2, 1.7); d.x = d.parent.x + 1; d.y = d.parent.y - .6 }
       else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
       deer.push(d) }
-    for (const r of runs) r.on = false; nextRun = T + rnd(12, 25);
+    for (const r of runs) r.on = false; nextRun = T + rnd(12, 25); psReset(); ps.next = 0;
   }
-  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(deer, K.isWalk, dt); stepRun(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepRun(dt); stepPS(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
   const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
   const SPK = N2.sparkle || [];
@@ -1884,8 +1976,8 @@ const stable = (() => {
     const n = nightAt(now()), t = T; drawSky(n, t, dt);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const nb = (n - DUSK) / (1 - DUSK); if (nb < .98) g.drawImage(B.plateD, 0, 0, BW, BH); if (nb > .02) { g.globalAlpha = nb; g.drawImage(B.plateN, 0, 0, BW, BH); g.globalAlpha = 1 }
     drawShadows(n, dt); drawPrints(n); acts2.length = 0;
-    for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, 0, e.P); acts2.push(e) }
-    for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) }
+    for (const e of els) if (e.state !== 'gone') { P2(e.x, e.y, e.pz || 0, e.P); acts2.push(e) }
+    for (const d of deer) if (d.state !== 'gone') { P2(d.x, d.y, 0, d.P); acts2.push(d) } psActs();
     for (const r of runs) if (r.on && r.wait <= 0) { P2(r.x, r.y, r.air, r.P); P2(r.x, r.y, 0, r.G); acts2.push(r) }
     for (const p of props2) { P2(p.x, p.y, 0, p.P); acts2.push(p) }
     for (const d of jumpers) { P2(d.x, d.y, JSZ + d.z, d.P); acts2.push(d) } for (const b of jbars) { P2(b.x, b.y, JSZ, b.P); acts2.push(b) } if (coach) { P2(coach.x, coach.y, JSZ, coach.P); acts2.push(coach) }
@@ -1899,7 +1991,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -1914,7 +2006,7 @@ function tapAt(cx, cy) {
   const toCam = Math.atan2(X.CAMY - best.y, X.CAMX - best.x);
   if (best.ph) { if (best.ph === 'down') { best.upT = T + 3; return 'sled' } return 'busy' }
   if (best.kind === 'deer') {
-    if (best.pose || best.gift || best.fed || best.zoom > 0 || best.leaving || best.air) return 'busy';
+    if (best.hit || best.pose || best.gift || best.fed || best.zoom > 0 || best.leaving || best.air) return 'busy';
     if (cur === 1 && best.parent && sc.zoomOne(best)) { snd.jingle(3, .025); return 'calf' }
     if (best.state !== 'idle') return 'busy'; best.graze = false; best.look = 0; best.pt = 3.8; best.t = Math.max(best.t, 3.8); turning.push([best, toCam, T + 2.4]); snd.jingle(2, .03); return 'deer' }
   if (best.bench) { if (best.state !== 'idle' || (best.mv && best.mv.k === 'bend')) return 'busy'; best.waveT = T + 2.8; if (best.bench !== 'carry') best.rest = Math.max(best.rest, .2); return 'elf' }          /* a worker at the toy bench looks up from the job and waves */
@@ -1943,6 +2035,7 @@ const FOCUS = { '0': {
     nap: { z: 1.9, hold: 16, when: () => stable.nap && stable.nap.phase >= 1, at: () => stable.nap ? cenP([stable.nap.A, stable.nap.C]) : null },
     school: { z: 2.0, hold: 20, when: () => true, at: () => [(stable.jumpers[0].P.x + stable.jumpers[1].P.x + stable.jumpers[2].P.x) / 3, (stable.jumpers[0].P.y + stable.jumpers[1].P.y + stable.jumpers[2].P.y) / 3 - 20] },
     window: { z: 2.6, hold: 14, when: () => stable.shw.length > 0, at: () => { const q = stable.SWIN; return q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 - 10] : null } },
+    sleigh: { z: 1.7, hold: 70, when: () => { const q = stable.ps; return q.ph === 'pole' || q.ph === 'rope' || q.ph === 'unhitch' || (q.ph === 'call' && q.far.on && q.far.pi > q.far.path.length - 3) }, at: () => { const q = stable.ps; return q.P.s > 0 ? [q.P.x + q.P.s * 1.2, q.P.y - q.P.s * .9] : null } },
     brush: { z: 2.4, hold: 16, when: () => stable.care && stable.care.phase === 1, at: () => stable.care ? cenP([stable.care.e, stable.care.d]) : null },
     nuzzle: { z: 2.3, hold: 10, when: () => stable.nuz && stable.nuz.phase === 1, at: () => stable.nuz ? cenP([stable.nuz.A, stable.nuz.C]) : null },
     fire: { z: 1.7, hold: 12, when: () => !!stable.camp.there(), at: () => { const w = stable.camp.there(); return w ? cenP(w) : null } },
@@ -2132,7 +2225,7 @@ function connect(auto) { if (auto === true) gcEvent('auto-connect', 'Opened alre
     .catch(() => { state = 'standby'; txt.textContent = 'The signal dropped. Tap to try again.'; goBtn.textContent = 'Tap to connect'; goBtn.hidden = false });
 }
 function goLive() {
-  state = 'live'; perfN = 0; perfT = 0; music.start(); app.classList.remove('off'); gate.hidden = true; lastInput = Date.now(); last = performance.now(); cur = 0; X = C1; switching = false; camReset(); prints.length = 0; breaths.length = 0; XD = xday(now()); if (propsDirty) { propsDirty = false; setProps() } buildTicker(); populate(); santaAt = santaDays(now()) ? T + rnd(10, 15) : 1e9; stepActors(.01); camButtons(); nextSwitch = T + CAM_SWITCH_S; if (stable) stable.load().catch(() => {});
+  state = 'live'; fwOnce = false; perfN = 0; perfT = 0; music.start(); app.classList.remove('off'); gate.hidden = true; lastInput = Date.now(); last = performance.now(); cur = 0; X = C1; switching = false; camReset(); prints.length = 0; breaths.length = 0; XD = xday(now()); if (propsDirty) { propsDirty = false; setProps() } buildTicker(); populate(); santaAt = santaDays(now()) ? T + rnd(10, 15) : 1e9; stepActors(.01); camButtons(); nextSwitch = T + CAM_SWITCH_S; if (stable) stable.load().catch(() => {});
   tree.mode = 0; tree.L = 1; tree.next = T + 14; nextShoot = T + 12; nextDeer = T + rnd(75, 140); builtDay = -1; hud(); lockOn();
   $('static-text').textContent = ''; stat.classList.add('on'); setTimeout(() => stat.classList.remove('on'), 380); requestAnimationFrame(frame);
 }
