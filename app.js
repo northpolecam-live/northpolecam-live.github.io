@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=8&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const BV = '?b=9&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
 const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
@@ -527,6 +527,7 @@ function spawn(e) {
   const p = []; for (let i = o.length - 2; i >= 0; i--) p.push(o[i]); p.push(ex.gate); e.h = Math.atan2(p[0][1] - e.y, p[0][0] - e.x); go(e, p);
 }
 function stepElf(e, dt) {
+  if (e.riv) return;          /* on the landing stage or in a boat: the boats look after it */
   if (e.state === 'gone') { e.t -= dt; if (e.t <= 0) { if (e.q && e.launch) e.launch(e); else spawn(e) } return }
   if (e.state === 'idle') { e.t -= dt; if (e.face !== null) turn(e, e.face, dt); if (e.t <= 0) { if (e.drop) { e.carry = false; e.drop = false } choose(e) } return }
   const wp = e.path[e.pi], dx = wp[0] - e.x, dy = wp[1] - e.y, d = Math.hypot(dx, dy), last = e.pi === e.path.length - 1, want = Math.atan2(dy, dx);
@@ -1127,7 +1128,7 @@ const OPEN_T = [['decor', 'fireworks', 'train', 'market', 'team', 'carol'], ['pa
   OPEN_S = [['sleigh', 'fireworks', 'carrot', 'parade', 'zoom', 'fire'], ['sleigh', 'fireworks', 'zoom', 'carrot', 'parade', 'fire'], ['sleigh', 'fireworks', 'carrot', 'team', 'fire', 'parade'], ['sleigh', 'fireworks', 'feed', 'zoom', 'fire', 'carrot']];          // the practice sleigh's team is called out first: it takes them a while to come down from the barn;          // after dark the fireworks are always the second thing: by day they do not start and the list moves on
 let openN = (() => { try { return (+localStorage.getItem('np_open') || 0) % 4 } catch (e) { return 0 } })();
 const openList = L => { const o = L[openN % 4]; openN++; try { localStorage.setItem('np_open', String(openN % 4)) } catch (e) {} return o };
-const dirT = Director([['tree', 3, treeShow], ['parade', 3, () => !santaDue() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
+const dirT = Director([['boat', 2.6, () => boatVisit(false)], ['tree', 3, treeShow], ['parade', 3, () => !santaDue() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
   ['team', 2.5, teamFly], ['stars', 1.5, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.5, auroraFlare], ['gust', 1.5, snowGust],
   ['run', 3, () => { if (strainT > 0 || skaters.length < 3) return false; strainT = 24; snd.jingle(4, .03); return true }, 10], ['eve', 3, () => { if (visitors.length) return false; startVisit(true, 6); return true }, 24]]
   .concat(dayEv(C1, tconvoy, rev => santaDue() ? null : lanePath(rev), tring, troll, tbell, thares, NPXD.townSpots)), [15, 24], '0');
@@ -1135,7 +1136,7 @@ function populate() {
   tconvoy.clear(); thares.clear(); tring.clear(); troll.clear(); tbell.clear(); strainT = 0; fly.length = 0; hikers.length = 0; hikeNext = T + rnd(25, 55); benchers.length = 0; bstack.length = 0; bcour = null;
   xlT.setDay(XD, !xseen['0:' + XD]); if (tprops.some(p => p.decor && p.grow < 1) || !tprops.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt = xlT.pending || tprops.concat(hillT).some(p => p.fresh) ? T + 9 : 1e9;
   tplay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); tparade.clear(); carol.clear(); mkt = null; hdo = null; hdNext = 0; steam.length = 0; csparks.length = 0; chimeT = -1; expressT = 0; trainV = .3; dirT.reset(rnd(7, 11)); hdNear = T + 2; after(.05, () => dirT.script(openList(OPEN_T), 13.5)); if (tprops.some(p => p.grow !== 1 || p.live)) setProps();
-  santa = null; elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; tsparks.length = 0; parcels.length = 0; nextVisit = T + rnd(8, 13); flyNext = false; for (const s of SPOTS) s.busy = false;
+  boatsReset(); santa = null; elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; tsparks.length = 0; parcels.length = 0; nextVisit = T + rnd(8, 13); flyNext = false; for (const s of SPOTS) s.busy = false;
   const ne = STORY.town.elves; for (let i = 0; i < ne + 4; i++) { const e = newElf(i, C1); if (i >= ne) { e.state = 'gone'; e.t = rnd(.2, 9) } elves.push(e) }
   for (let i = 0; i < STORY.town.skaters; i++) skaters.push({ kind: 'skate', P: {}, draw: drawElf, o: i % 5, th: R() * TAU, r0: rnd(6.9, 9.1), ra: rnd(.3, .8), rk: rnd(.15, .4), v: rnd(2.2, 3.6), dir: i % 4 === 3 ? -1 : 1, ph: R() * 9, seed: 0, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
   for (let i = 0; i < 5; i++) cars.push({ kind: 'car', P: {}, draw: drawCar, row: i, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
@@ -1204,7 +1205,7 @@ function stepBench(dt) {
 }
 let trainPhi = 4;
 function stepActors(dt) {
-  for (const e of elves) stepElf(e, dt); stepVisitors(dt); stepSanta(dt); tplay.step(dt); tparade.step(dt); carol.step(dt); stepMarket(dt); stepDeco(dt); stepHike(dt); stepBench(dt); dirT.step(); xlT.step(dt, tsparks); stepDecor([tprops, hillT], dt, tsparks);
+  for (const e of elves) stepElf(e, dt); stepVisitors(dt); stepSanta(dt); tplay.step(dt); tparade.step(dt); carol.step(dt); stepMarket(dt); stepDeco(dt); stepHike(dt); stepBench(dt); stepBoats(dt); dirT.step(); xlT.step(dt, tsparks); stepDecor([tprops, hillT], dt, tsparks);
   if (T > xrevAt && !santaDue()) { xrevAt = 1e9; xseen['0:' + XD] = true; const a = xlT.start(), b = growDecor([tprops, hillT]); if (a || b) snd.arp(); if (DAILY[XD]) after(10, () => { try { if (!dirT.ran(DAILY[XD][0], 90)) dirT.soon(DAILY[XD][0]) } catch (e) {} }) }          // today's new lights and decorations are switched on
   if (chimeT >= 0) { chimeT += dt; if (chimeT > 8.2) chimeT = -1 }
   tconvoy.step(dt); thares.step(dt); tring.step(dt); troll.step(dt); tbell.step(dt);
@@ -1214,7 +1215,7 @@ function stepActors(dt) {
 }
 function drawActors(n) {
   acts.length = 0;
-  for (const e of elves) if (e.state !== 'gone') { proj(e.x, e.y, groundZ(e.x, e.y) + (e.lift || 0), e.P); acts.push(e) }
+  for (const e of elves) if (e.state !== 'gone' && !e.riv) { proj(e.x, e.y, groundZ(e.x, e.y) + (e.lift || 0), e.P); acts.push(e) }
   for (const s of skaters) { proj(s.x, s.y, .04, s.P); acts.push(s) }
   for (const c of cars) { proj(c.x, c.y, .33, c.P); acts.push(c) }
   for (const d of visitors) if (d.state !== 'gone' && d.state !== 'wait') { const gz = groundZ(d.x, d.y); if (d.air > 0) { proj(d.x, d.y, gz + d.air, d.P); proj(d.x, d.y, gz, d.G || (d.G = {})) } else { d.G = null; proj(d.x, d.y, gz, d.P) } acts.push(d) }
@@ -1276,7 +1277,7 @@ const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, 
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
 const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'], nbend: [416, 6, 0, 2, 0, 'elvesn'], nput: [608, 12, 0, 2, 0, 'elvesn'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
-function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
+function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=1&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
   if (fwS) return;
   try { const FV = '?f=1&', opt = f => loadImg(f + FV).catch(() => null), [n, d, shn, shd, gln] = await Promise.all([loadImg('fw_n' + SFX + '.webp' + FV), loadImg('fw_d' + SFX + '.webp' + FV), opt('fw_sh_n.jpg'), opt('fw_sh_d.jpg'), opt('fw_gl_n.jpg')]); fwS = { n, d, shn, shd, gln } }
@@ -1462,7 +1463,7 @@ function drawWater(n, t) {
 
 /* ---------- life in the river: a seal comes up for a look round, swims a little way and dives again; now and then a fish jumps ---------- */
 const RIV = { seal: null, next: 0, fish: null, fnext: 0, rings: [], last: 0, pts: null };
-const BOATS = [[590, 958, 704, 1010], [1124, 928, 1232, 980], [1408, 922, 1520, 968]];
+const BOATS = [[690, 938, 905, 985]];          // the landing stage by the bridge (the moored gift boats are gone: boats move now)
 function waterOK(x, y, r) {
   if (y > BH - 66 || (x < 450 && y > 1004) || BOATS.some(b => x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r)) return false;
   const D = C1.DEP; if (!D) return true; const at = (px, py) => D[(Math.round(py) - C1.DY0) * BW + Math.round(px)], d0 = at(x, y), tol = 65535 * 2.5 / 1500; if (!(d0 > 0)) return false;
@@ -1473,16 +1474,89 @@ const ring = (x, y, r, a) => RIV.rings.push([x, y, r, a, 0]);
 const waterAt = (x, y) => { if (!WAT) return true; const i = Math.round(x) - WAT.x0, j = Math.round(y) - WAT.y0; return i >= 0 && j >= 0 && i < WAT.w && j < WAT.h && WAT.M[j * WAT.w + i] > 0 };
 function sealPts() { if (!RIV.sp) { const P = riverPts(); for (const up of [20, 14, 9, 0]) { RIV.sp = P.filter(p => waterAt(p[0], p[1] - up) && waterAt(p[0] - 10, p[1] - up * .5) && waterAt(p[0] + 10, p[1] - up * .5)); if (RIV.sp.length >= 6) break } } return RIV.sp }          // places with open water behind them, so the seal is seen against the river and not against the far wall
 function sealUp() {
-  const P = riverPts(), S_ = sealPts(); if (RIV.seal || P.length < 2) return false;
+  const P = riverPts(), S_ = sealPts(); if (RIV.seal || P.length < 2 || BQ.list.length) return false;          /* not while a boat is on the water */
   for (let k = 0; k < 40; k++) { const a = k < 28 && S_.length ? pick(S_) : pick(P), b = k < 14 && S_.length ? pick(S_) : pick(P), dx = b[0] - a[0];          /* open water at both ends if it can be had, then at the start, then anywhere in the river */ if (Math.abs(dx) < 45 || Math.abs(dx) > 230 || (a[0] < 900) !== (b[0] < 900)) continue; let ok = true; for (let u = .1; u < 1 && ok; u += .1) ok = waterOK(a[0] + dx * u, a[1] + (b[1] - a[1]) * u, 6);
     if (!ok) continue; RIV.seal = { x: a[0], y: a[1], ax: a[0], ay: a[1], bx: b[0], by: b[1], t: 0, ph: 0, dir: Math.sign(dx), look: rnd(2.4, 3.8), swim: Math.hypot(dx, b[1] - a[1]) / 26, s: 10 + (a[1] - 950) * .04 }; ring(a[0], a[1], 4, .7); snd.chime(659.25, 0, .18, .018); return true }
   return false;
+}
+/* ---------- boats on the stream. They are poled along the middle of the water, under the bridge, in from behind the houses at one end and out behind them at the other.
+   Now and then one puts in at the landing stage by the bridge: a gift boat, whose parcels two elves come down the steps to fetch and carry up to the sleigh;
+   or a ferry, which sets two elves ashore and takes two others away. The hulls, the presents and the elf with the pole are rendered pieces (boats.py),
+   photographed the way this camera sees a boat at thirteen places along the stream; the page picks the pictures for where the boat is. Ripples are drawn here. ---------- */
+const NBT = window.NPB || null, BQ = { list: [], next: 0, visit: null, n: 0, o: {}, crew: [] };
+const bsy = x => -12 + 1.6 * Math.sin(x / 13), bth = x => Math.atan(1.6 / 13 * Math.cos(x / 13)), LAND_X = -6.45, LOFF = 1.3, LPL = 2.22, lpt = (x, off, z) => [x, bsy(x) + off, z];
+const LDOWN = () => [lpt(-3.0, 3.5, 0), lpt(-3.0, 2.86, .3), lpt(-3.2, LPL, .3), lpt(-3.4, LPL, .3), lpt(-4.6, LPL, -.45)];          // from the promenade, over the kerb, down the five steps to the deck of the landing stage
+const bpt = (b, bx, by) => { const th = bth(b.x) + (b.hd < 0 ? Math.PI : 0), c = Math.cos(th), s = Math.sin(th); return [b.x + bx * c - by * s, bsy(b.x) + b.off + bx * s + by * c] };
+function rgo(e, pts, v) { e.wp3 = pts; e.wi = 0; e.v = v || 1; e.state = 'walk'; e.mv = null }
+function rwalk(e, dt) { const w = e.wp3[e.wi]; if (!w) { e.state = 'idle'; e.sp = 0; return true } const dx = w[0] - e.x, dy = w[1] - e.y, dz = w[2] - e.pz, d = Math.hypot(dx, dy, dz), st = e.v * dt; e.state = 'walk'; e.sp = e.v; if (Math.hypot(dx, dy) > .04) turn(e, Math.atan2(dy, dx), dt);
+  if (d <= st) { e.x = w[0]; e.y = w[1]; e.pz = w[2]; if (++e.wi >= e.wp3.length) { e.state = 'idle'; e.sp = 0; return true } } else { e.x += dx / d * st; e.y += dy / d * st; e.pz += dz / d * st; e.dist += st } return false }
+function rtake(e) { e.riv = true; e.busy = true; e.pz = e.pz || 0; e.wave = e.talk = e.waveNext = false; e.face = null; e.mv = null; e.sp = 0; if (e.spot) { e.spot.busy = false; e.spot = null } if (!BQ.crew.includes(e)) BQ.crew.push(e) }
+function rfree(e, carry) { const i = BQ.crew.indexOf(e); if (i >= 0) BQ.crew.splice(i, 1); e.riv = false; e.rv = null; e.pz = 0; e.mv = null; e.carry = !!carry; e.drop = false; e.state = 'idle'; e.sp = 0; freeElf(e); e.t = .3 }
+function rgone(e) { const i = BQ.crew.indexOf(e); if (i >= 0) BQ.crew.splice(i, 1); e.riv = false; e.rv = null; e.pz = 0; e.mv = null; e.busy = false; e.carry = false; e.state = 'gone'; e.t = rnd(4, 12) }
+function boatNew(hd, x, col, cargo) { const b = { x, hd, col, cargo, off: NBT.lane, v: rnd(1.15, 1.35), pp: R(), st: 'go', t: 0, wk: 0, P: {}, tm: -1, tr: 0, tg: 0, tb: 0, bob: R() * 9, pass: [] }; BQ.list.push(b); return b }
+function boatsReset() { for (const e of BQ.crew.slice()) { e.riv = false; e.rv = null; e.pz = 0 } BQ.crew.length = 0; BQ.list.length = 0; BQ.visit = null; BQ.next = T + rnd(50, 80); BQ.want = T + 5 }
+const boatsOK = () => !!(NBT && A.boats && tier <= 1);
+/* a boat puts in at the landing stage. first: it is already on the water when the camera opens */
+function boatVisit(first) {
+  if (!boatsOK() || BQ.visit || BQ.list.length || santaDue() || !mvOK()) return false; const kind = BQ.n++ % 2 ? 'ferry' : 'gifts', b = boatNew(1, first ? -20.5 : -35.5, kind === 'ferry' ? 1 + (BQ.n >> 1) % 2 : 0, kind === 'gifts' ? 2 : 0), V = BQ.visit = { b, kind, t: 0, A: [], F: [], go: false, cued: false };
+  if (kind === 'ferry') { const P = elves.filter(e => e.state === 'gone' && !e.q && !e.temp && !e.riv && e.path !== undefined).slice(0, 2);          // two who were away come back by boat
+    P.forEach((e, k) => { rtake(e); e.state = 'idle'; e.carry = false; e.drop = false; e.leaving = false; e.o = e.o % 5; e.rv = { role: 'A', k, st: 'ride', sx: k ? -.5 : .4 }; e.h = bth(b.x); V.A.push(e) }) }
+  const top = LDOWN()[0], S = spare(elves).filter(e => !e.spot || true).sort((p, q) => Math.hypot(p.x - top[0], p.y - top[1]) - Math.hypot(q.x - top[0], q.y - top[1]));
+  for (const e of S) { if (V.F.length >= 2) break; const k = V.F.length, g_ = gateOf(top[0] + (k ? 1.1 : -.1), top[1] + .5 + k * .5); if (kind === 'gifts' && e.o > 2) continue; if (sendElfK(C1, e, g_[0], g_[1], -Math.PI / 2, 0)) { e.rv = { role: kind === 'gifts' ? 'F' : 'B', k, st: 'come', sx: k ? -.5 : .4 }; V.F.push(e) } }
+  return true }
+function stepBoats(dt) {
+  if (!NBT) return; if (!boatsOK()) { if (BQ.list.length || BQ.crew.length) boatsReset(); return }
+  if (BQ.want && T < BQ.want) { if (boatVisit(true)) BQ.want = 0 }          /* a boat is on the water from the moment the camera opens */
+  if (!BQ.visit && !BQ.list.length && T > BQ.next && !santaDue()) { const hd = R() < .5 ? 1 : -1; boatNew(hd, hd > 0 ? -35.5 : 36.5, Math.floor(R() * 3), R() < .6 ? 2 : 0); BQ.next = T + rnd(55, 95) / clamp(STORY.pace || 1, .5, 2) }
+  const V = BQ.visit;
+  for (let i = BQ.list.length - 1; i >= 0; i--) { const b = BQ.list[i]; b.t += dt; b.bob += dt; let v = 0;
+    if (b.st === 'go' || b.st === 'in' || b.st === 'out') { b.pp = (b.pp + dt / 2.7) % 1; const push = b.pp < .58 ? Math.sin(Math.PI * b.pp / .58) : 0; v = b.v * (.72 + .56 * push) }          /* it surges a little with each push of the pole */
+    if (b.st === 'go') { b.x += b.hd * v * dt; if (V && V.b === b && !V.go && b.x >= LAND_X - 6.5) { b.st = 'in'; b.t = 0 } if (b.x > 37 || b.x < -36) { for (const e of b.pass.slice()) rgone(e); b.pass.length = 0; BQ.list.splice(i, 1); if (V && V.b === b) { BQ.visit = null; BQ.next = T + rnd(35, 60) } continue } }
+    else if (b.st === 'in') { const rem = LAND_X - b.x; b.off = lerp(NBT.lane, LOFF, smooth(1 - rem / 6.5)); b.x += Math.min(rem, clamp(rem * .55, .1, v) * dt); if (rem < 1.1) b.pp = lerp(b.pp, b.pp < .5 ? 0 : 1, Math.min(1, dt * 3)); if (rem < .03) { b.x = LAND_X; b.st = 'moored'; b.t = 0; b.pp = 0; snd.jingle(2, .02) } }
+    else if (b.st === 'out') { const u = smooth(b.t / 4.5); b.off = lerp(LOFF, NBT.lane, u); b.x += v * smooth(b.t / 3) * dt; if (b.t > 4.5) b.st = 'go' }
+    if (v > .3) { b.wk += dt; if (b.wk > .34) { b.wk = 0; const s_ = bpt(b, -1.7, 0), o = BQ.o; C1.proj(s_[0], s_[1], NBT.wz, o); if (Math.abs(b.x) > 3.6 && o.x > 0 && o.x < BW) ring(o.x, o.y, 3.5, .32) } }
+    for (let j = b.pass.length - 1; j >= 0; j--) if (!b.pass[j].rv) b.pass.splice(j, 1);
+    for (const e of b.pass) { const p = bpt(b, e.rv.sx, 0); e.x = p[0]; e.y = p[1]; e.pz = NBT.hullz + NBT.deck + .012 * Math.sin(b.bob * 1.7); e.state = 'idle'; e.sp = 0; turn(e, bth(b.x) + (b.hd < 0 ? Math.PI : 0), dt) } }
+  if (!BQ.visit) return; const b = V.b; V.t += dt; if (!V.cued && b.st === 'in') { V.cued = true; camCue('0', 'boat') }
+  const moored = b.st === 'moored', spot = e => lpt(LAND_X + e.rv.sx, LPL - .02, -.45), deck = e => { const p = bpt(b, e.rv.sx, 0); return [p[0], p[1], NBT.hullz + NBT.deck] }, up = e => { const p = LDOWN().reverse(), g_ = gateOf(p[p.length - 1][0] + rnd(-.6, .9), p[p.length - 1][1] + 1.2); p.push([g_[0], g_[1], 0]); return p };
+  for (const e of V.A.concat(V.F)) { const r = e.rv; if (!r) continue; r.t = (r.t || 0) + dt;
+    if (r.st === 'ride') { if (!b.pass.includes(e)) b.pass.push(e); if (moored && b.t > 1 + r.k * 1.7) { b.pass.splice(b.pass.indexOf(e), 1); r.st = 'off'; rgo(e, [spot(e)].concat(up(e)), .95) } }          /* a step across to the landing stage, then up the steps into the square */
+    else if (r.st === 'off' || r.st === 'up') { if (rwalk(e, dt)) rfree(e, r.st === 'up' && e.carry) }
+    else if (r.st === 'come') { if (!elves.includes(e) || e.kill) { e.rv = null; continue } const clear = V.A.every(a => !a.rv || (a.rv.st !== 'ride' && a.wi >= 3));          /* those coming down wait at the top until the ones coming up are past */
+      const f0 = V.F[0].rv; if (e.state === 'idle' && clear && (V.kind === 'ferry' ? moored && b.t > 2 : b.x > -19) && (r.k === 0 || !f0 || (f0.st !== 'come' && (f0.st !== 'down' || f0.t > 2.4)))) { rtake(e); r.st = 'down'; r.t = 0; rgo(e, LDOWN().concat([spot(e)]), .95) }
+      else if (V.t > 80) { freeElf(e); e.rv = null } }
+    else if (r.st === 'down') { if (rwalk(e, dt)) { r.st = 'wait'; r.t = 0 } }
+    else if (r.st === 'wait') { turn(e, -Math.PI / 2, dt); if (!moored || r.t < .4) continue;
+      if (r.role === 'F') { if (b.cargo > 0 && !V.F.some(q => q !== e && q.rv && q.rv.st === 'pick')) { r.st = 'pick'; r.t = 0; r.took = false } else if (b.cargo <= 0) { r.st = 'up'; rgo(e, up(e), .95) } }
+      else { r.st = 'board'; rgo(e, [deck(e)], .8) } }
+    else if (r.st === 'pick') { const u = r.t / 1.9; turn(e, -Math.PI / 2, dt); e.mv = { k: 'bend', f: 11 * (1 - clamp(u, 0, 1)) }; if (!r.took && u > .45) { r.took = true; b.cargo-- } if (u >= 1) { e.mv = null; e.carry = true; r.st = 'up'; rgo(e, up(e), .82) } }          /* bends, lifts a parcel out of the boat, and carries it up to the sleigh */
+    else if (r.st === 'board') { if (rwalk(e, dt)) { r.st = 'aboard'; b.pass.push(e) } }
+  }
+  if (moored && !V.go) { const F = V.F.filter(e => e.rv), offA = V.A.every(e => !e.rv || e.rv.st !== 'ride');
+    const done = V.kind === 'gifts' ? (b.cargo <= 0 || !F.length || F.every(e => !e.rv)) && F.every(e => !e.rv || (e.rv.st === 'up' && e.wi >= 1) || e.rv.st === 'come') && (b.cargo <= 0 || b.t > 45) : offA && F.every(e => !e.rv || e.rv.st === 'aboard') && b.t > 4;
+    if (done || b.t > 75) { V.go = true; b.st = 'out'; b.t = 0; for (const e of F) if (e.rv && e.rv.st === 'come') { freeElf(e); e.rv = null } } } }
+const BOA = { P: {}, tm: -1, tr: 0, tg: 0, tb: 0 };
+function drawBoats(n) {
+  if (!boatsOK() || (!BQ.list.length && !BQ.crew.length)) return; const Bn = NBT, im = A.boats, fs = im.width / Bn.aw, o = BQ.o, N = Bn.xs.length, DX = Bn.xs[1] - Bn.xs[0];
+  const ashore = BQ.crew.filter(e => !BQ.list.some(b => b.pass.includes(e))).sort((p, q) => q.y - p.y); for (const e of ashore) { proj(e.x, e.y, e.pz, e.P); e.nosh = e.pz < -.2 || (e.pz > .05 && e.pz < .29); drawElf(e, n) }          /* those on the steps and the landing stage stand behind the boat */
+  for (const b of BQ.list) { const y = bsy(b.x) + b.off, P = b.P; proj(b.x, y, Bn.hullz, P); if (P.x < -220 || P.x > BW + 220) continue; proj(b.x, y - .8, Bn.wz, o); P.d = o.d;
+    const under = Math.abs(b.x) < 2.14 + 2.4; if (under) { proj(-2.14, y, Bn.wz, o); const xl = o.x; proj(2.14, y, Bn.wz, o); g.save(); g.beginPath(); g.rect(0, 0, BW, BH); g.rect(xl, P.y - 260, o.x - xl, 330); g.clip('evenodd') }          /* under the bridge nothing of it shows */
+    const cf = clamp((b.x - Bn.xs[0]) / DX, 0, N - 1), c0 = Math.min(N - 2, Math.floor(cf)), fr = cf - c0, hr = b.hd > 0 ? 0 : 1, rock = .012 * Math.sin(b.bob * 1.3), bz = P.s * .012 * Math.sin(b.bob * 1.7);
+    g.fillStyle = 'rgba(0,10,26,' + (.2 + .1 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y - P.s * .02, P.s * 1.95, P.s * .34, -.03, 0, TAU); g.fill();          // its shadow on the water
+    const put = (K, row, col, bf, row2) => { b.rk = rock; b.bz = bz; b.bimg = im; b.bf = bf; b.bx = (row2 === undefined ? col + 1 : col) * K.w * fs; b.by = (K.y0 + (row2 === undefined ? row : row2) * K.h) * fs; blit(im, col * K.w * fs, (K.y0 + row * K.h) * fs, K.w * fs, K.h * fs, b, Bn.ppm * fs, K.ay / K.h, 1, n, 0) };
+    put(Bn.hull, b.col * 2 + hr, c0, fr); if (b.cargo > 0) put(Bn.cargo, (b.cargo > 1 ? 0 : 1) * 2 + hr, c0, fr);
+    for (const e of b.pass) { proj(e.x, e.y, e.pz, e.P); e.nosh = true; drawElf(e, n) }
+    const pf = b.pp * 6, f0 = Math.floor(pf) % 6; put(Bn.pilot, f0 * 2 + hr, Math.min(N - 1, Math.round(cf)), pf - Math.floor(pf), ((f0 + 1) % 6) * 2 + hr); b.bf = 0; b.bimg = null;
+    if (n > .1) { const l = bpt(b, Bn.lamp[0], 0); proj(l[0], l[1], Bn.hullz + Bn.lamp[2], o); const r = o.s * 1.35; g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }          /* its bow lantern is lit after dark */
+    if (b.st !== 'moored' && !under) { g.strokeStyle = n > .5 ? 'rgba(190,226,255,.42)' : 'rgba(255,255,255,.55)'; g.lineWidth = 1.2; const s_ = bpt(b, -1.6, 0), q_ = bpt(b, -4.2, 0); proj(s_[0], s_[1], Bn.wz, o); const x0 = o.x, y0 = o.y; proj(q_[0], q_[1], Bn.wz, o); for (const k of [-1, 1]) { g.beginPath(); g.moveTo(x0, y0 + k * P.s * .12); g.lineTo(o.x, o.y + k * P.s * .42); g.stroke() } }          /* two lines of wake */
+    if (under) g.restore() }
 }
 function drawRiver(n) {
   const dt = clamp(T - RIV.last, 0, .1); RIV.last = T; if (tier > 1) return;
   if (!RIV.next) { RIV.next = T + rnd(14, 30); RIV.fnext = T + rnd(25, 60) }
   if (T > RIV.next && !RIV.seal) { sealUp(); RIV.next = T + rnd(50, 110) / clamp(STORY.pace || 1, .5, 2) }
-  if (T > RIV.fnext && !RIV.fish) { const P = riverPts(); if (P.length) { const a = pick(P), d = R() < .5 ? 1 : -1; if (waterOK(a[0] + d * 24, a[1], 5)) { RIV.fish = { x: a[0], y: a[1], d, t: 0 }; ring(a[0], a[1], 3, .6) } } RIV.fnext = T + rnd(45, 120) }
+  if (RIV.seal && RIV.seal.ph < 4 && BQ.list.some(b => b.P.x !== undefined && Math.abs(b.P.x - RIV.seal.x) < 170)) { RIV.seal.ph = 4; RIV.seal.t = 0 }          /* a boat is coming: the seal goes under */
+  if (T > RIV.fnext && !RIV.fish && !BQ.list.length) { const P = riverPts(); if (P.length) { const a = pick(P), d = R() < .5 ? 1 : -1; if (waterOK(a[0] + d * 24, a[1], 5)) { RIV.fish = { x: a[0], y: a[1], d, t: 0 }; ring(a[0], a[1], 3, .6) } } RIV.fnext = T + rnd(45, 120) }
   for (let j = RIV.rings.length - 1; j >= 0; j--) { const q = RIV.rings[j]; q[4] += dt; const u = q[4] / 1.5; if (u >= 1) { RIV.rings.splice(j, 1); continue } g.globalAlpha = q[3] * (1 - u); g.strokeStyle = n > .5 ? 'rgb(190,226,255)' : 'rgb(255,255,255)'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(q[0], q[1], q[2] + 16 * u, (q[2] + 16 * u) * .36, 0, 0, TAU); g.stroke() }
   g.globalAlpha = 1;
   /* the fish: up out of the water in an arc, nose first, tail flicking, and back in with a ring where it lands */
@@ -1522,7 +1596,7 @@ function townRender(dt) {
   else { g.drawImage(A.plateN, 0, 0, BW, BH); if (tree.L < .99) { g.globalAlpha = 1 - tree.L; g.drawImage(A.treeOff, tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1]) }
     if (dayA > .02) { g.globalAlpha = dayA; g.drawImage(A.plateD, 0, 0, BW, BH) } }
   g.globalAlpha = 1;
-  drawWater(n, t); drawRiver(n); drawWheel(n); drawSleigh(n); drawCarousel(n, t); drawCountdown(n, t, dt);
+  drawWater(n, t); drawRiver(n); drawBoats(n); drawWheel(n); drawSleigh(n); drawCarousel(n, t); drawCountdown(n, t, dt);
   drawPrints(n); drawHouseDeco(n, t); drawActors(n); if (ALT) drawAlt(n, t, true); life(acts, dt); drawBreaths(dt, n); tplay.draw(n); drawTownFx(n, dt); drawGlitter(dt); drawSmoke(n, t, NP.chims); drawLights(n, t); xlT.draw(n, t); decorGlow([tprops, hillT], n, t); tconvoy.glow(n); drawWave([[BU, BU.length], xlT.span], NP.star[0], NP.star[1]); sparkle(NP.sparkle, n, t); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
   drawVig(n);
 }
@@ -2160,6 +2234,7 @@ const FOCUS = { '0': {
     parade: { z: 1.7, hold: 18, when: () => tparade.now && tparade.now.who.some(e => !e.q && e.state === 'idle'), at: () => { const q = tparade.now, b = NP.slbox; return q && q.phase < 2 ? [(b[0] + b[2]) / 2 - 30, (b[1] + b[3]) / 2 + 10] : null } },
     carol: { z: 1.7, hold: 13, when: () => !!carol.there(), at: () => { const w = carol.there(); return w ? cenP(w) : null } },
     play: { z: 1.6, hold: 16, when: () => tplay.now && tplay.now.phase === 1, at: () => tplay.now && tplay.now.phase === 1 ? cenP(tplay.now.who) : null },
+    boat: { z: 2.5, hold: 60, when: () => !!BQ.visit && BQ.visit.b.st !== 'go', at: () => { const o = {}; proj(LAND_X, bsy(LAND_X) + 1.6, 0, o); return [o.x, o.y] } },
     owl: { z: 2.1, hold: 30, when: () => fly.some(f => f.k === 'owl' && f.per), at: () => { const f = fly.find(q => q.k === 'owl'); return f ? [f.x, f.y - (f.sc || 30) * .3] : null } } },
   '1': stable ? {
     carrot: { z: 1.9, hold: 13, when: () => stable.treat && stable.treat.phase >= 1, at: () => { const q = stable.treat; return q ? cenP([q.e, q.d]) : null } },
@@ -2397,7 +2472,7 @@ $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $(
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
 touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(true); if (hint) hint.hidden = false } }).catch(() => {});
-window.__np = { get cd() { return { shown: cdShown, prev: cdPrev, flip: cdFlip, ok: !!cdS, dust: cdDust.length, dig: cdDig, corner: $('count').style.visibility !== 'hidden' } }, CDB, get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
+window.__np = { BQ, boatVisit, boatsOK, get cd() { return { shown: cdShown, prev: cdPrev, flip: cdFlip, ok: !!cdS, dust: cdDust.length, dig: cdDig, corner: $('count').style.visibility !== 'hidden' } }, CDB, get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
 /* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
 try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
 })();

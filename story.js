@@ -1,6 +1,7 @@
 window.NP_STORY = {
-  "updated": "2026-12-11T11:35-08:00",
+  "updated": "2026-12-11T12:25-08:00",
   "ticker": [
+    "Boats are out on the stream! Watch for the red gift boat at the landing by the bridge",
     "The elves are building a snow fort in the flight-school yard. Watch it grow!",
     "The calves ate every last carrot, so the elves set up a cocoa stand in the paddock",
     "The herd is keeping warm by the fire, and a sled is waiting in the east paddock",
