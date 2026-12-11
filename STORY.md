@@ -16,7 +16,7 @@ The file must stay exactly this shape: `window.NP_STORY = { ...JSON... };` with 
 | `stable.calves` | Calves that follow a grown reindeer. Keep it at 3 | 0 to 4 |
 | `stable.gather` | Where the herd mostly stands | 0 to 3 of: `fire`, `barn-door`, `snowman`, `gate`, `meadow`, `paddock-west`, `paddock-mid`, `paddock-east`, `meadow-west`, `meadow-near`, `school-yard` |
 | `stable.flightEvery` | Seconds between flight-training runs | 20 to 600 |
-| `stable.flightTeam` | Reindeer per training run | 1 to 3 |
+| `stable.flightTeam` | Reindeer per training run. Usually 1 or 2 | 1 to 3 |
 | `stable.elves` | Elves at the stables | 3 to 12 |
 | `stable.props` | Things put down at the stables | up to 4 of `{ "k": thing, "at": place }`; places: `paddock-west`, `paddock-mid`, `paddock-east`, `meadow-west`, `meadow-near`, `school-yard` |
 | `town.visitors` | Most reindeer that visit the Town Square at once. They fly in over the river and land, or walk in, stroll about, then walk off or take off again | 2 to 4 |
@@ -31,6 +31,8 @@ The page also changes by itself every day until Christmas, with no help from thi
 Things (`k`): `snowman`, `haybales`, `carrots`, `sled`, `gifts`, `minitree`, `lantern`, `snowfort`, `igloo`, `buckets`, `bellarch`, `cocoa`. An optional `"s"` between 0.7 and 1.3 makes one smaller or larger. One thing per place. Anything the page does not recognise is ignored, so a typo makes a thing vanish rather than break the page.
 
 The reindeer camera also shows Santa's house, front left, with a Christmas tree in one window. Now and then two shadows walk past its big lit window, and after dark there are fireworks. The page does both by itself. Ticker lines may mention the house, the tree in the window, the smoke from its chimney, the fireworks, or that two shadows were walking past the window. They must still never say that Santa was seen: say "someone", "two shadows" or "somebody is home".
+
+One reindeer at the stables is special: snow white, with golden antlers and hooves and a red harness. The page shows her by itself, in the paddock and sometimes leading the reindeer that fly into the Town Square. Ticker lines may mention the white reindeer with the golden antlers. She has no name yet: do not give her one.
 
 ## Rules that never change
 
