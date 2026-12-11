@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-10 19:45 PT: big night, set by hand at Krosbie's request: heavy snow; an eleventh reindeer; flight training in teams of three every 22 seconds; up to four reindeer landing in the square more often; herd by the snowman, east paddock and meadow; snow fort, bell arch, little tree and hay bales replaced the sled, igloo, cocoa stand and presents; more happenings.
 - 2026-12-10 17:37 PT: herd now gathers by the fire and in the near meadow; wrapped presents in the near meadow replaced the east-paddock hay bales; gentler snow.
 - 2026-12-10 13:38 PT: herd now gathers by the barn door and in the west meadow; a sled in the west meadow replaced the near-meadow carrot crates; a little more snow.
 - 2026-12-10 09:38 PT: herd now gathers by the gate and in the school yard; an igloo in the school yard replaced the west-paddock lantern; gentler snow; three reindeer at a time visit the square a little more often.
