@@ -1,12 +1,12 @@
 window.NP_STORY = {
-  "updated": "2026-12-11T17:38-08:00",
+  "updated": "2026-12-11T17:55-08:00",
   "ticker": [
     "Supper time! Hay bales are out in the west paddock and the herd is gathering round",
     "The calves found the carrot crates in the middle paddock. Crunch, crunch!",
     "The northern lights have turned purple, and big snowflakes are tumbling down",
     "A lantern glows in the school yard so the flying teams can find their way home",
-    "Boats are out on the stream! Watch for the red gift boat at the landing by the bridge",
-    "The elves are building a snow fort in the flight-school yard. Watch it grow!"
+    "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
+    "A snowman is guarding the snow fort in the flight-school yard while the elves build it"
   ],
   "snow": 1.6,
   "pace": 1.2,

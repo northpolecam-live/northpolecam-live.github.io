@@ -126,7 +126,7 @@ const C1 = { DEP: null, DY0: NP.depthY0, LN: null, LD: null, CAMX, CAMY, elves: 
 let X = C1;
 
 /* ---------- pictures ---------- */
-const BV = '?b=9&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
+const BV = '?b=10&', STAR_ON = true;          // STAR_ON: the special white reindeer's pictures are in place          // raise it when the town's base pictures change (Dec 8: the street lamp by the toy workbench went, then the clock tower became the countdown tower), so saved copies are replaced
 const A = {}, FILES = { night: 'night' + SFX + '.jpg' + BV, day: 'day' + SFX + '.jpg' + BV, mask: 'mask' + SFX + '.png' + BV, halo: 'halo.jpg' + BV, treeoff: 'treeoff' + SFX + '.jpg' + BV, depth: 'depth.png' + BV, carN: 'car_n' + SFX + '.webp', carD: 'car_d' + SFX + '.webp', slN: 'sleigh_n' + SFX + '.png', slD: 'sleigh_d' + SFX + '.png', elves: 'elves' + SFX + '.webp', elvesw: 'elvesw' + SFX + '.webp', train: 'train.webp', deer: 'reindeer' + SFX + '.webp', deerw: 'reindeerw' + SFX + '.webp', props: 'props.webp', bits: 'bits.webp', bits2: 'bits2.webp', owl: 'owl.webp', sled: 'sled.webp', ladder: 'ladder.webp', elves2: 'elves2' + SFX + '.webp', deer2: 'reindeer2' + SFX + '.webp' };
 let ready = false, loading = null, loadFrac = 0, DEP = null, LN = null, LD = null, EW = 0, EH = 0, TW = 0, THh = 0, DW = 0, DH = 0, PW = 0, PH = 0;
 const DY0 = NP.depthY0;
@@ -1277,7 +1277,7 @@ const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, 
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
 const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'], nbend: [416, 6, 0, 2, 0, 'elvesn'], nput: [608, 12, 0, 2, 0, 'elvesn'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
-function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=1&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
+function mvLoad() { for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=2&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
   if (fwS) return;
   try { const FV = '?f=1&', opt = f => loadImg(f + FV).catch(() => null), [n, d, shn, shd, gln] = await Promise.all([loadImg('fw_n' + SFX + '.webp' + FV), loadImg('fw_d' + SFX + '.webp' + FV), opt('fw_sh_n.jpg'), opt('fw_sh_d.jpg'), opt('fw_gl_n.jpg')]); fwS = { n, d, shn, shd, gln } }
@@ -1510,16 +1510,18 @@ function stepBoats(dt) {
   if (!BQ.visit && !BQ.list.length && T > BQ.next && !santaDue()) { const hd = R() < .5 ? 1 : -1; boatNew(hd, hd > 0 ? -35.5 : 36.5, Math.floor(R() * 3), R() < .6 ? 2 : 0); BQ.next = T + rnd(55, 95) / clamp(STORY.pace || 1, .5, 2) }
   const V = BQ.visit;
   for (let i = BQ.list.length - 1; i >= 0; i--) { const b = BQ.list[i]; b.t += dt; b.bob += dt; let v = 0;
-    if (b.st === 'go' || b.st === 'in' || b.st === 'out') { b.pp = (b.pp + dt / 2.7) % 1; const push = b.pp < .58 ? Math.sin(Math.PI * b.pp / .58) : 0; v = b.v * (.72 + .56 * push) }          /* it surges a little with each push of the pole */
+    if (b.st === 'go' || b.st === 'in' || b.st === 'out') { const pp0 = b.pp; b.pp = (b.pp + dt / 2.7) % 1; if (b.pp < pp0 && Math.abs(b.x) > 3.6) { const w = bpt(b, -1.6, (b.hd > 0 ? -1 : 1) * .5), o = BQ.o; C1.proj(w[0], w[1], NBT.wz, o); if (o.x > 0 && o.x < BW && waterAt(o.x, o.y)) ring(o.x, o.y, 2, .6) } const push = b.pp < .58 ? Math.sin(Math.PI * b.pp / .58) : 0; v = b.v * (.72 + .56 * push) }          /* it surges a little with each push of the pole */
     if (b.st === 'go') { b.x += b.hd * v * dt; if (V && V.b === b && !V.go && b.x >= LAND_X - 6.5) { b.st = 'in'; b.t = 0 } if (b.x > 37 || b.x < -36) { for (const e of b.pass.slice()) rgone(e); b.pass.length = 0; BQ.list.splice(i, 1); if (V && V.b === b) { BQ.visit = null; BQ.next = T + rnd(35, 60) } continue } }
-    else if (b.st === 'in') { const rem = LAND_X - b.x; b.off = lerp(NBT.lane, LOFF, smooth(1 - rem / 6.5)); b.x += Math.min(rem, clamp(rem * .55, .1, v) * dt); if (rem < 1.1) b.pp = lerp(b.pp, b.pp < .5 ? 0 : 1, Math.min(1, dt * 3)); if (rem < .03) { b.x = LAND_X; b.st = 'moored'; b.t = 0; b.pp = 0; snd.jingle(2, .02) } }
+    else if (b.st === 'in') { const rem = LAND_X - b.x; b.off = lerp(NBT.lane, LOFF, smooth(1 - rem / 6.5)); b.x += Math.min(rem, clamp(rem * .55, .1, v) * dt); if (rem < 1.1) b.pp = lerp(b.pp, b.pp < .5 ? 0 : 1, Math.min(1, dt * 3)); if (rem < .03) { b.x = LAND_X; b.st = 'moored'; b.t = 0; b.pp = 0; snd.jingle(2, .02); snd.chime(1318.51, .25, 1.7, .05); snd.chime(1318.51, .8, 1.9, .042); for (const bx of [1.25, -1.35, 0]) { const w = bpt(b, bx, .6), o = BQ.o; C1.proj(w[0], w[1], NBT.wz, o); if (waterAt(o.x, o.y)) ring(o.x, o.y, 2.5, .5) } }          /* the landing bell rings twice, and the water slaps between the hull and the posts */ }
     else if (b.st === 'out') { const u = smooth(b.t / 4.5); b.off = lerp(LOFF, NBT.lane, u); b.x += v * smooth(b.t / 3) * dt; if (b.t > 4.5) b.st = 'go' }
     if (v > .3) { b.wk += dt; if (b.wk > .34) { b.wk = 0; const s_ = bpt(b, -1.7, 0), o = BQ.o; C1.proj(s_[0], s_[1], NBT.wz, o); if (Math.abs(b.x) > 3.6 && o.x > 0 && o.x < BW) ring(o.x, o.y, 3.5, .32) } }
+    b.bt = (b.bt === undefined ? rnd(.5, 3) : b.bt) - dt; if (b.bt <= 0 && tier < 1 && breaths.length < 60) { b.bt = rnd(2.4, 4); const th = bth(b.x) + (b.hd < 0 ? Math.PI : 0), w = bpt(b, NBT.stern + .14, .05); breaths.push({ x: w[0], y: w[1], z: NBT.hullz + NBT.deck + 1.0, vx: Math.cos(th) * .2 + wind * .25, vy: Math.sin(th) * .2, t: 0, k: 1 }) }          /* the pilot's breath in the cold */
     for (let j = b.pass.length - 1; j >= 0; j--) if (!b.pass[j].rv) b.pass.splice(j, 1);
     for (const e of b.pass) { const p = bpt(b, e.rv.sx, 0); e.x = p[0]; e.y = p[1]; e.pz = NBT.hullz + NBT.deck + .012 * Math.sin(b.bob * 1.7); e.state = 'idle'; e.sp = 0; turn(e, bth(b.x) + (b.hd < 0 ? Math.PI : 0), dt) } }
   if (!BQ.visit) return; const b = V.b; V.t += dt; if (!V.cued && b.st === 'in') { V.cued = true; camCue('0', 'boat') }
   const moored = b.st === 'moored', spot = e => lpt(LAND_X + e.rv.sx, LPL - .02, -.45), deck = e => { const p = bpt(b, e.rv.sx, 0); return [p[0], p[1], NBT.hullz + NBT.deck] }, up = e => { const p = LDOWN().reverse(), g_ = gateOf(p[p.length - 1][0] + rnd(-.6, .9), p[p.length - 1][1] + 1.2); p.push([g_[0], g_[1], 0]); return p };
   for (const e of V.A.concat(V.F)) { const r = e.rv; if (!r) continue; r.t = (r.t || 0) + dt;
+    if (e.riv) { e.bt = (e.bt === undefined ? rnd(0, 3.5) : e.bt) - dt; if (e.bt <= 0 && tier < 1 && breaths.length < 60) { e.bt = rnd(2.6, 4.6); breaths.push({ x: e.x + Math.cos(e.h) * .13, y: e.y + Math.sin(e.h) * .13, z: (e.pz || 0) + .98, vx: Math.cos(e.h) * .22 + wind * .25, vy: Math.sin(e.h) * .22, t: 0, k: 1 }) } }
     if (r.st === 'ride') { if (!b.pass.includes(e)) b.pass.push(e); if (moored && b.t > 1 + r.k * 1.7) { b.pass.splice(b.pass.indexOf(e), 1); r.st = 'off'; rgo(e, [spot(e)].concat(up(e)), .95) } }          /* a step across to the landing stage, then up the steps into the square */
     else if (r.st === 'off' || r.st === 'up') { if (rwalk(e, dt)) rfree(e, r.st === 'up' && e.carry) }
     else if (r.st === 'come') { if (!elves.includes(e) || e.kill) { e.rv = null; continue } const clear = V.A.every(a => !a.rv || (a.rv.st !== 'ride' && a.wi >= 3));          /* those coming down wait at the top until the ones coming up are past */
@@ -1529,25 +1531,47 @@ function stepBoats(dt) {
     else if (r.st === 'wait') { turn(e, -Math.PI / 2, dt); if (!moored || r.t < .4) continue;
       if (r.role === 'F') { if (b.cargo > 0 && !V.F.some(q => q !== e && q.rv && q.rv.st === 'pick')) { r.st = 'pick'; r.t = 0; r.took = false } else if (b.cargo <= 0) { r.st = 'up'; rgo(e, up(e), .95) } }
       else { r.st = 'board'; rgo(e, [deck(e)], .8) } }
-    else if (r.st === 'pick') { const u = r.t / 1.9; turn(e, -Math.PI / 2, dt); e.mv = { k: 'bend', f: 11 * (1 - clamp(u, 0, 1)) }; if (!r.took && u > .45) { r.took = true; b.cargo-- } if (u >= 1) { e.mv = null; e.carry = true; r.st = 'up'; rgo(e, up(e), .82) } }          /* bends, lifts a parcel out of the boat, and carries it up to the sleigh */
+    else if (r.st === 'pick') { const u = r.t / 1.9; turn(e, -Math.PI / 2, dt); e.mv = { k: 'bend', f: 11 * (1 - clamp(u, 0, 1)) }; if (!r.took && u > .45) { r.took = true; b.cargo--; if (e.P && e.P.s > 0) for (let k = 0; k < 6; k++) tsparks.push([e.P.x + rnd(-5, 5), e.P.y - e.P.s * .45 + rnd(-4, 4), rnd(-16, 16), rnd(-22, -4), 0, rnd(.5, 1.0), R() < .5 ? 2 : 0]) } if (u >= 1) { e.mv = null; e.carry = true; r.st = 'up'; rgo(e, up(e), .82) } }          /* bends, lifts a parcel out of the boat, and carries it up to the sleigh */
     else if (r.st === 'board') { if (rwalk(e, dt)) { r.st = 'aboard'; b.pass.push(e) } }
   }
   if (moored && !V.go) { const F = V.F.filter(e => e.rv), offA = V.A.every(e => !e.rv || e.rv.st !== 'ride');
     const done = V.kind === 'gifts' ? (b.cargo <= 0 || !F.length || F.every(e => !e.rv)) && F.every(e => !e.rv || (e.rv.st === 'up' && e.wi >= 1) || e.rv.st === 'come') && (b.cargo <= 0 || b.t > 45) : offA && F.every(e => !e.rv || e.rv.st === 'aboard') && b.t > 4;
     if (done || b.t > 75) { V.go = true; b.st = 'out'; b.t = 0; for (const e of F) if (e.rv && e.rv.st === 'come') { freeElf(e); e.rv = null } } } }
-const BOA = { P: {}, tm: -1, tr: 0, tg: 0, tb: 0 };
+const BOA = { P: {}, tm: -1, tr: 0, tg: 0, tb: 0 }, BHC = ['214,46,40', '44,160,78', '58,104,214'];
+function boatWater(b, P, n) {          /* what the water does round a boat: the hull's colour and its lamps lie broken on the water beside it, foam curls back from the bow, the lantern lays a pool of light */
+  const Bn = NBT, o = BQ.o, s = P.s, near = b.hd > 0 ? -1 : 1, q = LITE ? 2 : 1;
+  const dash = (bx, by, len, col, a) => { const w = bpt(b, bx, by); proj(w[0], w[1], Bn.wz, o); if (!waterAt(o.x - len * .4, o.y) || !waterAt(o.x + len * .4, o.y)) return; g.globalAlpha = a; g.fillStyle = col; g.fillRect(o.x - len / 2, o.y - .65, len, 1.3) };
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i += q) dash(-1.45 + i * .56 + .1 * Math.sin(T * 2.3 + i * 1.7 + j * 2.1), near * (.68 + .17 * j), s * (.46 - .09 * j), 'rgb(' + BHC[b.col] + ')', (.22 - .05 * j) * (1 - .4 * n));
+  if (n > .12) { g.globalCompositeOperation = 'lighter';
+    const lw = bpt(b, Bn.lamp[0] - .1, near * .55); proj(lw[0], lw[1], Bn.wz, o); if (waterAt(o.x, o.y)) { const r = s * 1.5; g.globalAlpha = .34 * n; g.drawImage(warm, o.x - r, o.y - r * .34, 2 * r, r * .68) }
+    for (let i = 0; i < 5; i++) dash(Bn.lamp[0] + .06 * Math.sin(T * 3.1 + i * 2), near * (.22 + .2 * i), s * (.24 - .035 * i), 'rgb(255,196,120)', n * (.5 - .08 * i) * (.6 + .4 * Math.sin(T * 5 + i * 1.9)));
+    const L = Bn.bulbs || []; for (let i = 0; i < L.length; i += 2 * q) { const u = L[i]; if (u[1] * near < 0) continue; const c = GC[u[3] + 1]; dash(u[0], near * (Math.abs(u[1]) + .2 + .05 * Math.sin(T * 2.7 + i)), s * .1, 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')', n * .42 * (.55 + .45 * Math.sin(T * 4 + i * 1.3))) }
+    g.globalCompositeOperation = 'source-over' }
+  if (b.st !== 'moored') { g.strokeStyle = n > .5 ? 'rgb(200,230,255)' : 'rgb(255,255,255)'; g.lineWidth = 1.4;          /* the bow wave */
+    for (const k of [-1, 1]) { let px = 0, py = 0; for (let i = 0; i <= 5; i++) { const u = i / 5, w = bpt(b, 2.04 - 1.5 * u, k * (.1 + .66 * Math.sqrt(u) + .04 * Math.sin(T * 6 + i))); proj(w[0], w[1], Bn.wz, o); if (i && waterAt(o.x, o.y) && waterAt(px, py)) { g.globalAlpha = (n > .5 ? .5 : .7) * (1 - u * .7); g.beginPath(); g.moveTo(px, py); g.lineTo(o.x, o.y); g.stroke() } px = o.x; py = o.y } } }
+  g.globalAlpha = 1 }
+function boatBulbs(b, n, side) {          /* the string of lamps along each side glows and twinkles after dark; side: -1 the far side, 1 the near side */
+  const L = NBT.bulbs; if (!L || n < .12) return; const o = BQ.o, near = b.hd > 0 ? -1 : 1; g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < L.length; i += (LITE ? 2 : 1)) { const u = L[i]; if ((u[1] * near > 0 ? 1 : -1) !== side) continue; const w = bpt(b, u[0], u[1]); proj(w[0], w[1], NBT.hullz + u[2], o); const r = o.s * .15, tw = .55 + .45 * Math.sin(T * (2.1 + (i % 7) * .37) + i * 1.9); g.globalAlpha = n * tw * .8; g.drawImage(glint[u[3] + 1], o.x - r, o.y - r, 2 * r, 2 * r) }
+  if (side > 0 && NBT.star) { const u = NBT.star, w = bpt(b, u[0], u[1]); proj(w[0], w[1], NBT.hullz + u[2], o); const r = o.s * (.2 + .05 * Math.sin(T * 3.3)); g.globalAlpha = n * .9; g.drawImage(glint[6], o.x - r, o.y - r, 2 * r, 2 * r) }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
 function drawBoats(n) {
   if (!boatsOK() || (!BQ.list.length && !BQ.crew.length)) return; const Bn = NBT, im = A.boats, fs = im.width / Bn.aw, o = BQ.o, N = Bn.xs.length, DX = Bn.xs[1] - Bn.xs[0];
   const ashore = BQ.crew.filter(e => !BQ.list.some(b => b.pass.includes(e))).sort((p, q) => q.y - p.y); for (const e of ashore) { proj(e.x, e.y, e.pz, e.P); e.nosh = e.pz < -.2 || (e.pz > .05 && e.pz < .29); drawElf(e, n) }          /* those on the steps and the landing stage stand behind the boat */
   for (const b of BQ.list) { const y = bsy(b.x) + b.off, P = b.P; proj(b.x, y, Bn.hullz, P); if (P.x < -220 || P.x > BW + 220) continue; proj(b.x, y - .8, Bn.wz, o); P.d = o.d;
     const under = Math.abs(b.x) < 2.14 + 2.4; if (under) { proj(-2.14, y, Bn.wz, o); const xl = o.x; proj(2.14, y, Bn.wz, o); g.save(); g.beginPath(); g.rect(0, 0, BW, BH); g.rect(xl, P.y - 260, o.x - xl, 330); g.clip('evenodd') }          /* under the bridge nothing of it shows */
-    const cf = clamp((b.x - Bn.xs[0]) / DX, 0, N - 1), c0 = Math.min(N - 2, Math.floor(cf)), fr = cf - c0, hr = b.hd > 0 ? 0 : 1, rock = .012 * Math.sin(b.bob * 1.3), bz = P.s * .012 * Math.sin(b.bob * 1.7);
+    const cf = clamp((b.x - Bn.xs[0]) / DX, 0, N - 1), c0 = Math.min(N - 2, Math.floor(cf)), fr = smooth(clamp((cf - c0 - .36) / .28, 0, 1)),          /* between two places the picture of the nearer one is shown, and they cross over quickly half way: a long cross-fade made the boat look soft */
+      hr = b.hd > 0 ? 0 : 1, rock = .012 * Math.sin(b.bob * 1.3), bz = P.s * .012 * Math.sin(b.bob * 1.7);
     g.fillStyle = 'rgba(0,10,26,' + (.2 + .1 * (1 - n)) + ')'; g.beginPath(); g.ellipse(P.x, P.y - P.s * .02, P.s * 1.95, P.s * .34, -.03, 0, TAU); g.fill();          // its shadow on the water
+    if (!under) boatWater(b, P, n);
     const put = (K, row, col, bf, row2) => { b.rk = rock; b.bz = bz; b.bimg = im; b.bf = bf; b.bx = (row2 === undefined ? col + 1 : col) * K.w * fs; b.by = (K.y0 + (row2 === undefined ? row : row2) * K.h) * fs; blit(im, col * K.w * fs, (K.y0 + row * K.h) * fs, K.w * fs, K.h * fs, b, Bn.ppm * fs, K.ay / K.h, 1, n, 0) };
-    put(Bn.hull, b.col * 2 + hr, c0, fr); if (b.cargo > 0) put(Bn.cargo, (b.cargo > 1 ? 0 : 1) * 2 + hr, c0, fr);
+    put(Bn.hull, b.col * 2 + hr, c0, fr); boatBulbs(b, n, -1);
+    if (Bn.rope && b.st === 'moored' && b.hd > 0 && b.t > .5) { b.fade = clamp((b.t - .5) / .5, 0, 1); put(Bn.rope, hr, c0, fr); b.fade = 1 }          /* made fast: a line from each end to the posts of the landing stage */
+    if (Bn.flag) { const nf = Bn.nflag || 4, ph = b.bob * (b.st === 'moored' ? 1.1 : 1.9) % nf, f0_ = Math.floor(ph); put(Bn.flag, f0_ * 2 + hr, Math.min(N - 1, Math.round(cf)), ph - f0_, ((f0_ + 1) % nf) * 2 + hr); b.bf = 0 }          /* the pennant on the stern ripples */
+    if (b.cargo > 0) put(Bn.cargo, (b.cargo > 1 ? 0 : 1) * 2 + hr, c0, fr);
     for (const e of b.pass) { proj(e.x, e.y, e.pz, e.P); e.nosh = true; drawElf(e, n) }
-    const pf = b.pp * 6, f0 = Math.floor(pf) % 6; put(Bn.pilot, f0 * 2 + hr, Math.min(N - 1, Math.round(cf)), pf - Math.floor(pf), ((f0 + 1) % 6) * 2 + hr); b.bf = 0; b.bimg = null;
-    if (n > .1) { const l = bpt(b, Bn.lamp[0], 0); proj(l[0], l[1], Bn.hullz + Bn.lamp[2], o); const r = o.s * 1.35; g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }          /* its bow lantern is lit after dark */
+    const pf = b.pp * 6, f0 = Math.floor(pf) % 6; put(Bn.pilot, f0 * 2 + hr, Math.min(N - 1, Math.round(cf)), pf - Math.floor(pf), ((f0 + 1) % 6) * 2 + hr); b.bf = 0; b.bimg = null; boatBulbs(b, n, 1);
+    if (n > .1) { const l = bpt(b, Bn.lamp[0], 0); proj(l[0], l[1], Bn.hullz + Bn.lamp[2], o); const r = o.s * (1.35 + .07 * Math.sin(T * 5.1 + b.bob)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = .9 * n; g.drawImage(glint[2], o.x - o.s * .2, o.y - o.s * .2, o.s * .4, o.s * .4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }          /* its bow lantern is lit after dark, and the flame is never quite still */
     if (b.st !== 'moored' && !under) { g.strokeStyle = n > .5 ? 'rgba(190,226,255,.42)' : 'rgba(255,255,255,.55)'; g.lineWidth = 1.2; const s_ = bpt(b, -1.6, 0), q_ = bpt(b, -4.2, 0); proj(s_[0], s_[1], Bn.wz, o); const x0 = o.x, y0 = o.y; proj(q_[0], q_[1], Bn.wz, o); for (const k of [-1, 1]) { g.beginPath(); g.moveTo(x0, y0 + k * P.s * .12); g.lineTo(o.x, o.y + k * P.s * .42); g.stroke() } }          /* two lines of wake */
     if (under) g.restore() }
 }
@@ -1842,7 +1866,7 @@ const stable = (() => {
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
   function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop', 'psleigh', 'psleighp'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
-  let fortLd = null; function loadFort() { if (!window.NPF) return Promise.resolve(); if (!fortLd) fortLd = Promise.race([Promise.all(['elvesn', 'fort'].map(k => A[k] ? 0 : loadImg(k + SFX + '.webp?f=1&').then(im => { A[k] = im }))).catch(() => {}), new Promise(r => setTimeout(r, 9000))]); return fortLd }          /* the fort's pictures are waited for (a while), so the fort is there when the camera opens and does not pop in later */
+  let fortLd = null; function loadFort() { if (!window.NPF) return Promise.resolve(); if (!fortLd) fortLd = Promise.race([Promise.all(['elvesn', 'fort', 'fortx'].map(k => A[k] ? 0 : loadImg(k + SFX + '.webp?f=2&').then(im => { A[k] = im }).catch(() => {}))), new Promise(r => setTimeout(r, 9000))]); return fortLd }          /* the fort's pictures are waited for (a while), so the fort is there when the camera opens and does not pop in later */
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') }).concat([loadFort()])).then(() => {
@@ -2015,7 +2039,7 @@ const stable = (() => {
   const FIN = NF ? [[0, -(NF.ring[1] + .8)], [0, -NF.ring[1] - .12]].concat(NF.stair.map(s => [0, s[0]]), [[0, NF.stair[NF.stair.length - 1][0] + .2]]) : [];          // in through the gate and up the steps
   const FPK = NF ? [{ u: NF.P.u - 1.11, w: NF.P.v + .3, fu: 1, fw: 0, ins: false }, { u: NF.P.u - .3, w: NF.P.v - 1.26, fu: 0, fw: 1, ins: false }] : [];          // where they stand to take a block: at the side of the stack, and at its front
   const FGA = [[-1.6, -2.45], [1.5, -2.5], [-.75, -2.8], [.8, -2.85]], FHOME = [[-.82, -.12], [.82, -.12]];
-  if (NF) { FBLK.push([NF.site[0], NF.site[1], 3.9]); const p = FW(NF.P.u, NF.P.v); FBLK.push([p[0], p[1], 2.2]); for (let i = ctx.CELLS.length - 1; i >= 0; i--) { const x = K.wx(ctx.CELLS[i]), y = K.wy(ctx.CELLS[i]); if (FBLK.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] + .4)) ctx.CELLS.splice(i, 1) } }          // the reindeer and the other elves keep clear of the fort, the path round it and the stack
+  if (NF) { FBLK.push([NF.site[0], NF.site[1], 3.9]); if (window.NPFX) for (const it of window.NPFX.it) { const p = FW(it.u, it.v); FBLK.push([p[0], p[1], .9]) } const p = FW(NF.P.u, NF.P.v); FBLK.push([p[0], p[1], 2.2]); for (let i = ctx.CELLS.length - 1; i >= 0; i--) { const x = K.wx(ctx.CELLS[i]), y = K.wy(ctx.CELLS[i]); if (FBLK.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] + .4)) ctx.CELLS.splice(i, 1) } }          // the reindeer and the other elves keep clear of the fort, the path round it and the stack
   function fring(i0, i1, L) { const d = ((i1 - i0) % 12 + 12) % 12; let st = d < 6 ? 1 : d > 6 ? -1 : ((9 - i0) % 12 + 12) % 12 < 6 ? 1 : -1; const n = st > 0 ? d : 12 - d, out = [L[i0]]; for (let k = 1; k <= n; k++) out.push(L[((i0 + st * k) % 12 + 12) % 12]); return out }
   function froute(a, b, out_) {          // a, b: { u, w, ins }. Round the outside of the wall the short way; the inside is reached through the gate only
     if (a.ins && b.ins) return [[b.u, b.w]]; const pts = []; if (a.ins) for (let i = FIN.length - 1; i >= 1; i--) pts.push(FIN[i]);
@@ -2077,7 +2101,7 @@ const stable = (() => {
         if (u >= 1) { e.mv = null; e.snow = true; e.sp_ = fspot(NF.items[e.tk]); fgo(e, froute(s, e.sp_), 1.15); e.st = 'toWall' } }
       else if (e.st === 'toWall') { if (fwalk(e, dt)) { e.st = 'wait'; e.t = 0; e.ins = e.sp_.ins; e.at = e.sp_ } }
       else if (e.st === 'wait') { turn(e, FHd(e.sp_.fu, e.sp_.fw), dt); if (e.t > .25 && fcan(e.tk)) { e.st = 'place'; e.t = 0; e.put = false } }
-      else if (e.st === 'place') { const u = e.t / 1.35; turn(e, FHd(e.sp_.fu, e.sp_.fw), dt); fmv(e, e.sp_.hi, u); if (!e.put && u >= .5) { e.put = true; e.snow = false; fcommit(e.tk) }
+      else if (e.st === 'place') { const u = e.t / 1.35; turn(e, FHd(e.sp_.fu, e.sp_.fw), dt); fmv(e, e.sp_.hi, u); if (!e.put && u >= .5) { e.put = true; e.snow = false; fcommit(e.tk); fortPuff(e.tk) }
         if (u >= 1) { e.mv = null; if (FQ.give >= NB) fortSpare(e); else { const c = [0, 0]; for (const q of FQ.crew) if (q !== e && (q.st === 'pick' || q.st === 'toPile')) c[q.pk]++; e.pk = c[0] < c[1] ? 0 : c[1] < c[0] ? 1 : 1 - e.pk; fgo(e, froute(e.at, FPK[e.pk], true), 1.3); e.st = 'toPile' } } }          /* back for another, to whichever side of the stack is less busy */
       else if (e.st === 'toFlag') { if (fwalk(e, dt)) { e.st = 'flagWait'; e.t = 0; e.ins = true; e.at = e.sp_ } }
       else if (e.st === 'flagWait') { turn(e, FHd(0, 1), dt); if (FQ.k >= NB && e.t > .5) { e.st = 'raise'; e.t = 0; camCue('1', 'fort') } }
@@ -2094,6 +2118,20 @@ const stable = (() => {
       else if (e.st === 'leave') { if (fwalk(e, dt)) FQ.crew.splice(i, 1) }
     } }
   const fshade = blob(0, 8, 30, .62), fd_ = {}, fdep = (u, w) => { const p = FW(u, w); P2(p[0], p[1], 0, fd_); return fd_.d };
+  const NFX = window.NPFX || null, FXL = NFX ? NFX.it.map((it, i) => ({ kind: 'fortx', it, i, P: {}, c: null, draw: drawFortX, a: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, x: 0, y: 0 } })) : [], fpuff = [];
+  function drawFortX(S, n) {          /* the small things standing by: the snowman on guard, the crew's shovels and bucket */
+    const im = A.fortx; if (!im || !(S.a.P.s > 0)) return; const fs = im.width / NFX.aw, it = S.it; if (!S.c) { S.c = mk(Math.round(it.w * fs), Math.round(it.h * fs)); S.c.getContext('2d').drawImage(im, it.x * fs, 0, it.w * fs, it.h * fs, 0, 0, S.c.width, S.c.height); S.c._v = 1 }
+    const P = S.a.P, c = n > .04 ? fnight(S, S.c, n) : S.c, rx = P.s * (S.i ? .7 : .85), ry = P.s * .24; g.globalAlpha = .42 + .1 * (1 - n); g.drawImage(fshade, P.x - rx, P.y - ry * .85, 2 * rx, 2 * ry); g.globalAlpha = 1;
+    blit(c, 0, 0, c.width, c.height, S.a, NFX.ppm * fs, it.ay / it.h, 1, n, 0) }
+  function fortPuff(t) {          /* loose snow knocked off as a block is set down: a few flakes burst out and fall */
+    const it = NF.items[t]; if (!it || t >= NF.nb || fpuff.length > 70) return; const p = FW(it[1], it[2]);
+    for (let i = 0; i < (LITE ? 4 : 8); i++) fpuff.push({ x: p[0] + rnd(-.16, .16), y: p[1] + rnd(-.1, .1), z: it[3] + .1, vx: rnd(-.55, .55), vy: rnd(-.35, .35), vz: rnd(.5, 1.4), t: 0, life: rnd(.5, .95), r: rnd(.035, .075) }) }
+  function drawFortFx(n, dt) {
+    if (!FQ.on || !FQ.cB) { fpuff.length = 0; return } const o = {};
+    for (let i = fpuff.length - 1; i >= 0; i--) { const q = fpuff[i]; q.t += dt; if (q.t > q.life) { fpuff.splice(i, 1); continue } q.vz -= 4.2 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); P2(q.x, q.y, q.z, o); const r = o.s * q.r * (1 + q.t); g.globalAlpha = (.85 - .3 * n) * (1 - q.t / q.life); g.drawImage(flake, o.x - r, o.y - r, 2 * r, 2 * r) }
+    g.globalCompositeOperation = 'lighter'; const N_ = Math.min(FQ.k, NF.nb);          /* frost on the packed snow catches the light: a glint here and there, never the same one twice running */
+    for (let i = 0; i < N_; i += (LITE ? 3 : 1)) { const v = Math.sin(T * (1.1 + (i % 7) * .29) + i * 2.3); if (v < .972) continue; const it = NF.items[i]; if (it[5] !== 'f' && it[3] < .8) continue; const p = FW(it[1], it[2]); P2(p[0], p[1], it[3] + .11, o); const r = o.s * .1; g.globalAlpha = (v - .972) * 34 * (.8 - .3 * n); g.drawImage(glint[0], o.x - r, o.y - r, 2 * r, 2 * r) }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
   const FLY = NF ? ['B', 'F', 'P'].map(k => ({ kind: 'fort', L: k, P: {}, draw: drawFortL, a: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, x: NF.site[0], y: NF.site[1] } })) : [];
   function drawFortL(S, n) { const c0 = S.L === 'B' ? FQ.cB : S.L === 'F' ? FQ.cF : FQ.cP, L = NF[S.L], P = S.a.P; if (!c0 || !(P.s > 0)) return; const c = n > .04 ? fnight(S, c0, n) : c0;
     if (S.L !== 'F') { const k = S.L === 'B' ? 1 : .42, rx = P.s * 2.9 * k, ry = P.s * (S.L === 'B' ? 1.0 : .62), dy_ = P.s * (S.L === 'B' ? .05 : -.02);          /* it stands in its own soft shadow, a little longer toward the back right by day, like the buildings' */
@@ -2102,6 +2140,7 @@ const stable = (() => {
   function fortActs() { if (!FQ.on || !FQ.cB) return; const o = FQ.P; P2(NF.site[0], NF.site[1], 0, o); const d0 = o.d, dc = fdep(0, 1) - d0;
     for (const S of FLY) { const a = S.a.P; if (S.L === 'P') { const p = FW(NF.P.u, NF.P.v); P2(p[0], p[1], 0, S.P); a.x = S.P.x; a.y = S.P.y; a.s = S.P.s; a.d = fdep(NF.P.u, NF.P.v - 1.25); S.a.x = p[0]; S.a.y = p[1]; S.sd = d0 + dc * NF.P.v }
       else { a.x = o.x; a.y = o.y; a.s = o.s; S.P.s = o.s; S.P.x = o.x; S.P.y = o.y; S.P.d = d0; if (S.L === 'B') { S.sd = d0 + dc * (NF.ring[1] + .3); a.d = fdep(0, -1.0) } else { S.sd = d0 + dc * (-NF.ring[1] - .28); a.d = fdep(0, -NF.ring[1] - .75) } } acts2.push(S) }
+    if (A.fortx) for (const S of FXL) { const p = FW(S.it.u, S.it.v), a = S.a.P; P2(p[0], p[1], 0, S.P); a.x = S.P.x; a.y = S.P.y; a.s = S.P.s; a.d = fdep(S.it.u, S.it.v - .45); S.a.x = p[0]; S.a.y = p[1]; S.sd = d0 + dc * S.it.v; acts2.push(S) }
     for (const e of FQ.crew) { P2(e.x, e.y, e.pz, e.P); e.sd = d0 + dc * FLo(e.x, e.y)[1]; acts2.push(e) } }
   function fortGlow(n) { if (!FQ.on || !FQ.cB || n < .12) return; const o = {}; g.globalCompositeOperation = 'lighter';          // the two lanterns at the gate are lit after dark
     for (const l of NF.lant) { const p = FW(l[0], l[1]); P2(p[0], p[1], .9, o); const r = o.s * (1.15 + .06 * Math.sin(T * 5.3 + l[0] * 9)); g.globalAlpha = .5 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = .8 * n; g.drawImage(glint[2], o.x - o.s * .16, o.y - o.s * .16, o.s * .32, o.s * .32) }
@@ -2196,7 +2235,7 @@ const stable = (() => {
     for (const q of sroll.balls) { P2(q.x, q.y, 0, q.P); acts2.push(q) } fortActs();
     acts2.sort((a, b) => (b.sd === undefined ? b.P.d : b.sd) - (a.sd === undefined ? a.P.d : a.sd));          /* sd: the fort and its builders are put in order along the line of sight at that spot, which is not square to the picture there */
     for (const a of acts2) a.draw(a, n); life(acts2, dt); drawBreaths(dt, n); splay.draw(n); drawTreat(n); drawSpray(n);
-    drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); fortGlow(n); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
+    drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); fortGlow(n); drawFortFx(n, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
   return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
