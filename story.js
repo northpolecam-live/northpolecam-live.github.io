@@ -1,36 +1,36 @@
 window.NP_STORY = {
-  "updated": "2026-12-11T17:55-08:00",
+  "updated": "2026-12-12T05:38-08:00",
   "ticker": [
-    "Supper time! Hay bales are out in the west paddock and the herd is gathering round",
-    "The calves found the carrot crates in the middle paddock. Crunch, crunch!",
-    "The northern lights have turned purple, and big snowflakes are tumbling down",
-    "A lantern glows in the school yard so the flying teams can find their way home",
+    "Breakfast! The carrot crates moved to the east paddock, and the herd and calves followed",
+    "A brand new snowman stands in the west paddock. The calves think he is very funny",
+    "The northern lights are green again, and the snow has eased to soft little flakes",
+    "Look in the Town Square: up to four reindeer now fly in over the river together",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "A snowman is guarding the snow fort in the flight-school yard while the elves build it"
   ],
-  "snow": 1.6,
+  "snow": 0.8,
   "pace": 1.2,
-  "sky": "purple",
+  "sky": "green",
   "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "barn-door",
-      "meadow",
-      "paddock-west"
+      "gate",
+      "paddock-east",
+      "meadow-west"
     ],
     "flightEvery": 22,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "haybales",
+        "k": "snowman",
         "at": "paddock-west"
       },
       {
         "k": "carrots",
-        "at": "paddock-mid"
+        "at": "paddock-east"
       },
       {
         "k": "bellarch",
@@ -43,7 +43,7 @@ window.NP_STORY = {
     ]
   },
   "town": {
-    "visitors": 3,
+    "visitors": 4,
     "visitEvery": 30,
     "elves": 11,
     "skaters": 5,
