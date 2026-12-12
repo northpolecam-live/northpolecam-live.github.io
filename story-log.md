@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-12 09:38 PT: herd now gathers by the fire, the middle paddock and the near meadow; feed buckets in the west paddock replaced the snowman and a sled in the middle paddock replaced the carrot crates; gold northern lights and thicker snow.
 - 2026-12-12 05:38 PT: herd now gathers by the gate, the east paddock and the west meadow; a snowman in the west paddock replaced the hay bales and the carrot crates moved to the east paddock; up to four reindeer visit the Town Square at once; green northern lights and soft, light snow.
 - 2026-12-11 17:55 PT: set by hand: the two ticker lines about the boats and the snow fort reworded for the new details (landing bell, snowman on guard); rest as the 17:38 entry.
 - 2026-12-11 17:38 PT: herd now gathers by the barn door, the meadow and the west paddock; hay bales in the west paddock replaced the igloo, carrot crates in the middle paddock replaced the feed buckets and a lantern replaced the little tree in the school yard; flight teams of two a little more often; purple northern lights and a real snowfall.
