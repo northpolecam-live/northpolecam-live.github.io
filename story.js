@@ -1,43 +1,43 @@
 window.NP_STORY = {
-  "updated": "2026-12-11T13:38-08:00",
+  "updated": "2026-12-11T17:38-08:00",
   "ticker": [
-    "The elves built an igloo in the west paddock, and the calves keep peeking inside",
-    "Feed buckets are out in the east paddock, so the herd has wandered over by the snowman",
-    "The northern lights have turned pink, and the snow has eased to a few soft flakes",
-    "Flight training is getting busier: two reindeer at a time, up through the arch",
+    "Supper time! Hay bales are out in the west paddock and the herd is gathering round",
+    "The calves found the carrot crates in the middle paddock. Crunch, crunch!",
+    "The northern lights have turned purple, and big snowflakes are tumbling down",
+    "A lantern glows in the school yard so the flying teams can find their way home",
     "Boats are out on the stream! Watch for the red gift boat at the landing by the bridge",
     "The elves are building a snow fort in the flight-school yard. Watch it grow!"
   ],
-  "snow": 0.9,
+  "snow": 1.6,
   "pace": 1.2,
-  "sky": "pink",
+  "sky": "purple",
   "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "snowman",
-      "paddock-east",
-      "meadow-near"
+      "barn-door",
+      "meadow",
+      "paddock-west"
     ],
-    "flightEvery": 24,
+    "flightEvery": 22,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "igloo",
+        "k": "haybales",
         "at": "paddock-west"
       },
       {
-        "k": "buckets",
-        "at": "paddock-east"
+        "k": "carrots",
+        "at": "paddock-mid"
       },
       {
         "k": "bellarch",
         "at": "meadow-near"
       },
       {
-        "k": "minitree",
+        "k": "lantern",
         "at": "school-yard"
       }
     ]
