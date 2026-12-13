@@ -2670,6 +2670,7 @@ function buildTicker() {
     : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'The big clock on the tower is counting down to Christmas', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
   if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
+  if (XD >= 23) { const i = base.indexOf('Skating rink open all day'); if (i >= 0) base[i] = 'Carols and dancing round the big tree all day' }          /* the rink is gone from Dec 23 */
   if (BIGDAY[XD]) base.unshift('New this morning: ' + BIGDAY[XD]);
   if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
   const items = ['Nice List update: new names were added today', ...base];
