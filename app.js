@@ -152,7 +152,7 @@ function loadAll() {
       const d = x.getImageData(0, 0, BW, BH - DY0).data, n = BW * (BH - DY0); DEP = new Uint16Array(n); for (let i = 0; i < n; i++) DEP[i] = d[i * 4] << 8 | d[i * 4 + 1];
       LN = lightMap(A.night, 'n'); LD = lightMap(A.day, 'd');
     } catch (e) { DEP = null; LN = LD = null }
-    C1.DEP = DEP; try { dpApply() } catch (e) {} try { if (DEP) buildWater() } catch (e) {} if (LITE) bakeDusk(A.plateD, A.plateN);          // the dated patches go in first: the water must not ripple over the bridge's lamps, and the dusk picture is mixed from the finished day and night
+    C1.DEP = DEP; try { dpApply() } catch (e) {} try { if (DEP) buildWater() } catch (e) {} if (LITE) { bakeDusk(A.plateD, A.plateN); duskBaked = true }          // the dated patches go in first: the water must not ripple over the bridge's lamps, and the dusk picture is mixed from the finished day and night
     C1.DEP = DEP; C1.LN = LN; C1.LD = LD; C1.elves = A.elves; C1.EW = EW; C1.EH = EH; C1.halo = A.halo;
     for (const k of ['night', 'day', 'treeoff', 'mask', 'depth']) { try { A[k].close && A[k].close() } catch (e) {} A[k] = null }
     buildStatic(); ready = true; setProps(); setTimeout(() => { dpFetch(XD + 1).catch(() => {}) }, 25000);          // tomorrow's piece is fetched ahead, so a screen left on overnight can lay it in behind its next camera change
@@ -1407,19 +1407,20 @@ async function altLoad() {
    Dec 19: lights over the bridge. Dec 23: the square cleared for the gathering (no rink, no booths; lights strung out from the tree; a ring of lanterns; a place for the choir each side).
    Dec 25: presents for the elves round the tree. Each is a rendered piece of the town laid into the base pictures (night, day, tree lights off) with its own depth, in date order,
    while the page is "connecting"; the page itself adds only the lamps' twinkle and glow. A screen left on overnight gets the new piece behind its next camera change. */
-const NDP = (window.NPDP || []).filter(p => !p.sc), dpOn = {};
+const NDP = (window.NPDP || []).filter(p => !p.sc), dpOn = {}; let duskBaked = false;
 const SQC = () => !!dpOn.sq, XMC = () => !!dpOn.xm;
 async function dpFetch(day) {
   for (const p of NDP) { if (day < p.day) break; if (p.im || dpOn[p.id]) continue;
-    const V = '?p=1&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
+    const V = '?p=2&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
     p.im = { n, d, t: t || n, dep: depRead(dep) } }          // if one does not arrive this stops (and is tried again next time): a later piece is never laid without the one before it
 }
 function dpApply() {
-  if (!A.plateN || (LITE && ready)) return false; let did = false; const tb = NP.treebox;
+  if (!A.plateN) return false; let did = false; const tb = NP.treebox;
   for (const p of NDP) { if (dpOn[p.id]) continue; if (XD < p.day || !p.im) break;
     const q = A.plateN.width / BW, qt = A.treeOff.width / (tb[2] - tb[0]), bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1];
     const lay = (cv, im, x, y, w_, h_) => { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, x, y, w_, h_) };          // (the cut-out step left these canvases set to keep only what is drawn over)
-    lay(A.plateN, p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); lay(A.plateD, p.im.d, bx[0] * q, bx[1] * q, w * q, h * q); lay(A.treeOff, p.im.t, (bx[0] - tb[0]) * qt, (bx[1] - tb[1]) * qt, w * qt, h * qt);
+    lay(A.plateN, p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); lay(A.plateD, p.im.d, bx[0] * q, bx[1] * q, w * q, h * q); if (duskBaked) { const c = A.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* the lighter mode's day picture already has dusk mixed in: the piece gets the same */
+    lay(A.treeOff, p.im.t, (bx[0] - tb[0]) * qt, (bx[1] - tb[1]) * qt, w * qt, h * qt);
     for (const k of ['n', 'd']) if (LMC[k]) lay(LMC[k], p.im[k], bx[0] / 4, bx[1] / 4, w / 4, h / 4);
     if (DEP) { const alt = depKeep && ALT && altSheets[ALT]; if (depKeep) depRegion(DEPALL, depKeep); depRegion(p.dbox, p.im.dep); if (depKeep) depKeep = depRegion(DEPALL); if (alt) depRegion(ALTS[ALT].dbox, altSheets[ALT].dep) }
     for (const i of p.drop || []) if (BU[i]) BU[i][0] = -999;
@@ -1836,11 +1837,14 @@ const stable = (() => {
   /* Dec 20 on: the reindeer's own Christmas tree in the paddock, hung with carrots and apples: a dated piece of this camera's picture (dp.js, sc 1), laid in while "connecting".
      The herd is fond of it: there are always a few reindeer round it, necks stretched up to a carrot, chewing. */
   const NDP2 = (window.NPDP || []).filter(p => p.sc === 1), RTP = NDP2.find(p => p.id === 'rt') || null, RTBLK = []; let rtOn = false; const RTC = () => rtOn;
-  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on) continue; const V = '?p=1&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
-  function dp2Plates() { for (const p of NDP2) { if (!p.im || p.on) continue; const q = B.plateN.width / BW, bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1]; for (const [cv, im] of [[B.plateN, p.im.n], [B.plateD, p.im.d]]) { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, bx[0] * q, bx[1] * q, w * q, h * q) } p.on = true;
+  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on) continue; const V = '?p=2&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
+  function dp2Plates(late) { for (const p of NDP2) { if (!p.im || p.on) continue; const q = B.plateN.width / BW, bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1]; for (const [cv, im] of [[B.plateN, p.im.n], [B.plateD, p.im.d]]) { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, bx[0] * q, bx[1] * q, w * q, h * q) }
+    if (late) { const c = B.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* this camera's day picture has dusk mixed in when it loads: a piece laid in later gets the same */
+    p.on = true;
     for (const i of p.drop || []) if (N2.bulbs[i]) N2.bulbs[i][0] = -999;          /* lamps the piece now hides */
     if (p === RTP) { rtOn = true; const [x, y] = p.at; RTBLK.push([x, y, 1.45], [x + 1.75, y - .55, .6], [x + 2.05, y + .45, .6], [x - 1.7, y + .9, .75], [x - 1.2, y - 1.5, .5]) } } }
   function dp2Depth() { const D = ctx.DEP; for (const p of NDP2) { if (!p.on || !p.im) continue; if (D) { const bx = p.dbox, w = bx[2] - bx[0], h = bx[3] - bx[1], src = p.im.dep; for (let j = 0; j < h; j++) { const r = (bx[1] + j - ctx.DY0) * BW + bx[0]; for (let i = 0; i < w; i++) D[r + i] = src[j * w + i] } } p.im = null } }
+  function dpNow() { if (!rdy) return; let got = false; for (const p of NDP2) { if (p.on || XD < p.day) continue; if (p.im) got = true; else dp2Fetch().catch(() => {}) } if (got) { dp2Plates(true); dp2Depth(); setProps() } }          // called behind a camera change
   function rtSpot(d) { if (!rtOn) return null; const [x0, y0] = RTP.at; for (let k = 0; k < 30; k++) { const a = R() * TAU, r = rnd(2.2, 3.5), x = x0 + r * Math.cos(a), y = y0 + r * Math.sin(a); if (K.isWalk(x, y) && freeSpot(x, y, d) && seenAt(ctx, x, y, .25) && seenAt(ctx, x, y, 1.0)) return [x, y] } return null }          // a place by the tree where the camera can see the reindeer (not behind the tree or the signpost)
   /* named places at the stables: where the herd can be told to gather, and where something may be put down */
   const SLOT2 = { 'paddock-west': [-11, -1.5], 'paddock-mid': [-1.5, -2.5], 'paddock-east': [12, -2], 'meadow-west': [-9, -13], 'meadow-near': [-6, -18], 'school-yard': [23, -8], 'fire': [-9, 1.5], 'barn-door': [0, 2.5], 'snowman': [5.5, -1], 'gate': [0, -6], 'meadow': [-4, -13] };
@@ -2468,7 +2472,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); if (rtOn && n > .05) { g.globalCompositeOperation = 'lighter'; dpGlow(RTP, n, t, true); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' } fortGlow(n); drawFortFx(n, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { dpNow, ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -2602,7 +2606,7 @@ function setCam(i) {
   nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
-  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {} if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
     cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
 }
 
