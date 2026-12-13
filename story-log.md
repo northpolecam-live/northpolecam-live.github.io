@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-13 09:38 PT: herd now gathers by the fire, the east paddock and the west meadow; carrot crates in the middle paddock replaced the sled and a little tree in the west meadow replaced the snowman; purple northern lights and soft, gentle snow.
 - 2026-12-13 08:35 PT: set by hand: the snow fort ticker line now says the fort is finished (the page shows it built from today); rest as the entry below.
 - 2026-12-13 05:38 PT: herd now gathers by the gate, the west paddock and the near meadow; a sled in the west paddock replaced the cocoa stand and a snowman in the east paddock replaced the hay bales; green northern lights and a real snowfall.
 - 2026-12-12 17:38 PT: herd now gathers by the barn door, the middle paddock and the meadow; a cocoa stand in the west paddock replaced the carrot crates and hay bales in the east paddock replaced the igloo; pink northern lights and thicker snow.
