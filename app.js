@@ -36,7 +36,8 @@ function applyStory(s) {
 try { applyStory(window.NP_STORY) } catch (e) {}
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c };
 let T = 0, wind = 0.3, forceNight = null, forceDate = null;
-const now = () => forceDate ? new Date(forceDate) : new Date();
+const DAYQ = /[?&]day=(\d{1,2})\b/.exec(location.search), DOFF = DAYQ ? new Date(2026, 11, +DAYQ[1]).getTime() - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() : 0;          /* ?day=15 shows the page as it will be on Dec 15, at the same time of day: for looking ahead, never used by the plain address */
+const now = () => forceDate ? new Date(forceDate) : new Date(Date.now() + DOFF);
 
 /* ---------- per-camera core: projection, and the grid of where figures can walk ---------- */
 function Core(NP) {
@@ -922,6 +923,8 @@ function drawTownFx(n, dt) {
 }
 const teamFly = () => { if (skyEv.some(e => e.k === 'deer')) return false; deerFly(); return true };
 /* ---------- Advent, the other half: a new kind of happening for every day from the 7th to the 24th. Each joins the rotation on its day (and comes up most that day). ---------- */
+/* one thing each morning that looks different in the picture and stays (the list grows as each is built; a day with no entry here has only its happening) */
+const BIGDAY = { 13: 'the snow fort at the reindeer stables is finished', 14: 'the snow fort is lit up with coloured lamps, ice lanterns and a gold star' };
 const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl flies in and lands on a roof'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
   11: ['balloon', 'the gift balloon is out for a float'], 12: ['deerline', 'reindeer walk through in a line'], 13: ['fountain', 'sparkle fountains over the hills'], 14: ['ring', 'the elves dance in a ring'], 15: ['hares', 'snow hares hop across the snow'],
   16: ['bells', 'the bell ringers are practising'], 17: ['wave', 'the lights ripple in waves'], 18: ['rainbow', 'the northern lights turn every colour'], 19: ['comet', 'a comet with a long sparkling tail'], 20: ['lantwalk', 'a long lantern walk winds through'],
@@ -1879,7 +1882,7 @@ const stable = (() => {
       g.globalAlpha = .8 * (.3 + .7 * n); g.drawImage(shS, fr * cw, row * ch, cw, ch, w[2] - wid / 2, SH_M + .6 - hgt * .88, wid, hgt) }
     g.restore(); g.globalAlpha = 1 }
   function loadCare() { loadShadows(); for (const k of ['calf', 'calfw', 'calf2', 'calfj', 'elvesc', 'jumpprop', 'psleigh', 'psleighp'].concat(STAR_ON ? ['star', 'starw', 'star2'] : [])) if (!A[k]) loadImg(k + SFX + '.webp?k=4&').then(im => { A[k] = im }).catch(() => {}) }
-  let fortLd = null; function loadFort() { if (!window.NPF) return Promise.resolve(); if (!fortLd) fortLd = Promise.race([Promise.all(['elvesn', 'fort', 'fortx'].map(k => A[k] ? 0 : loadImg(k + SFX + '.webp?f=2&').then(im => { A[k] = im }).catch(() => {}))), new Promise(r => setTimeout(r, 9000))]); return fortLd }          /* the fort's pictures are waited for (a while), so the fort is there when the camera opens and does not pop in later */
+  let fortLd = null; function loadFort() { if (!window.NPF) return Promise.resolve(); if (!fortLd) fortLd = Promise.race([Promise.all(['elvesn', 'fort', 'fortx'].concat(fortLit() ? ['fortl'] : []).map(k => A[k] ? 0 : loadImg(k + SFX + '.webp?f=2&').then(im => { A[k] = im }).catch(() => {}))), new Promise(r => setTimeout(r, 9000))]); return fortLd }          /* the fort's pictures are waited for (a while), so the fort is there when the camera opens and does not pop in later */
   function load() {
     if (ld) return ld; const keys = Object.keys(FILES2); loadCare();
     ld = Promise.all(keys.map(async k => { B[k] = await loadImg(FILES2[k], k === 'depth') }).concat([loadFort()])).then(() => {
@@ -2145,6 +2148,16 @@ const stable = (() => {
     g.globalCompositeOperation = 'lighter'; const N_ = Math.min(FQ.k, NF.nb);          /* frost on the packed snow catches the light: a glint here and there, never the same one twice running */
     for (let i = 0; i < N_; i += (LITE ? 3 : 1)) { const v = Math.sin(T * (1.1 + (i % 7) * .29) + i * 2.3); if (v < .972) continue; const it = NF.items[i]; if (it[5] !== 'f' && it[3] < .8) continue; const p = FW(it[1], it[2]); P2(p[0], p[1], it[3] + .11, o); const r = o.s * .1; g.globalAlpha = (v - .972) * 34 * (.8 - .3 * n); g.drawImage(glint[0], o.x - r, o.y - r, 2 * r, 2 * r) }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+  const NFL = window.NPFL || null, FLL = NFL ? { kind: 'fortl', it: NFL.it[0], P: {}, c: null, draw: drawFortLit, a: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, x: 0, y: 0 } } : null, fortLit = () => !!NFL && XD >= 14;
+  function drawFortLit(S, n) {          /* from Dec 14 the finished fort is lit up: a garland and a string of lamps along the front wall, a block of ice with a flame in it on each front battlement, lamps round the gate, a gold star over it.
+       The picture was taken with the fort in place as a mask, so it lies exactly over the fort; the page adds only the light: each lamp glows and twinkles, the ice glows warm, the star shines */
+    const im = A.fortl; if (!im || !(S.a.P.s > 0) || FQ.k < NF.nb - 3) return; const fs = im.width / NFL.aw, it = S.it; if (!S.c) { S.c = mk(Math.round(it.w * fs), Math.round(it.h * fs)); S.c.getContext('2d').drawImage(im, it.x * fs, 0, it.w * fs, it.h * fs, 0, 0, S.c.width, S.c.height); S.c._v = 1 }
+    const c = n > .04 ? fnight(S, S.c, n * .55) : S.c; blit(c, 0, 0, c.width, c.height, S.a, NFL.ppm * fs, it.ay / it.h, 1, n, 0);
+    const o = {}, m = Math.max(n, .0); g.globalCompositeOperation = 'lighter';
+    if (n > .1) { const L = NFL.bulbs, st = LITE ? 2 : 1; for (let i = 0; i < L.length; i += st) { const q = L[i], p = FW(q[0], q[1]); P2(p[0], p[1], q[2], o); const r = o.s * .17, tw = .6 + .4 * Math.sin(T * (2 + (i % 7) * .33) + i * 1.7); g.globalAlpha = n * tw * .85; g.drawImage(glint[q[3] + 1], o.x - r, o.y - r, 2 * r, 2 * r) }
+      for (let i = 0; i < NFL.lant.length; i++) { const q = NFL.lant[i], p = FW(q[0], q[1]); P2(p[0], p[1], q[2], o); const r = o.s * (.4 + .04 * Math.sin(T * 6.1 + i * 2.3)); g.globalAlpha = .45 * n; g.drawImage(warm, o.x - r, o.y - r, 2 * r, 2 * r); g.globalAlpha = .9 * n; g.drawImage(glint[2], o.x - o.s * .13, o.y - o.s * .13, o.s * .26, o.s * .26) } }
+    { const q = NFL.star, p = FW(q[0], q[1]); P2(p[0], p[1], q[2], o); const r = o.s * (.3 + .24 * n) * (1 + .08 * Math.sin(T * 2.6)); g.globalAlpha = .18 + .5 * n; g.drawImage(glint[6], o.x - r, o.y - r, 2 * r, 2 * r); if (n > .1 && !LITE) for (let k = 0; k < 4; k++) { const a = T * .5 + k * 1.571, rr = o.s * (.3 + .07 * Math.sin(T * 1.7 + k)), v = .5 + .5 * Math.sin(T * 3 + k * 2.1), r2 = o.s * .06 * (.5 + v); g.globalAlpha = n * v * .8; g.drawImage(glint[0], o.x + Math.cos(a) * rr - r2, o.y + Math.sin(a) * rr * .8 - r2, 2 * r2, 2 * r2) } }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
   const FLY = NF ? ['B', 'F', 'P'].map(k => ({ kind: 'fort', L: k, P: {}, draw: drawFortL, a: { P: {}, tm: -1, tr: 0, tg: 0, tb: 0, x: NF.site[0], y: NF.site[1] } })) : [];
   function drawFortL(S, n) { const c0 = S.L === 'B' ? FQ.cB : S.L === 'F' ? FQ.cF : FQ.cP, L = NF[S.L], P = S.a.P; if (!c0 || !(P.s > 0)) return; const c = n > .04 ? fnight(S, c0, n) : c0;
     if (S.L !== 'F') { const k = S.L === 'B' ? 1 : .42, rx = P.s * 2.9 * k, ry = P.s * (S.L === 'B' ? 1.0 : .62), dy_ = P.s * (S.L === 'B' ? .05 : -.02);          /* it stands in its own soft shadow, a little longer toward the back right by day, like the buildings' */
@@ -2153,6 +2166,7 @@ const stable = (() => {
   function fortActs() { if (!FQ.on || !FQ.cB) return; const o = FQ.P; P2(NF.site[0], NF.site[1], 0, o); const d0 = o.d, dc = fdep(0, 1) - d0;
     for (const S of FLY) { const a = S.a.P; if (S.L === 'P') { const p = FW(NF.P.u, NF.P.v); P2(p[0], p[1], 0, S.P); a.x = S.P.x; a.y = S.P.y; a.s = S.P.s; a.d = fdep(NF.P.u, NF.P.v - 1.25); S.a.x = p[0]; S.a.y = p[1]; S.sd = d0 + dc * NF.P.v }
       else { a.x = o.x; a.y = o.y; a.s = o.s; S.P.s = o.s; S.P.x = o.x; S.P.y = o.y; S.P.d = d0; if (S.L === 'B') { S.sd = d0 + dc * (NF.ring[1] + .3); a.d = fdep(0, -1.0) } else { S.sd = d0 + dc * (-NF.ring[1] - .28); a.d = fdep(0, -NF.ring[1] - .75) } } acts2.push(S) }
+    if (FLL && A.fortl && fortLit()) { const S = FLL, a = S.a.P; a.x = o.x; a.y = o.y; a.s = o.s; S.P.s = o.s; S.P.x = o.x; S.P.y = o.y; S.P.d = d0; S.sd = d0 + dc * (-NF.ring[1] - .3); a.d = fdep(0, -NF.ring[1] - .75); S.a.x = NF.site[0]; S.a.y = NF.site[1]; acts2.push(S) }
     if (A.fortx) for (const S of FXL) { const p = FW(S.it.u, S.it.v), a = S.a.P; P2(p[0], p[1], 0, S.P); a.x = S.P.x; a.y = S.P.y; a.s = S.P.s; a.d = fdep(S.it.u, S.it.v - .45); S.a.x = p[0]; S.a.y = p[1]; S.sd = d0 + dc * S.it.v; acts2.push(S) }
     for (const e of FQ.crew) { P2(e.x, e.y, e.pz, e.P); e.sd = d0 + dc * FLo(e.x, e.y)[1]; acts2.push(e) } }
   function fortGlow(n) { if (!FQ.on || !FQ.cB || n < .12) return; const o = {}; g.globalCompositeOperation = 'lighter';          // the two lanterns at the gate are lit after dark
@@ -2446,6 +2460,7 @@ function buildTicker() {
     : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'The big clock on the tower is counting down to Christmas', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
   if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
+  if (BIGDAY[XD]) base.unshift('New this morning: ' + BIGDAY[XD]);
   if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
   const items = ['Nice List update: new names were added today', ...base];
   const el = $('tick-in'); el.textContent = ''; for (let pass = 0; pass < 2; pass++) items.forEach(t => { const s = document.createElement('span'); s.textContent = t; if (pass) s.setAttribute('aria-hidden', 'true'); el.appendChild(s) });
