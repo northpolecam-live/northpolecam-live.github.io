@@ -1,36 +1,36 @@
 window.NP_STORY = {
-  "updated": "2026-12-12T13:38-08:00",
+  "updated": "2026-12-12T17:38-08:00",
   "ticker": [
-    "The herd has wandered over to the snowman and the east paddock this afternoon",
-    "Some reindeer are in the flight-school yard, watching the elves build the snow fort",
-    "The calves found carrot crates in the west paddock and an igloo in the middle one!",
-    "The northern lights have turned blue, and the snow has eased to a few gentle flakes",
+    "The herd is keeping cosy by the barn door, the middle paddock and the meadow tonight",
+    "Hay bales in the east paddock! The calves are hopping on and off them",
+    "The elves set up a cocoa stand in the west paddock for the flight-training crew",
+    "The northern lights have turned pink, and the snow is coming down thicker this evening",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "A snowman is guarding the snow fort in the flight-school yard while the elves build it"
   ],
-  "snow": 0.9,
+  "snow": 1.5,
   "pace": 1.2,
-  "sky": "blue",
+  "sky": "pink",
   "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "snowman",
-      "paddock-east",
-      "school-yard"
+      "barn-door",
+      "paddock-mid",
+      "meadow"
     ],
     "flightEvery": 22,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "carrots",
+        "k": "cocoa",
         "at": "paddock-west"
       },
       {
-        "k": "igloo",
-        "at": "paddock-mid"
+        "k": "haybales",
+        "at": "paddock-east"
       },
       {
         "k": "bellarch",
