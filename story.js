@@ -1,12 +1,12 @@
 window.NP_STORY = {
-  "updated": "2026-12-13T05:38-08:00",
+  "updated": "2026-12-13T08:35-08:00",
   "ticker": [
     "The herd is waiting by the gate, in the west paddock and in the near meadow this morning",
     "A real snowfall! The elves built a brand new snowman in the east paddock",
     "A sled is out in the west paddock, and the calves keep trotting round it for a sniff",
     "The northern lights are green again, and big soft snowflakes are tumbling down",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
-    "A snowman is guarding the snow fort in the flight-school yard while the elves build it"
+    "The snow fort in the flight-school yard is finished! Watch the elves raise its red flag"
   ],
   "snow": 2,
   "pace": 1.2,

@@ -424,6 +424,19 @@ function giveWay(list, ok, dt) {          // a walking reindeer is nudged sidewa
     for (const b of list) { if (b === a || b.state === 'gone' || b.state === 'wait' || b.air > 0) continue; const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy), lim = (a.parent === b || b.parent === a || a.lead === b || b.lead === a) ? .9 : 1.5;
       if (d < lim && d > .01) { const f = (lim - d) * 1.6 * dt, x = a.x + dx / d * f, y = a.y + dy / d * f; if (ok(x, y)) { a.x = x; a.y = y } } } }
 }
+function stepAside(elvesL, deerL, ok, dt, own, shoo) {          /* nobody walks through a reindeer. An elf on a stroll is eased round one; a reindeer of the herd on the move is eased round an elf that is standing or at work; and one standing in the way of an elf at work steps off before the elf gets there (shoo). own(d): is it one of the herd, free to be moved */
+  for (const d of deerL) { if (d.kind !== 'deer' || d.state === 'gone' || d.air > 0 || d.z > .3 || d.fade < 1) continue; const sc = d.sc || 1, hx = Math.cos(d.h), hy = Math.sin(d.h), hl = .7 * sc, R0 = .3 * sc + .26, mine = !own || own(d), dw = d.state === 'walk' && mine && !d.lead && !d.team;
+    for (const e of elvesL) { if (e.kind !== 'elf' || e.state === 'gone' || e.riv || e.z > .3 || e.ins) continue; const ex = e.x - d.x, ey = e.y - d.y; if (ex > 3 || ex < -3 || ey > 3 || ey < -3) continue;
+      const ew = e.state === 'walk', free = ew && !e.busy && !e.temp && !e.snow && !!e.path;
+      if (ew && !free && shoo && mine && d.state === 'idle') { const q = Math.hypot(ex, ey); if (q < 1.9 && -(ex * Math.cos(e.h) + ey * Math.sin(e.h)) > q * .6) shoo(d) }
+      const t = clamp(ex * hx + ey * hy, -hl, hl); let nx = ex - t * hx, ny = ey - t * hy; const dd = Math.hypot(nx, ny); if (dd >= R0) continue;
+      if (dd < .03) { nx = -hy; ny = hx } else { nx /= dd; ny /= dd }
+      const lat = -ex * hy + ey * hx; if (Math.abs(lat) < .22) { const sd = lat < 0 ? -1 : 1; nx += -hy * sd * .9; ny += hx * sd * .9; const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q }          // nose to nose: each goes to one side, not back the way it came
+      const f = Math.min(R0 - dd, 3.4 * dt);
+      if (free) { const L = e.path[e.path.length - 1], lx = L[0] - d.x, ly = L[1] - d.y, lt = clamp(lx * hx + ly * hy, -hl, hl); if (Math.hypot(lx - lt * hx, ly - lt * hy) < R0 + .12) continue;          // it is on its way to this very reindeer
+        const k = dw ? .5 : 1, x = e.x + nx * f * k, y = e.y + ny * f * k; if (ok(x, y)) { e.x = x; e.y = y } if (dw) { const x2 = d.x - nx * f * .5, y2 = d.y - ny * f * .5; if (ok(x2, y2)) { d.x = x2; d.y = y2 } } }
+      else if (dw) { const x = d.x - nx * f, y = d.y - ny * f; if (ok(x, y)) { d.x = x; d.y = y } } } }
+}
 /* the resting and eating poses (reindeer2.webp: for each coat, 16 directions of lying, asleep, half way down on the front knees, reaching forward, chewing) */
 const POSE2 = { lie: 0, sleep: 16, kneel: 32, reach: 48, chew: 64 };
 function drawDeer(d, n) { d.bf = 0; d.bz = 0; d.rk = 0; d.bimg = null; const st = !!(d.star && A.star && A.starw && A.star2), cf = !st && !!((d.parent || d.calf) && A.calf && A.calfw && A.calf2), own = cf || st, S1 = cf ? A.calf : st ? A.star : A.deer, S2 = cf ? A.calf2 : st ? A.star2 : A.deer2, SW = cf ? A.calfw : st ? A.starw : A.deerw, v = own ? 0 : d.v, dw = own ? S1.width / 16 : DW, dh = own ? S1.height / 12 : DH;
@@ -584,7 +597,7 @@ function stepVisitor(d, dt) {
 }
 function stepVisitors(dt) {
   if (!visitors.length) { if (T > nextVisit && STORY.town.visitors > 0) { startVisit(flyNext || R() < .6); flyNext = false } return }
-  let left = 0; for (const d of visitors) { stepVisitor(d, dt); if (d.state !== 'gone') left++ } giveWay(visitors, isWalk, dt);
+  let left = 0; for (const d of visitors) { stepVisitor(d, dt); if (d.state !== 'gone') left++ } giveWay(visitors, isWalk, dt); stepAside(acts, acts, isWalk, dt, d => visitors.includes(d));
   if (!left) { visitors.length = 0; nextVisit = T + STORY.town.visitEvery * rnd(.7, 1.3) }
 }
 /* ---------- Santa looks in on the sleigh: December 21 to 24, once, a little after someone taps to connect. He comes in along the river lane,
@@ -1644,7 +1657,7 @@ const stable = (() => {
   for (let c = 0; c < K.NX * K.NY; c++) if (K.walk[c] && K.crowd[c] <= 1) { const x = K.wx(c), y = K.wy(c), inP = Math.abs(x) < 15.2 && y > -7.6 && y < 4.6; ctx.CELLS.push(c); if (inP) { ctx.CELLS.push(c); PADD.push(c) } else if (y > -20 && Math.abs(x) < 12 && K.crowd[c] === 0) PADD.push(c) }
   const sn = (px, py, d, m) => K.standNear(ctx.SPOTS, px, py, d, m);
   sn(-9.4, 3.9, 1.9, 3); sn(-11.3, 2.2, 1.4, 1); sn(-6.4, 0.6, 2.5, 2); sn(6.6, 2.2, 2.0, 2); sn(-13.2, -5.4, 2.8, 2); sn(5.9, -6.5, 1.7, 1); sn(-21.5, -14.6, 2.0, 2); sn(12.4, -19.6, 3.2, 2); sn(18.5, -16.8, 3.6, 2); sn(13.5, -15.0, 3.4, 1); sn(11.0, -9.8, 1.8, 1); sn(0, -8.6, 2.6, 2);
-  ctx.EXITS.push({ gate: K.gateOf(0, 4.6), out: [[0, 7.4], [-2.9, 8.0]] }, { gate: K.gateOf(0, -21), out: [[0, -32]] }, { gate: K.gateOf(-20, -15.4), out: [[-34, -13.4]] }, { gate: K.gateOf(13, -11.2), out: [[31, -12.6]] });
+  ctx.EXITS.push({ gate: K.gateOf(0, 4.6), out: [[0, 7.4], [-2.9, 8.0]] }, { gate: K.gateOf(0, -21), out: [[0, -32]] }, { gate: K.gateOf(-10.5, -24), out: [[-10.5, -28.6]] }, { gate: K.gateOf(13, -11.2), out: [[31, -12.6]] });
   for (const [x, y, fx, fy] of [[-6.4, -1.9, -6.4, 0.6], [0.7, 4.6, 0, 8], [-5.2, 3.2, -6.4, 0.6], [5.6, 0.2, 6.6, 2.2]]) { const p = K.isWalk(x, y) ? [x, y] : K.gateOf(x, y); ctx.DROPS.push([p[0], p[1], fx, fy]) }
   const BARN = ctx.EXITS[0];
   /* ---- happenings at the stables: snow play in the near meadow, parcels coming up the path, a chat round the fire, the dinner bell, calves tearing about, a team of three taking off ---- */
@@ -2078,7 +2091,7 @@ const stable = (() => {
   const fortReady = () => !!(NF && A.fort && A.elvesn && A.elvesm);
   function fortPop() {          // at the start of a visit the fort is part built and the crew is already at work; later in the same visit it is as far along as they have got
     FQ.crew.length = 0; FQ.flagger = null; FQ.popT = T; FQ.on = fortReady(); if (!FQ.on) return;
-    if (FQ.sess !== SESS) { FQ.sess = SESS; FQ.k = NF.nb - 50 - Math.floor(R() * 13); FQ.doneT = -1;          /* 50 to 62 blocks still to set: about two and a half minutes to the flag, inside one stay of the camera */
+    if (FQ.sess !== SESS) { FQ.sess = SESS; FQ.k = /[?&]fortbuild\b/.test(location.search) ? NF.nb - 50 - Math.floor(R() * 13) : NF.nb - 3; FQ.doneT = -1;          /* 50 to 62 blocks still to set: about two and a half minutes to the flag, inside one stay of the camera */
       FQ.cued = false } FQ.give = Math.min(FQ.k, NF.nb); FQ.kd = FQ.pd = -1; FQ.early.clear();
     if (FQ.k >= NF.ns) { FQ.k = NF.ns; for (let i = 0; i < 2; i++) { const e = fortElf(i); e.ins = true; fput(e, FHOME[i][0], FHOME[i][1]); e.h = FHd(0, -1); e.st = 'home'; e.t = rnd(0, 9); FQ.crew.push(e) } if (FQ.doneT < 0) FQ.doneT = T - 99; return }
     if (FQ.k > NF.nb) FQ.k = NF.nb; const n = 5;
@@ -2200,7 +2213,7 @@ const stable = (() => {
       deer.push(d) }
     for (const r of runs) r.on = false; nextRun = T + rnd(12, 25); psReset(); ps.next = 0; fortPop();
   }
-  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepRun(dt); stepPS(dt); stepFort(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
+  function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepAside(acts2, acts2, K.isWalk, dt, d => deer.includes(d), d => { if (restOK(d) && !d.parent && !(nap && (nap.A === d || nap.B === d)) && !(treat && treat.d === d) && T - (d.shT || -9) > 4) { d.shT = T; chooseDeer(d) } }); stepRun(dt); stepPS(dt); stepFort(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
   const BU = N2.bulbs, TB = N2.tbulbs, bph = new Float32Array(BU.length), bsp = new Float32Array(BU.length); for (let i = 0; i < BU.length; i++) { bph[i] = R() * TAU; bsp[i] = rnd(.7, 2.6) }
   const SPK = N2.sparkle || [];
