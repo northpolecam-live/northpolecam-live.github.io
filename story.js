@@ -1,36 +1,36 @@
 window.NP_STORY = {
-  "updated": "2026-12-13T17:39-08:00",
+  "updated": "2026-12-14T05:39-08:00",
   "ticker": [
-    "The herd is by the barn door, in the middle paddock and out in the west meadow tonight",
-    "The elves built an igloo in the east paddock, and the calves keep peeking in at the door",
-    "Feed buckets are out in the west paddock! The white reindeer got to supper first",
-    "The northern lights have turned blue, and only a few sparkly snowflakes drift down",
+    "The herd is by the gate, in the east paddock and out in the near meadow this morning",
+    "The elves built a snowman in the middle paddock, and the calves trot round and round him",
+    "A cocoa stand is up in the west paddock! The white reindeer came over for a look",
+    "The northern lights have turned pink, and the snow is coming down thick and fluffy",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
-    "The snow fort in the flight-school yard is finished! Watch the elves raise its red flag"
+    "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 0.7,
+  "snow": 1.4,
   "pace": 1.2,
-  "sky": "blue",
+  "sky": "pink",
   "aurora": 1.5,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "barn-door",
-      "paddock-mid",
-      "meadow-west"
+      "gate",
+      "paddock-east",
+      "meadow-near"
     ],
     "flightEvery": 22,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "buckets",
+        "k": "cocoa",
         "at": "paddock-west"
       },
       {
-        "k": "igloo",
-        "at": "paddock-east"
+        "k": "snowman",
+        "at": "paddock-mid"
       },
       {
         "k": "bellarch",
