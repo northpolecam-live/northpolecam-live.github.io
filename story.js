@@ -1,36 +1,36 @@
 window.NP_STORY = {
-  "updated": "2026-12-14T09:38-08:00",
+  "updated": "2026-12-14T13:38-08:00",
   "ticker": [
-    "The herd is by the fire, in the west paddock and out in the near meadow this morning",
-    "Carrot crates have arrived in the east paddock, and the calves found them first!",
-    "A heap of parcels with bows is in the west paddock. The white reindeer keeps sniffing it",
-    "The northern lights have turned purple, and it is really snowing: big flakes everywhere",
+    "The herd has wandered over to the snowman, the east paddock and the meadow this afternoon",
+    "Hay bales in the middle paddock! The calves are playing hide and seek behind them",
+    "The elves left a sled in the west meadow. The white reindeer keeps coming to look at it",
+    "The northern lights are back to green, and the snow has slowed to soft, gentle flakes",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 2,
+  "snow": 1,
   "pace": 1.2,
-  "sky": "purple",
-  "aurora": 1.3,
+  "sky": "green",
+  "aurora": 1.2,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "fire",
-      "paddock-west",
-      "meadow-near"
+      "snowman",
+      "paddock-east",
+      "meadow"
     ],
     "flightEvery": 20,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "gifts",
-        "at": "paddock-west"
+        "k": "haybales",
+        "at": "paddock-mid"
       },
       {
-        "k": "carrots",
-        "at": "paddock-east"
+        "k": "sled",
+        "at": "meadow-west"
       },
       {
         "k": "bellarch",
@@ -43,7 +43,7 @@ window.NP_STORY = {
     ]
   },
   "town": {
-    "visitors": 4,
+    "visitors": 3,
     "visitEvery": 30,
     "elves": 11,
     "skaters": 5,
