@@ -623,7 +623,7 @@ function stepVisitors(dt) {
 /* ---------- Santa looks in on the sleigh: December 21 to 24, once, a little after someone taps to connect. He comes in along the river lane,
    stands at the near side of the sleigh with his back to the camera, reads his list, and walks off the way he came. Never face-on. ---------- */
 const SANTA_SIZE = 1.25, SANTA_STRIDE = 1.211 * SANTA_SIZE, SLROT = Math.atan2(SL.s, SL.c);
-let santa = null, santaSheet = null, santaAt = 1e9;
+let santa = null, santaSheet = null, santaAt = 1e9, santaLast = -1e9;          // santaLast: when the special visitor was last in the square (the chair in the house window stays empty for a while after)
 const santaDays = d => /[?&]santa\b/.test(location.search) || (d.getMonth() === 11 && d.getDate() >= 21 && d.getDate() <= 24);
 const slPoint = (lx, ly) => { const x = SL.x + SL.c * lx - SL.s * ly, y = SL.y + SL.s * lx + SL.c * ly; if (isWalk(x, y)) return [x, y]; const c = nearest(x, y); return [wx(c), wy(c)] };
 function drawSanta(a, n) { const d = dir16(a), c = a.dist / SANTA_STRIDE, k = a.state === 'walk' ? Math.floor((c % 1) * 12) % 12 : a.pose === 'check' ? 13 + (Math.floor(T * .7) & 1) : a.pose === 'hips' ? 15 : 12, w = santaSheet.width / 16, h = santaSheet.height / 16;
@@ -644,7 +644,7 @@ function startSanta() {
   santaNext(santa); snd.jingle(7, .04);
 }
 function stepSanta(dt) {
-  const a = santa; if (!a) { if (T > santaAt && santaSheet) { santaAt = 1e9; startSanta() } return }
+  const a = santa; if (!a) { if (T > santaAt && santaSheet) { santaAt = 1e9; startSanta() } return } santaLast = T;
   nextSwitch = Math.max(nextSwitch, T + 10);          // the camera stays on the square while he is there
   if (a.state === 'idle') { a.t -= dt; turn(a, a.face, dt * .5); if (a.t <= 0) santaNext(a); return }
   const wp = a.path[a.pi], dx = wp[0] - a.x, dy = wp[1] - a.y, dd = Math.hypot(dx, dy), last = a.pi === a.path.length - 1, want = Math.atan2(dy, dx), q = Math.atan2(Math.sin(want - a.h), Math.cos(want - a.h));
@@ -796,7 +796,7 @@ function Director(evs, gap, id) {
 }
 /* ---- the town's own happenings ---- */
 const clearAt = (x, y, r) => !tprops.some(p => Math.hypot(p.x - x, p.y - y) < r + p.br) && !visitors.some(d => d.state !== 'gone' && Math.hypot(d.x - x, d.y - y) < r + 2.5) && !(santa && Math.hypot(santa.x - x, santa.y - y) < r + 3);
-const santaDue = () => !!santa || santaAt < 1e8;
+const santaDue = () => !!santa || (santaAt < 1e8 && santaAt - T < 16);          // in the square, or about to walk in
 const tplay = Play({ ctx: C1, K: K1, list: () => elves, props: () => tprops, block: () => K1.block(tprops.map(q => [q.x, q.y, q.br])), zones: [[19.5, 32, -6, 3.5], [-25, -15.5, -6.8, 1.5]], free: clearAt, rate: () => STORY.town.play, hold: santaDue,
   shoo(x, y, r) { for (const d of visitors) if ((d.state === 'idle' || d.state === 'walk') && !d.leaving && Math.hypot(d.x - x, d.y - y) < r) chooseVisitor(d) } });
 const tparade = Parade({ ctx: C1, list: () => elves,
@@ -2424,7 +2424,7 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); srd.out = !!santa; srd.k = srd.j = srd.out ? 4 : 0; srd.f = 1; srd.next = T + rnd(4, 7); srd.back = 0; srd.act = 0; sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); srd.out = !!santa || T - santaLast < 240 || (santaAt < 1e8 && santaAt - T < 45); srd.k = srd.j = srd.out ? 4 : 0; srd.f = 1; srd.next = T + rnd(4, 7); srd.back = 0; srd.act = 0; sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === nh - 1, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
@@ -2472,7 +2472,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); if (rtOn && n > .05) { g.globalCompositeOperation = 'lighter'; dpGlow(RTP, n, t, true); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' } fortGlow(n); drawFortFx(n, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { dpNow, ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { dpNow, chairEmpty: () => srd.out, ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -2536,7 +2536,7 @@ function camCue(id, k, daily) { if (NOZOOM || id !== String(cur)) return; const 
   else if (((s && s.out < 0) || CAMV.man) && (daily || !QUIET.has(k))) CAMV.else_ = T + 9 }          /* something is starting elsewhere while the camera is close: the Zoom out button glows for a while */
 function camReset() { const c = CAMV; c.shot = null; c.cue = null; c.man = false; c.goal = null; c.z = 1; c.tx = c.ty = 0; c.else_ = 0; c.mark.live = false; c.mark.a = 0; zoomBtn() }
 const FOCUS_D = [{ z: 1.6, hold: 75, when: () => true, at: () => [960, 800] }, { z: 1.6, hold: 75, when: () => true, at: () => [960, 760] }], zb = $('zoom'), zw = $('zwrap'); let zbKey = '';
-function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0) || (!c.shot && !!c.man && !(c.goal && c.goal.z <= 1)), hot = !NOZOOM && state === 'live' && (inn ? T < (c.else_ || 0) : c.mark.live), key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
+function zoomBtn() { if (!zb) return; const c = CAMV, inn = !!(c.shot && c.shot.out < 0) || (!c.shot && !!c.man && !(c.goal && c.goal.z <= 1)), hot = false /* Dec 14: the button no longer glows or pulses to call attention; it only zooms when it is tapped */, key = (inn ? 'o' : 'i') + (hot ? 'h' : ''); if (key === zbKey) return; zbKey = key;
   zb.textContent = inn ? 'Zoom out' : 'Zoom in'; zb.setAttribute('aria-pressed', String(inn)); zb.classList.toggle('hot', hot); zw.classList.toggle('hot', hot); zw.classList.toggle('in', inn); zb.hidden = NOZOOM }          /* the button stays in view while the camera is close, so there is always a way back out */
 function zoomIn() { const c = CAMV; if (NOZOOM || c.shot || c.man || c.goal || switching || state !== 'live') return false; const live = c.mark.live && c.cue, f = live ? c.cue.f : FOCUS_D[cur] || FOCUS_D[0]; let p = null; try { p = f.at() } catch (e) {} if (!p) return false;
   c.x = p[0]; c.y = p[1]; c.shot = { f, t: 0, out: -1, lost: -1 }; if (live) c.cue = null; c.mark.live = false; c.else_ = 0; c.n++; snd.chime(PENT[4] * 2, 0, .35, .03); zoomBtn(); return true }
@@ -2606,7 +2606,8 @@ function setCam(i) {
   nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
-  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {} if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
+      if (cur === 1 && i === 0 && santaAt < 1e8 && !stable.chairEmpty()) santaAt = Math.max(santaAt, T + 75);          // somebody was just seen reading in the house: the visitor does not walk into the square for a good minute if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
     cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
 }
 
