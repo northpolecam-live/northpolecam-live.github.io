@@ -1,35 +1,35 @@
 window.NP_STORY = {
-  "updated": "2026-12-14T17:38-08:00",
+  "updated": "2026-12-15T05:39-08:00",
   "ticker": [
-    "The herd has gathered by the barn door, the west paddock and the meadow this evening",
-    "Feed buckets in the east paddock! The calves have their noses in every single one",
-    "The elves put a little tree in the west meadow. The white reindeer keeps circling it",
-    "The northern lights have turned gold tonight, and only a few sparkly flakes are falling",
+    "The herd has wandered over to the gate, the middle paddock and the west meadow",
+    "Carrot crates in the middle paddock! The calves found them first and are crunching away",
+    "The elves built an igloo in the west meadow. The white reindeer keeps peeking inside",
+    "The northern lights have turned blue, and thick, fluffy snow is tumbling down",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 0.4,
+  "snow": 1.5,
   "pace": 1.2,
-  "sky": "gold",
+  "sky": "blue",
   "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "barn-door",
-      "paddock-west",
-      "meadow"
+      "gate",
+      "paddock-mid",
+      "meadow-west"
     ],
     "flightEvery": 20,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "buckets",
-        "at": "paddock-east"
+        "k": "carrots",
+        "at": "paddock-mid"
       },
       {
-        "k": "minitree",
+        "k": "igloo",
         "at": "meadow-west"
       },
       {

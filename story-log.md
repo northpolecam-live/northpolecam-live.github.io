@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-15 05:39 PT: herd now gathers by the gate, the middle paddock and the west meadow; carrot crates in the middle paddock replaced the feed buckets and an igloo in the west meadow replaced the little tree; blue northern lights and thick, fluffy snow.
 - 2026-12-14 17:38 PT: herd now gathers by the barn door, the west paddock and the meadow; feed buckets in the east paddock replaced the hay bales and a little tree in the west meadow replaced the sled; gold northern lights and a few sparkly flakes.
 - 2026-12-14 13:38 PT: herd now gathers by the snowman, the east paddock and the meadow; hay bales in the middle paddock replaced the parcels and a sled in the west meadow replaced the carrot crates; three reindeer at a time visit the square; green northern lights and soft, gentle snow.
 - 2026-12-14 09:38 PT: herd now gathers by the fire, the west paddock and the near meadow; a heap of parcels in the west paddock replaced the cocoa stand and carrot crates in the east paddock replaced the snowman; flight training a touch more often; purple northern lights and a real snowfall.
