@@ -1,35 +1,35 @@
 window.NP_STORY = {
-  "updated": "2026-12-15T05:39-08:00",
+  "updated": "2026-12-15T09:38-08:00",
   "ticker": [
-    "The herd has wandered over to the gate, the middle paddock and the west meadow",
-    "Carrot crates in the middle paddock! The calves found them first and are crunching away",
-    "The elves built an igloo in the west meadow. The white reindeer keeps peeking inside",
-    "The northern lights have turned blue, and thick, fluffy snow is tumbling down",
+    "The herd is warming up by the fire, in the east paddock and down in the near meadow",
+    "A cocoa stand in the east paddock! The calves keep sniffing at the warm, sweet steam",
+    "The elves built a snowman in the west meadow, and the white reindeer gave him a nuzzle",
+    "The northern lights have turned pink, and a real snowfall is coming down. Hats on!",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 1.5,
+  "snow": 2,
   "pace": 1.2,
-  "sky": "blue",
+  "sky": "pink",
   "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "gate",
-      "paddock-mid",
-      "meadow-west"
+      "fire",
+      "paddock-east",
+      "meadow-near"
     ],
     "flightEvery": 20,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "carrots",
-        "at": "paddock-mid"
+        "k": "cocoa",
+        "at": "paddock-east"
       },
       {
-        "k": "igloo",
+        "k": "snowman",
         "at": "meadow-west"
       },
       {
