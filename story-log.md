@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-15 13:38 PT: herd now gathers by the snowman, the middle paddock and the near meadow; a sled in the middle paddock replaced the cocoa stand and hay bales in the west meadow replaced the snowman; purple northern lights and soft, gentle snow; sleigh line says it is dressed up.
 - 2026-12-15 09:38 PT: herd now gathers by the fire, the east paddock and the near meadow; a cocoa stand in the east paddock replaced the carrot crates and a snowman in the west meadow replaced the igloo; pink northern lights and a real snowfall.
 - 2026-12-15 05:39 PT: herd now gathers by the gate, the middle paddock and the west meadow; carrot crates in the middle paddock replaced the feed buckets and an igloo in the west meadow replaced the little tree; blue northern lights and thick, fluffy snow.
 - 2026-12-14 17:38 PT: herd now gathers by the barn door, the west paddock and the meadow; feed buckets in the east paddock replaced the hay bales and a little tree in the west meadow replaced the sled; gold northern lights and a few sparkly flakes.
