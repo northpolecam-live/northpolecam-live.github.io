@@ -1,23 +1,23 @@
 window.NP_STORY = {
-  "updated": "2026-12-14T13:38-08:00",
+  "updated": "2026-12-14T17:38-08:00",
   "ticker": [
-    "The herd has wandered over to the snowman, the east paddock and the meadow this afternoon",
-    "Hay bales in the middle paddock! The calves are playing hide and seek behind them",
-    "The elves left a sled in the west meadow. The white reindeer keeps coming to look at it",
-    "The northern lights are back to green, and the snow has slowed to soft, gentle flakes",
+    "The herd has gathered by the barn door, the west paddock and the meadow this evening",
+    "Feed buckets in the east paddock! The calves have their noses in every single one",
+    "The elves put a little tree in the west meadow. The white reindeer keeps circling it",
+    "The northern lights have turned gold tonight, and only a few sparkly flakes are falling",
     "Boats are out on the stream! Listen for the landing bell when the red gift boat comes in",
     "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 1,
+  "snow": 0.4,
   "pace": 1.2,
-  "sky": "green",
-  "aurora": 1.2,
+  "sky": "gold",
+  "aurora": 1.4,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "snowman",
-      "paddock-east",
+      "barn-door",
+      "paddock-west",
       "meadow"
     ],
     "flightEvery": 20,
@@ -25,11 +25,11 @@ window.NP_STORY = {
     "elves": 10,
     "props": [
       {
-        "k": "haybales",
-        "at": "paddock-mid"
+        "k": "buckets",
+        "at": "paddock-east"
       },
       {
-        "k": "sled",
+        "k": "minitree",
         "at": "meadow-west"
       },
       {
