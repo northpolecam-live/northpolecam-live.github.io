@@ -1,36 +1,36 @@
 window.NP_STORY = {
-  "updated": "2026-12-15T13:38-08:00",
+  "updated": "2026-12-15T17:38-08:00",
   "ticker": [
-    "The herd has gathered by the snowman, in the middle paddock and down in the near meadow",
-    "A sled in the middle paddock! The calves keep trotting over to give it a sniff",
-    "Fresh hay bales in the west meadow: the reindeer are munching before flight practice",
-    "The northern lights have turned purple, and the snow has eased to soft, gentle flakes",
+    "The herd has wandered over to the barn door, the east paddock and the west meadow",
+    "Supper time! Feed buckets are out in the east paddock and the reindeer are tucking in",
+    "A heap of parcels in the west paddock: the calves keep tiptoeing over for a sniff",
+    "The sky has cleared: green northern lights tonight, and just a few sparkly snowflakes",
     "The big sleigh in the Town Square is dressed up: fir garlands, red bows and coloured lamps",
     "The snow fort in the flight-school yard is lit up! Look for its lamps and its red flag"
   ],
-  "snow": 1,
+  "snow": 0.4,
   "pace": 1.2,
-  "sky": "purple",
-  "aurora": 1.4,
+  "sky": "green",
+  "aurora": 1.5,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "snowman",
-      "paddock-mid",
-      "meadow-near"
+      "barn-door",
+      "paddock-east",
+      "meadow-west"
     ],
     "flightEvery": 20,
     "flightTeam": 2,
     "elves": 10,
     "props": [
       {
-        "k": "sled",
-        "at": "paddock-mid"
+        "k": "buckets",
+        "at": "paddock-east"
       },
       {
-        "k": "haybales",
-        "at": "meadow-west"
+        "k": "gifts",
+        "at": "paddock-west"
       },
       {
         "k": "bellarch",
