@@ -1957,7 +1957,7 @@ const stable = (() => {
     else if (s < 2 * L2 + arc) { o.x = JS.cx + JS.L - (s - L2 - arc); o.y = JS.cy + JS.r; o.h = Math.PI }                                         // the far side, right to left
     else { const a = (s - 2 * L2 - arc) / JS.r; o.x = JS.cx - JS.L - JS.r * Math.sin(a); o.y = JS.cy + JS.r * Math.cos(a); o.h = Math.PI + a }      // round the left-hand end
     return o }
-  function schoolMake() { jumpers.length = 0; jbars.length = 0; coach = null; if (EVC()) return;          /* Christmas Eve on: the jump school is packed away */
+  function schoolMake() { jumpers.length = 0; jbars.length = 0; coach = null; if (EVC() || XD >= 17) return;          /* Dec 17 on: the calves' jump school is packed away (Krosbie: the stables were too busy) */
     for (let i = 0; i < 3; i++) { const d = { kind: 'deer', calf: true, P: {}, draw: drawDeer, v: 1, sc: .6, x: 0, y: 0, h: 0, z: 0, state: 'walk', dist: R() * 3, graze: false, look: 0, pose: null, ju: -1, s: i * JPER / 3 + rnd(-.4, .4), sp: rnd(1.75, 2.05), laps: 2 + Math.floor(R() * 2), rest: 0, restAt: 4 * JS.L + Math.PI * JS.r + (.3 + .22 * i) * Math.PI * JS.r, pt: 0, jn: -1, tm: -1, tr: 0, tg: 0, tb: 0 }; jpos(d.s, d); jumpers.push(d) }
     for (const s_ of JBAR) { const b = { kind: 'jbar', P: {}, draw: drawJbar, s: s_, tm: -1, tr: 0, tg: 0, tb: 0 }; jpos(s_, b); jbars.push(b) }
     coach = { kind: 'elf', P: {}, draw: drawElf, o: 1 + Math.floor(R() * 2), x: JS.cx - .35, y: JS.cy + .15, h: -Math.PI / 2, v: .8, sp: 0, seed: R() * 9, talk: false, wave: false, carry: false, state: 'idle', t: 0, dist: R(), busy: true, temp: true, waveT: 0, tm: -1, tr: 0, tg: 0, tb: 0, face: null, mv: null } }
@@ -2722,7 +2722,7 @@ function buildTicker() {
   const d = daysToXmas(), sleeps = Math.max(0, Math.ceil(d)), pct = Math.round((sleighShown() + 1) * 10);
   let base = d <= 0 ? ['Merry Christmas from the North Pole', 'Sleigh is home safe', 'Reindeer are having a long nap', 'Cocoa for everyone']
     : [sleeps + (sleeps === 1 ? ' sleep' : ' sleeps') + ' until Christmas', 'Sleigh loading: ' + pct + '% full', 'Now playing on North Pole Radio: the old carols', 'Reindeer flight practice over the mountains', 'Flight school: jumps today, rooftops next week', 'Stable report: all eight tucked in by midnight', 'Tree lights checked by the night crew', 'Skating rink open all day', 'The Ferris wheel is turning up on the hill', 'The big clock on the tower is counting down to Christmas', 'Cocoa supply: plenty', 'Weather: snow, then more snow'];
-  if (XD >= 24) for (let i = base.length - 1; i >= 0; i--) if (/flight practice|flight school/i.test(base[i])) base.splice(i, 1);          /* the training course is packed away from Christmas Eve */
+  if (XD >= 17) for (let i = base.length - 1; i >= 0; i--) if (/flight school: jumps/i.test(base[i]) || (XD >= 24 && /flight practice|flight school/i.test(base[i]))) base.splice(i, 1);          /* the training course is packed away from Christmas Eve */
   if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT === 2) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
   if (XD >= 23) { const i = base.indexOf('Skating rink open all day'); if (i >= 0) base[i] = 'Carols and dancing round the big tree all day' }          /* the rink is gone from Dec 23 */
