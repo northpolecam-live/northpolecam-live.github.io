@@ -1,10 +1,9 @@
 window.NP_STORY = {
-  "updated": "2026-12-18T17:39-08:00",
+  "updated": "2026-12-18T17:45-08:00",
   "ticker": [
-    "The calves found the carrot crates in the east paddock, and the herd came trotting after",
-    "Most of the reindeer are by the barn door tonight, and a sled waits in the west meadow",
-    "Purple northern lights and a real snowfall with big soft flakes",
-    "The elves swept the square clear, so the visiting reindeer have lots of room to land"
+    "The herd is snug in the paddock, with hay bales and a big snowman nearby",
+    "Soft snow keeps falling over the North Pole",
+    "The elves are counting the sleeps until the big night"
   ],
   "snow": 1.9,
   "pace": 1.2,
@@ -21,16 +20,7 @@ window.NP_STORY = {
     "flightEvery": 20,
     "flightTeam": 3,
     "elves": 10,
-    "props": [
-      {
-        "k": "carrots",
-        "at": "paddock-east"
-      },
-      {
-        "k": "sled",
-        "at": "meadow-west"
-      }
-    ]
+    "props": []
   },
   "town": {
     "visitors": 4,

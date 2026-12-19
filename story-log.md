@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-18 17:45 PT: story frozen for the rest of the season (scheduled task paused); ticker lines that hold every day; fewer extras
 - 2026-12-18 17:39 PT: herd now gathers by the barn door, the east paddock and the west meadow; carrot crates in the east paddock and a sled in the west meadow replaced the snowman, hay bales, parcels and little tree; Town Square cleared; purple northern lights and a real snowfall.
 - 2026-12-18 16:58 PT: bigger visible change: a big snowman in the west paddock, parcels in the near meadow, a little tree in the flight-school yard and one in the Town Square; brighter blue lights.
 - 2026-12-18 16:55 PT: ticker catches up on news from missed runs: the sleigh's new fir arch with bells and stars, the snow reindeer and snow bear by the fort, the tree boat; stables and sky unchanged from 16:50.
