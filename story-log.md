@@ -1,5 +1,6 @@
 # Story log (newest first)
 
+- 2026-12-18 16:55 PT: ticker catches up on news from missed runs: the sleigh's new fir arch with bells and stars, the snow reindeer and snow bear by the fort, the tree boat; stables and sky unchanged from 16:50.
 - 2026-12-18 16:50 PT: herd now gathers by the fire, the middle paddock and the near meadow; hay bales in the east paddock replaced the igloo; up to four reindeer visit the square; blue northern lights and soft, gentle snow.
 - 2026-12-17 06:00 PT: herd now gathers by the snowman, the west paddock and the west meadow; carrot crates in the west paddock replaced the parcels; flight training in teams of three; pink northern lights and a real snowfall.
 - 2026-12-16 05:38 PT: herd now gathers by the gate, the west paddock and the meadow; an igloo in the east paddock replaced the feed buckets; gold northern lights and thicker snow with big soft flakes; tree boat line added.

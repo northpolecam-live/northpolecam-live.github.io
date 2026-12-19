@@ -1,10 +1,12 @@
 window.NP_STORY = {
-  "updated": "2026-12-18T16:50-08:00",
+  "updated": "2026-12-18T16:55-08:00",
   "ticker": [
     "The herd is gathering by the fire, the middle paddock and the near meadow tonight",
     "Fresh hay bales went down in the east paddock, and the calves are nibbling the edges",
-    "Blue northern lights are glowing tonight, and the snow has gone soft and gentle",
-    "Now up to four reindeer at a time fly in to visit the Town Square"
+    "Blue northern lights, soft gentle snow, and up to four reindeer visiting the square",
+    "New today: a fir arch with a gold star, brass bells and gold stars over the big sleigh",
+    "A snow reindeer and a snow bear now stand guard in front of the snow fort",
+    "A tree boat sails the stream too, carrying a tall Christmas tree all lit up"
   ],
   "snow": 0.9,
   "pace": 1.2,
