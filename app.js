@@ -145,7 +145,7 @@ function loadAll() {
   if (loading) return loading;
   const keys = Object.keys(FILES); let done = 0;
   loading = Promise.all(keys.map(async k => { A[k] = await loadImg(FILES[k], k === 'depth'); done++; loadFrac = done / keys.length })).then(async () => {
-    A.plateN = cutout(A.night); A.plateD = cutout(A.day); A.treeOff = cutout(A.treeoff, NP.treebox); try { await dpFetch(XD) } catch (e) {} if (XD >= 23) { try { A.elvesp = await loadImg('elvesp' + SFX + '.webp?r=1&') } catch (e) {} } if (XD >= 25) { try { A.elvesr = await loadImg('elvesr' + SFX + '.webp?r=1&') } catch (e) {} }
+    A.plateN = cutout(A.night); A.plateD = cutout(A.day); A.treeOff = cutout(A.treeoff, NP.treebox); try { await dpFetch(XD) } catch (e) {} if (XD >= 22) { try { A.elvesp = await loadImg('elvesp' + SFX + '.webp?r=1&') } catch (e) {} } if (XD >= 25) { try { A.elvesr = await loadImg('elvesr' + SFX + '.webp?r=1&') } catch (e) {} }
     EW = A.elves.width / 48; EH = A.elves.height / 58; TW = A.train.width / 36; THh = A.train.height / 5; DW = A.deer.width / 16; DH = A.deer.height / 48; PW = A.props.width / 20; PH = A.props.height;
     try {
       const c = mk(BW, BH - DY0), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(A.depth, 0, 0);
@@ -953,9 +953,9 @@ const teamFly = () => { if (skyEv.some(e => e.k === 'deer')) return false; deerF
 /* ---------- Advent, the other half: a new kind of happening for every day from the 7th to the 24th. Each joins the rotation on its day (and comes up most that day). ---------- */
 /* one thing each morning that looks different in the picture and stays (the list grows as each is built; a day with no entry here has only its happening) */
 const BIGDAY = { 13: 'the snow fort at the reindeer stables is finished', 14: 'the snow fort is lit up with coloured lamps, ice lanterns and a gold star', 15: 'the sleigh in the square is dressed with garlands, red bows and coloured lamps', 16: 'a tree boat is out on the stream, carrying a tall lit Christmas tree', 17: 'two snow statues stand in front of the snow fort: a reindeer and a bear',
-  18: 'an arch of lights with a gold star stands over the sleigh, and it has its brass bells', 22: 'the sleigh has lamps on its runners, lanterns and a wreath: nearly ready', 24: 'the sleigh, full to the top, stands ready on the runway at the reindeer stables, and the square sings round the tree',
+  18: 'an arch of lights with a gold star stands over the sleigh, and it has its brass bells', 22: 'the square is cleared for Christmas, and the sleigh has lamps and lanterns: nearly ready', 24: 'the sleigh, full to the top, stands ready on the runway at the reindeer stables, and the square sings round the tree',
   19: 'lights are strung over the bridge: an arch with a gold star, lanterns, and lamps from end to end', 20: 'the reindeer have a Christmas tree of their own in the paddock, hung with carrots and apples', 21: 'the big sleigh is out on a test flight over the village',
-  23: 'the square is cleared for Christmas: fresh snow, lights strung out from the tree, cocoa, dancing and carols', 25: 'Merry Christmas! The sleigh is home and empty, and two elves in red have a wave for you' };
+  23: 'the elves dance and sing round the big tree all day', 25: 'Merry Christmas! The sleigh is home and empty, and two elves in red have a wave for you' };
 const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl flies in and lands on a roof'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
   11: ['balloon', 'the gift balloon is out for a float'], 12: ['deerline', 'reindeer walk through in a line'], 13: ['fountain', 'sparkle fountains over the hills'], 14: ['ring', 'the elves dance in a ring'], 15: ['hares', 'snow hares hop across the snow'],
   16: ['bells', 'the bell ringers are practising'], 17: ['wave', 'the lights ripple in waves'], 18: ['rainbow', 'the northern lights turn every colour'], 19: ['comet', 'a comet with a long sparkling tail'], 20: ['lantwalk', 'a long lantern walk winds through'],
@@ -1317,7 +1317,7 @@ let openN = (() => { try { return (+localStorage.getItem('np_open') || 0) % 4 } 
 const openList = L => { const o = L[openN % 4]; openN++; try { localStorage.setItem('np_open', String(openN % 4)) } catch (e) {} return o };
 const dirT = Director([['boat', 2.6, () => boatVisit(false)], ['tree', 3, treeShow], ['parade', 3, () => !santaDue() && !SGONE() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
   ['team', 2.5, teamFly], ['stars', 1.5, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.5, auroraFlare], ['gust', 1.5, snowGust],
-  ['gather', 3.4, gatherNow, 23], ['choir', 3.4, choirNow, 23],
+  ['gather', 3.4, gatherNow, 22], ['choir', 3.4, choirNow, 22],          /* Dec 18: the cleared square moved up to Dec 22 */
   ['run', 3, () => { if (strainT > 0 || skaters.length < 3) return false; strainT = 24; snd.jingle(4, .03); return true }, 10], ['eve', 3, () => { if (visitors.length) return false; startVisit(true, 6); return true }, 24]]
   .concat(dayEv(C1, tconvoy, rev => santaDue() ? null : lanePath(rev), tring, troll, tbell, thares, NPXD.townSpots)), [15, 24], '0');
 function populate() {
@@ -2655,7 +2655,7 @@ function setCam(i) {
   nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
-  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 23 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 22 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
       if (cur === 1 && i === 0 && santaAt < 1e8 && !stable.chairEmpty()) santaAt = Math.max(santaAt, T + 75);          /* somebody was just seen reading in the house: the visitor does not walk into the square for a good minute */
       if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
     cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
@@ -2725,7 +2725,7 @@ function buildTicker() {
   if (XD >= 17) for (let i = base.length - 1; i >= 0; i--) if (/flight school: jumps/i.test(base[i]) || (XD >= 24 && /flight practice|flight school/i.test(base[i]))) base.splice(i, 1);          /* the training course is packed away from Christmas Eve */
   if (d > 0 && ALT === 3) base.unshift('The elves are hard at work at the toy bench in the square'); else if (d > 0 && ALT === 2) base.unshift('The giant snow globe is in the square today');
   if (XD >= 7 && XD <= 24) base.unshift('New today: ' + DAILY[XD][1], 'More lights on the trees and new decorations went up today');
-  if (XD >= 23) { const i = base.indexOf('Skating rink open all day'); if (i >= 0) base[i] = 'Carols and dancing round the big tree all day' }          /* the rink is gone from Dec 23 */
+  if (XD >= 22) { const i = base.indexOf('Skating rink open all day'); if (i >= 0) base[i] = 'Carols and dancing round the big tree all day' }          /* the rink is gone from Dec 23 */
   if (BIGDAY[XD]) base.unshift('New this morning: ' + BIGDAY[XD]);
   if (d > 0 && STORY.ticker.length) base.unshift(...STORY.ticker);
   const items = ['Nice List update: new names were added today', ...base];
