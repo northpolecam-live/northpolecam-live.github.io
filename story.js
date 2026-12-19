@@ -1,29 +1,29 @@
 window.NP_STORY = {
-  "updated": "2026-12-17T06:00-08:00",
+  "updated": "2026-12-18T16:50-08:00",
   "ticker": [
-    "The herd has wandered over to the snowman, the west paddock and the west meadow",
-    "The calves found carrot crates in the west paddock and are munching away happily",
-    "Flight training is getting busier: teams of three reindeer zoom up together now",
-    "The northern lights are pink this morning, and a real snowfall is coming down"
+    "The herd is gathering by the fire, the middle paddock and the near meadow tonight",
+    "Fresh hay bales went down in the east paddock, and the calves are nibbling the edges",
+    "Blue northern lights are glowing tonight, and the snow has gone soft and gentle",
+    "Now up to four reindeer at a time fly in to visit the Town Square"
   ],
-  "snow": 2.1,
+  "snow": 0.9,
   "pace": 1.2,
-  "sky": "pink",
+  "sky": "blue",
   "aurora": 1.5,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "snowman",
-      "paddock-west",
-      "meadow-west"
+      "fire",
+      "paddock-mid",
+      "meadow-near"
     ],
     "flightEvery": 20,
     "flightTeam": 3,
     "elves": 10,
     "props": [
       {
-        "k": "igloo",
+        "k": "haybales",
         "at": "paddock-east"
       },
       {
@@ -41,8 +41,8 @@ window.NP_STORY = {
     ]
   },
   "town": {
-    "visitors": 3,
-    "visitEvery": 30,
+    "visitors": 4,
+    "visitEvery": 25,
     "elves": 11,
     "skaters": 5,
     "play": 2,
