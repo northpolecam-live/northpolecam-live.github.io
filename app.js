@@ -1506,7 +1506,7 @@ const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12
 const mvOK = () => !!A.elvesm;
 function mvLoad() { sdLoad(); for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=3&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
-  if (fwS) return;
+  if (fwS || XD >= 18) return;          /* Dec 18: the fair is over and the Ferris wheel is taken down; the MERRY CHRISTMAS lights come on in its place */
   try { const FV = '?f=1&', opt = f => loadImg(f + FV).catch(() => null), [n, d, shn, shd, gln] = await Promise.all([loadImg('fw_n' + SFX + '.webp' + FV), loadImg('fw_d' + SFX + '.webp' + FV), opt('fw_sh_n.jpg'), opt('fw_sh_d.jpg'), opt('fw_gl_n.jpg')]); fwS = { n, d, shn, shd, gln } }
   catch (e) { fwS = null }          /* if its pictures do not arrive, the hill simply has no wheel */
 }
