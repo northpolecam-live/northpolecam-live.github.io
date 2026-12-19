@@ -1,42 +1,34 @@
 window.NP_STORY = {
-  "updated": "2026-12-18T16:58-08:00",
+  "updated": "2026-12-18T17:39-08:00",
   "ticker": [
-    "The herd is gathering by the fire, the middle paddock and the near meadow tonight",
-    "A big snowman, hay bales and a heap of parcels are out for the reindeer",
-    "Bright blue northern lights, soft gentle snow, and a little lit tree in the square"
+    "The calves found the carrot crates in the east paddock, and the herd came trotting after",
+    "Most of the reindeer are by the barn door tonight, and a sled waits in the west meadow",
+    "Purple northern lights and a real snowfall with big soft flakes",
+    "The elves swept the square clear, so the visiting reindeer have lots of room to land"
   ],
-  "snow": 0.9,
+  "snow": 1.9,
   "pace": 1.2,
-  "sky": "blue",
-  "aurora": 1.6,
+  "sky": "purple",
+  "aurora": 1.3,
   "stable": {
     "herd": 8,
     "calves": 3,
     "gather": [
-      "fire",
-      "paddock-mid",
-      "meadow-near"
+      "barn-door",
+      "paddock-east",
+      "meadow-west"
     ],
     "flightEvery": 20,
     "flightTeam": 3,
     "elves": 10,
     "props": [
       {
-        "k": "haybales",
+        "k": "carrots",
         "at": "paddock-east"
       },
       {
-        "k": "snowman",
-        "at": "paddock-west",
-        "s": 1.2
-      },
-      {
-        "k": "gifts",
-        "at": "meadow-near"
-      },
-      {
-        "k": "minitree",
-        "at": "school-yard"
+        "k": "sled",
+        "at": "meadow-west"
       }
     ]
   },
@@ -46,12 +38,6 @@ window.NP_STORY = {
     "elves": 11,
     "skaters": 5,
     "play": 2,
-    "props": [
-      {
-        "k": "minitree",
-        "at": "west-yard",
-        "s": 1.2
-      }
-    ]
+    "props": []
   }
 };
