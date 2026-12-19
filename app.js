@@ -307,7 +307,7 @@ const SLOT1 = { 'west-yard': [-18, 1], 'west-lane': [-16.5, -4.5], 'far-west': [
 function setProps() {
   if (!ready) return;
   if (!DSP1) DSP1 = decorPlan(C1, K1, SLEIGH_SPOTS[0], EXITS.map(e => [e.gate[0], e.gate[1], 4.5]).concat(SPOTS.map(s_ => [s_[0], s_[1], 1.8]), SLEIGH_SPOTS.map(s_ => [s_[0], s_[1], 3.2]), [[SL.x, SL.y, 6.5], [CX, CY, 13]]), [[19.5, 32, -6, 3.5], [-25, -15.5, -6.8, 1.5]], 1225, 5.5);
-  const sqb = sqGround(); sqSp = null; tprops = buildProps(K1, STORY.town.props, SLOT1); addDecor(tprops, DSP1, 0); hillT = hillDecor(C1, NPXD.townSpots, 2, 0); K1.block(tprops.map(q => [q.x, q.y, q.br]).concat(SQC() ? sqb : STALLB)); if (stable) stable.setProps();
+  const sqb = sqGround(); sqSp = null; tprops = buildProps(K1, STORY.town.props.slice(0, 1), SLOT1);          /* at most one story prop in the square */ addDecor(tprops, DSP1, 0); hillT = hillDecor(C1, NPXD.townSpots, 2, 0); K1.block(tprops.map(q => [q.x, q.y, q.br]).concat(SQC() ? sqb : STALLB)); if (stable) stable.setProps();
 }
 function light(a, n) {
   const P = a.P, i = (clamp((P.y + 3) >> 2, 0, 269) * 480 + clamp(P.x >> 2, 0, 479)) * 4; let r, gg, b;
@@ -511,11 +511,11 @@ if (NPXD.townSpots && NPXD.townSpots.length > 32) { NPXD.townSpots[24] = [-8.83,
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 /* the added lights of one camera: [x, y, colour, size, day, group], in day order. The lit ones are kept on a picture of their own, so drawing them costs one picture and a few twinkles. */
 function XLights(rows) {
-  const c = mk(BW, BH), x = c.getContext('2d'), lit = new Uint8Array(rows.length); let nf = 0, nt = 0, order = null, done = 0, rev = 0;
+  const c = mk(BW, BH), x = c.getContext('2d'), lit = new Uint8Array(rows.length); let nf = 0, nt = 0, order = null, done = 0, rev = 0, sg = 0; const keep = i => !rows[i][5] || rows[i][5] === sg;          /* Dec 18 tidy: of the big light pictures on the hills (star, snowflakes, ...) only the newest one stays lit, so the new one is easy to find */
   function paint(i) { const b = rows[i], r = 2.4 + b[3] * 1.4; lit[i] = 1; x.globalAlpha = .95; x.drawImage(glint[b[2]], b[0] - r, b[1] - r, 2 * r, 2 * r) }
   const me = { pending: false,
-    setDay(d, fresh) { x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, BW, BH); x.globalCompositeOperation = 'lighter'; lit.fill(0); order = null; let i = 0; for (; i < rows.length && rows[i][4] < d; i++) paint(i); nf = i; for (; i < rows.length && rows[i][4] <= d; i++) if (!fresh) paint(i); nt = i; me.pending = !!fresh && nt > nf },
-    start() { if (!me.pending) return false; me.pending = false; order = []; for (let i = nf; i < nt; i++) order.push(i); order.sort((a, b) => rows[a][0] - rows[b][0]); done = 0; rev = 0; return true },          // today's new lights come on in a sweep from left to right
+    setDay(d, fresh) { x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, BW, BH); x.globalCompositeOperation = 'lighter'; lit.fill(0); order = null; sg = 0; for (const r of rows) if (r[4] <= d && r[5]) sg = Math.max(sg, r[5]); let i = 0; for (; i < rows.length && rows[i][4] < d; i++) if (keep(i)) paint(i); nf = i; for (; i < rows.length && rows[i][4] <= d; i++) if (!fresh && keep(i)) paint(i); nt = i; me.pending = !!fresh && nt > nf },
+    start() { if (!me.pending) return false; me.pending = false; order = []; for (let i = nf; i < nt; i++) if (keep(i)) order.push(i); order.sort((a, b) => rows[a][0] - rows[b][0]); done = 0; rev = 0; return true },          // today's new lights come on in a sweep from left to right
     step(dt, sp) { if (!order) return; rev += dt; const want = Math.min(order.length, Math.ceil(order.length * rev / 7)); while (done < want) { const i = order[done++]; paint(i); if (sp && R() < .45) sp.push([rows[i][0], rows[i][1], rnd(-22, 22), rnd(-34, 6), 0, rnd(.5, 1.1), rows[i][2] % 7]) }
       if (done >= order.length) { order = null; snd.chime(PENT[8], 0, 2.6, .05); snd.chime(PENT[5], .15, 2.6, .04) } },
     draw(n, t) { if (!nt) return; const k = Math.min(1, .5 + .75 * n), st = tier > 1 ? 3 : 1; g.globalCompositeOperation = 'lighter'; g.globalAlpha = k * (1 - .45 * shimE * (.5 + .5 * Math.sin(t * 5))); g.drawImage(c, 0, 0, BW, BH); const th_ = .82 - .75 * shimE;
@@ -537,11 +537,11 @@ function decorPlan(c, K, home, avoid, zones, seed, gap) {
 }
 const mkDecor = (kind, x, y, z, sc, fresh) => { const k = PROPK[kind]; return { kind: 'prop', decor: true, name: kind, P: {}, draw: drawProp, k: k[0], sc, shw: k[1], br: k[2] * sc, grow: fresh ? 0 : 1, fresh, glow: DGLOW[kind] || 0, x, y, z, tm: -1, tr: 0, tg: 0, tb: 0 } };
 function addDecor(list, spots, cam) {          // one more at the edge of the ground for every day so far
-  for (let d = 7; d <= Math.min(XD, 24); d++) { const s_ = spots[d - 7]; if (!s_ || list.some(p => Math.hypot(p.x - s_[0], p.y - s_[1]) < 2.4)) continue; list.push(mkDecor(EDK[d - 7], s_[0], s_[1], undefined, 1, false)) }
+  for (let d = Math.max(7, XD - 2); d <= Math.min(XD, 24); d++) { const s_ = spots[d - 7];          /* Dec 18 tidy: only the last three days' decorations stand at the edge of the ground; older ones are put away */ if (!s_ || list.some(p => Math.hypot(p.x - s_[0], p.y - s_[1]) < 2.4)) continue; list.push(mkDecor(EDK[d - 7], s_[0], s_[1], undefined, 1, false)) }
 }
 function hillDecor(c, spots, per, cam) {          // and bigger ones out on the hills, among the cottages and the trees
   const out = [], o = {}; if (!spots) return out;
-  for (let d = 7; d <= Math.min(XD, 24); d++) for (let j = 0; j < per; j++) { const i = (d - 7) * per + j, s_ = spots[i]; if (!s_) continue; c.proj(s_[0], s_[1], s_[2], o); out.push(mkDecor(HLK[(i * 5 + 3) % HLK.length], s_[0], s_[1], s_[2], clamp(21 / o.s, 1.2, 2.7), false)) }
+  for (let d = Math.max(7, XD - 2); d <= Math.min(XD, 24); d++) for (let j = 0; j < per; j++) {          /* the same on the hills */ const i = (d - 7) * per + j, s_ = spots[i]; if (!s_) continue; c.proj(s_[0], s_[1], s_[2], o); out.push(mkDecor(HLK[(i * 5 + 3) % HLK.length], s_[0], s_[1], s_[2], clamp(21 / o.s, 1.2, 2.7), false)) }
   return out;
 }
 function stepDecor(lists, dt, sp) { for (const L of lists) for (const p of L) if (p.growing) { p.grow = Math.min(1, p.grow + dt / 4); if (p.grow >= 1) { p.growing = false; p.fresh = false; if (sp && p.P.s) for (let k = 0; k < 12; k++) sp.push([p.P.x + rnd(-1, 1) * p.P.s * p.sc * .8, p.P.y - R() * p.P.s * p.sc * 2, rnd(-24, 24), rnd(-30, 8), 0, rnd(.6, 1.3), R() < .5 ? 2 : 0]) } } }
@@ -1900,7 +1900,7 @@ const stable = (() => {
   let DSP2 = null, hillS = [], xrevAt2 = 1e9; const xlS = XLights(NPXD.stable || []);
   function setProps() {
     if (!DSP2 && rdy) DSP2 = decorPlan(ctx, K, [ctx.DROPS[0][0], ctx.DROPS[0][1]], ctx.EXITS.map(e => [e.gate[0], e.gate[1], 4.5]).concat(ctx.SPOTS.map(s_ => [s_[0], s_[1], 1.8]), ctx.DROPS.map(d => [d[0], d[1], 3]), FEEDS.map(f => [f[0], f[1], 4]), [[FIRE[0], FIRE[1], 3.5], [0, 2.5, 5]], Array.from({ length: 12 }, (_, i) => [C0[0] + CDX * (-9 + i * 1.6), C0[1] + CDY * (-9 + i * 1.6), 4])), [[-13, 8, -22, -12.5]], 2412, 4.0);
-    props2 = buildProps(K, window.NPF ? STORY.stable.props.filter(q => !q || q.k !== 'snowfort') : STORY.stable.props, SLOT2);          /* the elves build the fort themselves now: the story's ready-made one is left out */
+    props2 = buildProps(K, (window.NPF ? STORY.stable.props.filter(q => !q || q.k !== 'snowfort') : STORY.stable.props).slice(0, 2), SLOT2);          /* at most two story props at the stables */          /* the elves build the fort themselves now: the story's ready-made one is left out */
     if (DSP2) addDecor(props2, DSP2, 1); hillS = hillDecor(ctx, NPXD.stableSpots, 1, 1); blockAll(); GATH = STORY.stable.gather.map(k => SLOT2[k]).filter(Boolean);
   }
   const nearGather = () => { const s = pick(GATH); for (let k = 0; k < 10; k++) { const a = R() * TAU, r = 1 + R() * 6, x = s[0] + r * Math.cos(a), y = s[1] + r * Math.sin(a); if (K.isWalk(x, y)) return [x, y] } return null };
