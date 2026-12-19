@@ -1,7 +1,7 @@
 window.NP_STORY = {
   "updated": "2026-12-18T17:45-08:00",
   "ticker": [
-    "The herd is snug in the paddock, with hay bales and a big snowman nearby",
+    "The herd is snug and happy in the paddock",
     "Soft snow keeps falling over the North Pole",
     "The elves are counting the sleeps until the big night"
   ],
