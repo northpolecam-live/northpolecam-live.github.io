@@ -1,17 +1,14 @@
 window.NP_STORY = {
-  "updated": "2026-12-18T16:55-08:00",
+  "updated": "2026-12-18T16:58-08:00",
   "ticker": [
     "The herd is gathering by the fire, the middle paddock and the near meadow tonight",
-    "Fresh hay bales went down in the east paddock, and the calves are nibbling the edges",
-    "Blue northern lights, soft gentle snow, and up to four reindeer visiting the square",
-    "New today: a fir arch with a gold star, brass bells and gold stars over the big sleigh",
-    "A snow reindeer and a snow bear now stand guard in front of the snow fort",
-    "A tree boat sails the stream too, carrying a tall Christmas tree all lit up"
+    "A big snowman, hay bales and a heap of parcels are out for the reindeer",
+    "Bright blue northern lights, soft gentle snow, and a little lit tree in the square"
   ],
   "snow": 0.9,
   "pace": 1.2,
   "sky": "blue",
-  "aurora": 1.5,
+  "aurora": 1.6,
   "stable": {
     "herd": 8,
     "calves": 3,
@@ -29,15 +26,16 @@ window.NP_STORY = {
         "at": "paddock-east"
       },
       {
-        "k": "carrots",
-        "at": "paddock-west"
+        "k": "snowman",
+        "at": "paddock-west",
+        "s": 1.2
       },
       {
-        "k": "bellarch",
+        "k": "gifts",
         "at": "meadow-near"
       },
       {
-        "k": "lantern",
+        "k": "minitree",
         "at": "school-yard"
       }
     ]
@@ -48,6 +46,12 @@ window.NP_STORY = {
     "elves": 11,
     "skaters": 5,
     "play": 2,
-    "props": []
+    "props": [
+      {
+        "k": "minitree",
+        "at": "west-yard",
+        "s": 1.2
+      }
+    ]
   }
 };
