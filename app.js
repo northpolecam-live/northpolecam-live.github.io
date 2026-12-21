@@ -109,6 +109,8 @@ function groundZ(x, y) { if (Math.abs(x) < 2.1 && y > -16.6 && y < -7.4) { const
 for (let c = 0; c < NX * NY; c++) if (walk[c] && crowd[c] === 0 && wy(c) > -9) { const w = Math.hypot(wx(c) - CX, wy(c) - CY) < 18 ? 3 : 1; for (let k = 0; k < w; k++) CELLS.push(c) }
 
 /* ---------- places elves like to stop ---------- */
+const SLF = (() => { try { const q = new URLSearchParams(location.search).get('day'), d = new Date(), day = q ? +q : d.getMonth() === 11 ? d.getDate() : 0; return day >= 21 && day <= 24 } catch (e) { return false } })();          /* Dec 21 to 24: the sleigh is parked at the front of the big tree (a rendered piece, sf21..sf24, shows it there and empties its old place) */
+if (SLF) { const a = -.3; NP.sleighM = [[1.5 * Math.cos(a), -1.5 * Math.sin(a), 0, -7], [1.5 * Math.sin(a), 1.5 * Math.cos(a), 0, 1.7], [0, 0, 1.5, 0], [0, 0, 0, 1]]; NP.slbox = [742, 711.5, 925, 879.5] }
 const SPOTS = [], SL = (() => { const M = NP.sleighM; return { x: M[0][3], y: M[1][3], c: M[0][0], s: M[1][0] } })();
 const standNear = (px, py, dist, max) => K1.standNear(SPOTS, px, py, dist, max);
 for (let az = 200; az <= 340; az += 10) { const a = az * Math.PI / 180, x = CX + 11.7 * Math.cos(a), y = CY + 11.7 * Math.sin(a); if (isWalk(x, y)) SPOTS.push([x, y, a + Math.PI]) }          // watching the tree and the skaters
@@ -146,7 +148,7 @@ function loadAll() {
   const keys = Object.keys(FILES); let done = 0;
   loading = Promise.all(keys.map(async k => { A[k] = await loadImg(FILES[k], k === 'depth'); done++; loadFrac = done / keys.length })).then(async () => {
     A.plateN = cutout(A.night); A.plateD = cutout(A.day); A.treeOff = cutout(A.treeoff, NP.treebox); try { await dpFetch(XD) } catch (e) {} if (XD >= 22) { try { A.elvesp = await loadImg('elvesp' + SFX + '.webp?r=1&') } catch (e) {} } if (XD >= 25) { try { A.elvesr = await loadImg('elvesr' + SFX + '.webp?r=1&') } catch (e) {} }
-    EW = A.elves.width / 48; EH = A.elves.height / 58; TW = A.train.width / 36; THh = A.train.height / 5; DW = A.deer.width / 16; DH = A.deer.height / 48; PW = A.props.width / 20; PH = A.props.height;
+    EW = A.elves.width / 48; EH = A.elves.height / 58; TW = A.train.width / 36; THh = A.train.height / 5; DW = A.deer.width / 16; DH = A.deer.height / 48; PW = A.props.width / Math.round(A.props.width / A.props.height * 3.3 / 3.4);          /* the props sheet grew a cell (the tree on a sled, Dec 22) */ PH = A.props.height;
     try {
       const c = mk(BW, BH - DY0), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(A.depth, 0, 0);
       const d = x.getImageData(0, 0, BW, BH - DY0).data, n = BW * (BH - DY0); DEP = new Uint16Array(n); for (let i = 0; i < n; i++) DEP[i] = d[i * 4] << 8 | d[i * 4 + 1];
@@ -557,7 +559,7 @@ let DSP1 = null, hillT = [], xrevAt = 1e9; const xlT = XLights(NPXD.town || []);
 const turn = (e, target, dt) => { const d = Math.atan2(Math.sin(target - e.h), Math.cos(target - e.h)), m = 6 * dt; e.h += clamp(d, -m, m) };
 function go(e, path) { e.path = path; e.pi = 0; e.state = 'walk' }
 function choose(e) {
-  e.leaving = false; e.wave = false; e.talk = false; e.face = null; e.party = null; e.partyNext = null; if (e.pspot) { e.pspot.busy = false; e.pspot = null } if (e.spot) { e.spot.busy = false; e.spot = null } if (partyChoose(e)) return; let tx, ty, dur = rnd(3, 9); const r = e.red || xm ? .16 + R() * .84 : R();          // the two in red never go away down a lane
+  e.leaving = false; e.wave = false; e.talk = false; e.face = null; e.party = null; e.partyNext = null; if (e.pspot) { e.pspot.busy = false; e.pspot = null } if (e.brush) { if (e.brush.e === e) e.brush.e = null; e.brush = null; e.mv = null } if (e.spot) { e.spot.busy = false; e.spot = null } if (partyChoose(e) || brushChoose(e)) return; let tx, ty, dur = rnd(3, 9); const r = e.red || xm ? .16 + R() * .84 : R();          // the two in red never go away down a lane
   if (e.carry) { const s = pick(X.DROPS); tx = s[0] + rnd(-.25, .25); ty = s[1] + rnd(-.2, .2); e.face = Math.atan2(s[3] - ty, s[2] - tx); dur = rnd(2, 3.5); e.drop = true }
   else if (r < .15) { const ex = pick(X.EXITS), p = X.route(e.x, e.y, ex.gate[0], ex.gate[1]); if (p) { for (const q of ex.out) p.push(q); e.leaving = true; go(e, p); return } }
   else if (r < .62) { const s = pick(X.SPOTS); if (!s.busy) { s.busy = true; e.spot = s; tx = s[0] + rnd(-.25, .25); ty = s[1] + rnd(-.25, .25); e.face = s[2]; dur = rnd(5, 15) } }
@@ -582,7 +584,7 @@ function stepElf(e, dt) {
 }
 function newElf(i, c) { const k = pick(c.CELLS); return { kind: 'elf', P: {}, draw: drawElf, o: i % 5, x: c.wx(k), y: c.wy(k), h: R() * TAU, v: rnd(.8, 1.2), sp: 0, seed: R() * 9, talk: R() < .3, state: 'idle', t: rnd(0, 5), dist: R() * 3, carry: false, drop: false, wave: false, waveNext: false, leaving: false, face: null, dur: 3, tm: -1, tr: 0, tg: 0, tb: 0, path: null, pi: 0 } }
 /* reindeer out for a walk: one to a few come in from the edge of town, wander the square, sniff about, and leave again. No harness, no sleigh. */
-const tsparks = []; let flyNext = false, LAND = null;
+const tsparks = []; let flyNext = false, LAND = null, teamPhase = 0, teamAt = 1e9;          /* Christmas Eve: 0 the team waits at the stables, 1 it has taken off, 2 it stands in the square */
 function landCells() {          // clear ground to either side of the tree that the camera can actually see, so a landing is never hidden behind something
   const o = {}, seen = (x, y, z) => { proj(x, y, z, o); const px = Math.round(o.x), py = Math.round(o.y); return px >= 40 && px < BW - 40 && py >= DY0 && py < BH - 60 && (!DEP || DEP[(py - DY0) * BW + px] >= (o.d - .6) / 1500 * 65535) };
   LAND = CELLS.filter(c => { const x = wx(c), y = wy(c); return y < 3.5 && y > -6.5 && Math.abs(x) > 8 && Math.abs(x) < 30 && crowd[c] === 0 && seen(x, y, .1) && seen(x, y, 1.4) && seen(x - 1, y, .8) && seen(x + 1, y, .8) }); if (!LAND.length) LAND = CELLS;
@@ -616,9 +618,10 @@ function glitter(d) { if (d.air > 1.5 && d.P.s && R() < .9) tsparks.push([d.P.x 
 function stepVisitor(d, dt) {
   if (d.state === 'gone') return;
   if (d.state === 'wait') { d.t -= dt; if (d.t <= 0) d.state = d.fly ? 'land' : 'walk'; return }
+  if (d.state === 'idle' && d.team) { const q = Math.atan2(Math.sin(-.3 - d.h), Math.cos(-.3 - d.h)); d.h += clamp(q, -1.5 * dt, 1.5 * dt); d.pt -= dt; if (d.pt <= 0) { d.pt = rnd(2, 5); d.look = R() < .4 ? 0 : 1 + Math.floor(R() * 2) } return }          /* the team stays in its places, heads turning */
   if (d.state === 'idle') { d.t -= dt; d.pt = (d.pt || 0) - dt; if (d.pt <= 0 && d.t > 1.2) { d.pt = rnd(2.2, 4.5); d.graze = R() < .4; d.look = d.graze ? 0 : Math.floor(R() * 3.4) } if (d.t <= 0) chooseVisitor(d); return }
   if (d.state === 'land') { const f = d.fly, px = d.x, py = d.y; f.u = Math.min(1, f.u + dt / 7); const e = 1 - (1 - f.u) * (1 - f.u); d.x = lerp(f.x0, f.x1, e); d.y = lerp(f.y0, f.y1, e); d.air = 34 * Math.pow(1 - f.u, 2.3); d.dist += Math.hypot(d.x - px, d.y - py) * .5 + dt * .6; glitter(d);
-    if (f.u >= 1) { d.air = 0; d.state = 'idle'; d.t = rnd(1, 2.5); d.look = 1 + Math.floor(R() * 2); snd.jingle(2, .02) } return }
+    if (f.u >= 1) { d.air = 0; d.state = 'idle'; d.t = d.team ? 1e6 : rnd(1, 2.5); d.look = 1 + Math.floor(R() * 2); snd.jingle(2, .02) } return }
   if (d.state === 'takeoff') { const k = d.tk; k.t += dt; const sp = 2.4 + 2.3 * k.t, q = Math.atan2(Math.sin(k.h - d.h), Math.cos(k.h - d.h)), m = 2.8 * dt; d.h += clamp(q, -m, m); d.x += Math.cos(d.h) * sp * dt; d.y += Math.sin(d.h) * sp * dt; d.dist += sp * dt * .55;
     d.air = 2.8 * Math.pow(Math.max(0, k.t - .9), 1.5); d.fade = clamp((5.4 - k.t) / 1.3, 0, 1); glitter(d); if (k.t > 5.4) d.state = 'gone'; return }
   const wp = d.path[d.pi], dx = wp[0] - d.x, dy = wp[1] - d.y, dd = Math.hypot(dx, dy), a = Math.atan2(dy, dx), q = Math.atan2(Math.sin(a - d.h), Math.cos(a - d.h)), st = d.sp * dt * Math.max(.3, Math.cos(Math.min(Math.abs(q), 1.4))); d.dist += st;
@@ -650,7 +653,7 @@ function santaNext(a) {
 function startSanta() {
   if (!santaSheet || santa) return; const o = EXITS[1].out, far = o[o.length - 1];
   santa = { kind: 'santa', P: {}, draw: drawSanta, x: far[0], y: far[1], h: Math.PI, v: 1.0, sp: 0, dist: 0, state: 'walk', pose: 'stand', face: 0, path: null, pi: 0, t: 0, step: 0, tm: -1, tr: 0, tg: 0, tb: 0,
-    plan: [['in'], ['go', slPoint(.75, -1.95)], ['pose', 'stand', 1.6], ['pose', 'check', 6.5], ['pose', 'hips', 3], ['go', slPoint(-.85, -2.0)], ['pose', 'check', 5], ['pose', 'stand', 2], ['out']] };
+    plan: [['in'], ['go', slPoint(.75, -1.95)], ['pose', 'stand', 1.6], ['pose', 'check', 6.5], ['pose', 'hips', 3], ['go', slPoint(-.85, -2.0)], ['pose', 'check', 5], ['pose', 'stand', 2]].concat(SQC() ? [[CX + 8.6, CY - 2.2], [CX + 9.4, CY + 3.5]].filter(q => isWalk(q[0], q[1])).map(q => ['go', q]) : []).concat([['out']]) };          /* Dec 21 on he also takes a walk round the tree before he goes off out of sight */
   santaNext(santa); snd.jingle(7, .04);
 }
 function stepSanta(dt) {
@@ -669,7 +672,7 @@ function seenAt(c, x, y, z) {          // can the camera actually see this point
   return px >= 40 && px < BW - 40 && py >= c.DY0 && py < BH - 70 && (!c.DEP || c.DEP[(py - c.DY0) * BW + px] >= (o.d - .6) / 1500 * 65535);
 }
 function sendElfK(c, e, x, y, face, fast) { const p = c.route(e.x, e.y, x, y); if (!p) return false; if (e.spot) { e.spot.busy = false; e.spot = null } e.busy = true; e.wave = e.talk = e.waveNext = false; e.face = face; e.dur = 1e4; if (fast) { if (!e.v0) e.v0 = e.v; e.v = fast } go(e, p); return true }
-function freeElf(e) { e.busy = false; e.party = null; e.partyNext = null; e.wave = false; e.talk = false; e.pose2 = null; e.mv = null; e.face = null; e.dur = 3; if (e.v0) { e.v = e.v0; e.v0 = 0 } if (e.state === 'idle') e.t = rnd(.4, 2.5) }
+function freeElf(e) { e.busy = false; e.party = null; e.partyNext = null; if (e.brush) { if (e.brush.e === e) e.brush.e = null; e.brush = null; e.mv = null } e.wave = false; e.talk = false; e.pose2 = null; e.mv = null; e.face = null; e.dur = 3; if (e.v0) { e.v = e.v0; e.v0 = 0 } if (e.state === 'idle') e.t = rnd(.4, 2.5) }
 const spare = L => L.filter(e => (e.state === 'idle' || e.state === 'walk') && !e.carry && !e.leaving && !e.busy && !e.drop && !e.temp && !e.red && e.path !== undefined);
 /* Snow play, on either camera. It happens on open snow away from the middle of things (env.zones), the elves hurry over to it,
    and reindeer are kept off that patch while it lasts, so it is easy to see. env: { ctx, K, list(), props(), block(), zones, free(x, y, r), shoo(x, y, r), rate(), hold() } */
@@ -955,12 +958,12 @@ const teamFly = () => { if (skyEv.some(e => e.k === 'deer')) return false; deerF
 /* one thing each morning that looks different in the picture and stays (the list grows as each is built; a day with no entry here has only its happening) */
 const BIGDAY = { 13: 'the snow fort at the reindeer stables is finished', 14: 'the snow fort is lit up with coloured lamps, ice lanterns and a gold star', 15: 'the sleigh in the square is dressed with garlands, red bows and coloured lamps', 16: 'a tree boat is out on the stream, carrying a tall lit Christmas tree', 17: 'two snow statues stand in front of the snow fort: a reindeer and a bear',
   18: 'an arch of lights with a gold star stands over the sleigh, and it has its brass bells', 22: 'the square is cleared for Christmas, and the sleigh has lamps and lanterns: nearly ready', 24: 'the sleigh, full to the top, stands ready on the runway at the reindeer stables, and the square sings round the tree',
-  19: 'lights are strung over the bridge: an arch with a gold star, lanterns, and lamps from end to end', 20: 'the reindeer have a Christmas tree of their own in the paddock, hung with carrots and apples', 21: 'the big sleigh is out on a test flight over the village',
+  19: 'lights are strung over the bridge: an arch with a gold star, lanterns, and lamps from end to end', 20: 'the reindeer have a Christmas tree of their own in the paddock, hung with carrots and apples', 21: 'the square is cleared for Christmas and the big sleigh is parked by the tree',
   23: 'the elves dance and sing round the big tree all day', 25: 'Merry Christmas! The sleigh is home and empty, and two elves in red have a wave for you' };
 const DAILY = { 7: ['lanterns', 'glowing lanterns float up into the sky'], 8: ['sled', 'a reindeer pulls the delivery sled through'], 9: ['owl', 'a snowy owl flies in and lands on a roof'], 10: ['run', 'a skaters\' train on the ice, and the herd goes for a gallop'],
   11: ['balloon', 'the gift balloon is out for a float'], 12: ['deerline', 'reindeer walk through in a line'], 13: ['fountain', 'sparkle fountains over the hills'], 14: ['ring', 'the elves dance in a ring'], 15: ['hares', 'snow hares hop across the snow'],
   16: ['bells', 'the bell ringers are practising'], 17: ['wave', 'the lights ripple in waves'], 18: ['rainbow', 'the northern lights turn every colour'], 19: ['comet', 'a comet with a long sparkling tail'], 20: ['lantwalk', 'a long lantern walk winds through'],
-  21: ['sleighfly', 'the sleigh goes up for a test flight'], 22: ['snowroll', 'the elves roll a giant snowball'], 23: ['shimmer', 'every light shimmers together'], 24: ['eve', 'the whole team gets ready for tonight'] };
+  21: ['parade', 'the elves start loading the sleigh'], 22: ['treehome', 'the elves pull a fresh tree home on a sled'], 23: ['shimmer', 'every light shimmers together'], 24: ['eve', 'the whole team gets ready for tonight'] };
 let rbT = 0, waveT = -1, shimT = 0, shimE = 0; const fly = [], fsp = [];          // things drifting in front of the picture, and their sparkles
 const ang = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 function stepDaily(dt) {
@@ -989,14 +992,14 @@ function flyDraw(e, u, n) {
     const st = at(-250, -176), rs = 11 + 1.5 * Math.sin(e.t * 2.6); g.globalAlpha = .7 * n; g.drawImage(glint[6], st[0] - rs, st[1] - rs, 2 * rs, 2 * rs); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 }
   if (R() < .95) { const q = at(-272, -6); e.sp.push([q[0], q[1], rnd(-12, 12) - e.dir * 26, rnd(4, 30), 0, rnd(.8, 1.7), R() < .5 ? 2 : 0]) }
 }
-function sleighNow() { if (!A.flyteam && flyTry < 3) { flyTry++; flyLoad(); return false } if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
+function sleighNow() { if (SLF) return false; if (!A.flyteam && flyTry < 3) { flyTry++; flyLoad(); return false } if (skyEv.some(e => e.k === 'sleigh' || e.k === 'deer')) return false; skyEv.push({ k: 'sleigh', t: 0, life: 19, dir: R() < .5 ? 1 : -1, y: rnd(215, 250), sp: [] }); snd.jingle(9, .04); return true }
 /* ---- fireworks beyond the hills: shells climb from behind the skyline, open into big flowers of sparks high over the village, and for a moment each one lights the snow in its own colour.
    Three kinds: a round flower, a ring round a small flower, and a gold willow whose sparks hang and fall. All of it is light, so it lives in the sky behind the picture and the hills hide its foot. ---- */
 const FWC = [[1, 2, 6], [2, 6, 0], [3, 0, 6], [4, 0, 6], [5, 4, 6], [1, 6, 2], [3, 4, 0], [4, 5, 6], [2, 1, 0]], FWL = GC.map(([r, gg, b]) => blob(r, gg, b, .25)), FWS = GC.map(([r, gg, b]) => `rgb(${r},${gg},${b})`), fwFlash = [], fwE = []; let fwShow = 0, fwOnce = false, SESS = 0;          // colours of one shell: most sparks, the rest, the heart
 function fwShell(x, y1, kind, big, delay, far) { after(delay, () => { (far ? skyEv : fwE).push({ k: 'fw', t: 0, up: far ? rnd(1.05, 1.4) : rnd(1.25, 1.6), life: 8.5, x, x0: x + rnd(-50, 50) * (far ? 1 : 3), y0: far ? 350 : BH + 30, y1, kind, big, far, cs: kind === 2 ? [2, 6, 2] : pick(FWC), parts: null, L: kind === 2 ? rnd(4.4, 5.2) : rnd(2.7, 3.4), crk: kind === 0 && R() < .35 }); snd.chime(rnd(170, 230), 0, .45, .01) }) }
 /* a show: big shells that climb from below the view and open right over the village, small far ones beyond the hills between them, and a finale across the whole picture */
 function fireworksNow() {          /* one show each time the page is opened, soon after it connects: not again while it stays on, so it stays special */
-  if (fwOnce || T < fwShow || nightAt(now()) < .8) return false; fwOnce = true; const st = cur === 1, ya = st ? 38 : 58, yb = st ? 100 : 150, bg = st ? .82 : 1, n = 11 + Math.floor(R() * 4), kind = () => R() < .22 ? 2 : R() < .3 ? 1 : 0, near = (x, d, b) => fwShell(x, rnd(150, 400), kind(), b || rnd(1.35, 1.85), d, false); let t = .2, lastX = -1e9;
+  if (fwOnce || T < fwShow || nightAt(now()) < .8 || (XD >= 21 && XD < 24)) return false;          /* Dec 21 to 23: the fireworks wait for Christmas Eve */ fwOnce = true; const st = cur === 1, ya = st ? 38 : 58, yb = st ? 100 : 150, bg = st ? .82 : 1, n = 11 + Math.floor(R() * 4), kind = () => R() < .22 ? 2 : R() < .3 ? 1 : 0, near = (x, d, b) => fwShell(x, rnd(150, 400), kind(), b || rnd(1.35, 1.85), d, false); let t = .2, lastX = -1e9;
   for (let i = 0; i < n; i++) { if (i % 3 === 2) { fwShell(rnd(170, BW - 170), rnd(ya, yb), kind(), bg * rnd(.8, 1.1), t, true); if (R() < .5) fwShell(rnd(170, BW - 170), rnd(ya, yb), 0, bg * rnd(.7, .95), t + rnd(.2, .6), true) } else { let x = rnd(260, BW - 260); if (Math.abs(x - lastX) < 420) x = x < BW / 2 ? x + 620 : x - 620; lastX = x; near(x, t) } t += rnd(1.5, 2.6) }
   t += 1.4; for (let i = 0; i < 5; i++) near(260 + (BW - 520) * (i + .5) / 5 + rnd(-60, 60), t + i * .38, rnd(1.6, 1.95)); for (let i = 0; i < 4; i++) fwShell(240 + (BW - 480) * (i + .5) / 4, rnd(ya, yb), i % 2 ? 2 : 0, bg * 1.1, t + .2 + i * .42, true);
   fwShow = T + t + 16; return true }
@@ -1108,7 +1111,7 @@ function Convoy(c) {
   function start(path, list, speed) {          // list: [type, how far behind the front, ...]
     if (on || !path || path.length < 2) return false; PT = path; L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])); tot = L[L.length - 1]; s = 0; v = speed; units.length = 0; let back = 0;
     for (const [ty, off, extra] of list) { const u = ty === 'deer' ? { kind: 'deer', draw: drawDeer, v: extra === undefined ? Math.floor(R() * 4) : extra, sc: 1, state: 'walk', graze: false, look: 0, air: 0, fade: 1 } : ty === 'calf' ? { kind: 'deer', draw: drawDeer, v: 1, sc: .56, state: 'walk', graze: false, look: 0, air: 0, fade: 1 }
-        : ty === 'sled' ? { kind: 'prop', draw: drawProp, k: 3, sc: .95, shw: .75, grow: 1 } : { kind: 'elf', draw: drawElf, o: Math.floor(R() * 5), state: 'walk', carry: false, wave: false, talk: false, seed: R() * 9, lantern: extra === 'lantern' };
+        : ty === 'sled' ? { kind: 'prop', draw: drawProp, k: 3, sc: .95, shw: .75, grow: 1 } : ty === 'treesled' ? { kind: 'prop', draw: drawProp, k: 20, sc: .95, shw: .75, grow: 1 } : { kind: 'elf', draw: drawElf, o: Math.floor(R() * 5), state: 'walk', carry: false, wave: false, talk: false, seed: R() * 9, lantern: extra === 'lantern' };
       Object.assign(u, { P: {}, off, on: false, x: 0, y: 0, h: 0, dist: R() * 3, tm: -1, tr: 0, tg: 0, tb: 0 }); units.push(u); back = Math.max(back, off) }
     tot = L[L.length - 1] + back; on = true; return true }
   function step(dt) { if (!on) return; s += v * dt; const o = {}; for (const u of units) { const q = s - u.off; if (q <= 0 || q >= L[L.length - 1]) { u.on = false; continue } at(q, o); u.x = o.x; u.y = o.y; u.h = u.on ? ang(u.h, o.h, Math.min(1, dt * 5)) : o.h; u.on = true; u.dist += v * dt } if (s > tot + .5) { on = false; units.length = 0 } }
@@ -1190,7 +1193,15 @@ const BENCH0 = [CX + 14.6 * Math.cos(228 * Math.PI / 180), CY + 14.6 * Math.sin(
 const SQ_TB = [228, 312].map(dg => { const a = dg * Math.PI / 180, x = CX + 14.3 * Math.cos(a), y = CY + 14.3 * Math.sin(a); return { x, y, a, px: x - 1.05 * Math.sin(a), py: y + 1.05 * Math.cos(a) } });
 const PSPOTS = []; SQ_TB.forEach(tb => { for (const dg of [200, 250, 300, 350, 150]) { const b = tb.a + Math.PI / 2 + dg * Math.PI / 180, x = tb.x + 1.12 * Math.cos(b), y = tb.y + 1.12 * Math.sin(b); PSPOTS.push({ x, y, face: Math.atan2(tb.y - y, tb.x - x), k: 'sip', busy: false }) } });
 [[CX - 4.6, CY - 12.6], [CX + 4.6, CY - 12.6], [CX, CY - 14.4]].forEach(([fx, fy]) => { for (let i = 0; i < 6; i++) { const b = i * TAU / 6 + .5, x = fx + 1.15 * Math.cos(b), y = fy + 1.15 * Math.sin(b); PSPOTS.push({ x, y, face: Math.atan2(fy - y, fx - x), k: 'jig', busy: false }) } });
-const PARTY = () => X === C1 && SQC() && !!A.elvesp;
+const PARTY = () => X === C1 && SQC() && XD >= 24 && !!A.elvesp;
+const WORK = () => X === C1 && SQC() && XD < 24;          /* Dec 21 to 23: everyone in the square is getting ready: parcels carried to the sleigh, garlands up the ladders, two elves brushing the sleigh */
+const BRS = [[-1.3, -2.15], [1.1, -2.15]].map(([lx, ly]) => ({ x: SL.x + SL.c / 1.5 * lx * 1.5 - SL.s / 1.5 * ly * 1.5, y: SL.y + SL.s / 1.5 * lx * 1.5 + SL.c / 1.5 * ly * 1.5, e: null }));
+BRS.forEach(b => { b.face = Math.atan2(SL.y - b.y, SL.x - b.x) });
+function brushChoose(e) {          /* two places beside the sleigh where an elf brushes the snow off it and polishes it */
+  if (!WORK() || !SLF || e.carry || e.red || e.leaving || !A.elvesc) return false; const b = BRS.find(q => !q.e || q.e.brush !== q); if (!b || R() > .5 || !isWalk(b.x, b.y)) return false; const p = C1.route(e.x, e.y, b.x, b.y); if (!p) return false;
+  b.e = e; e.brush = b; e.face = b.face; e.dur = rnd(14, 26); go(e, p); return true;
+}
+function brushStep() { for (const b of BRS) { const e = b.e; if (!e || e.brush !== b) continue; if (e.state === 'idle' && Math.hypot(e.x - b.x, e.y - b.y) < .4) { e.face = b.face; e.h = b.face; e.mv = { k: 'brush', f: (T + (e.seed || 0)) * 10.4 } } } }
 function partyChoose(e) {          /* an elf with nothing to do joins the party about two times in three */
   if (!PARTY() || e.carry || e.red || e.leaving || R() > .66) return false; const q = R();
   if (q < .2) { e.partyNext = 'cheer'; e.face = Math.atan2(C1.CAMY - e.y, C1.CAMX - e.x); e.state = 'idle'; e.t = rnd(2.4, 4); e.party = 'cheer'; e.partyNext = null; return true }
@@ -1207,7 +1218,7 @@ function evePopulate() {          /* Christmas Eve: they are standing hand in ha
 function eveStep(dt) {
   if (!eve) return; eve.t += dt; const snd_ = snd.c && snd.on && snd.c.state === 'running';
   if (eve.ph === 0) { if ((music.leadDone && eve.t > 20) || eve.t > (snd_ ? 90 : 64)) { eve.ph = 1; eve.t = 0; snd.jingle(4, .03); louder(1); eve.who.forEach(e => { e.party = 'cheer'; e.face = Math.atan2(C1.CAMY - e.y, C1.CAMX - e.x) }) } }
-  else if (eve.t > 4.5) { eve.who.forEach(e => { freeElf(e); e.t = rnd(.2, 2.5) }); eve = null; sqNext = T + 35 }
+  else if (eve.t > 4.5) { eve.who.forEach(e => { freeElf(e); e.t = rnd(.2, 2.5) }); eve = null; sqNext = T + 35; if (teamPhase < 2) teamAt = Math.min(teamAt, T + 6) }
 }
 let sqSp = null;
 function sqSparkle(n) {          /* fresh snow glitters: points of light on the cleared square that wink on and off (only light is drawn) */
@@ -1216,6 +1227,26 @@ function sqSparkle(n) {          /* fresh snow glitters: points of light on the 
   g.globalCompositeOperation = 'lighter';
   for (const q of sqSp) { const w = Math.sin(T * q[3] + q[4]); if (w < .55) continue; const a = Math.pow((w - .55) / .45, 2), r = q[2] * .1 * (.7 + a); g.globalAlpha = a * (.4 + .5 * n); g.drawImage(glint[0], q[0] - r, q[1] - r, 2 * r, 2 * r) }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+const LANE0 = [CX + 4.5, CY - 5.5], laneAt = (a, w) => { const c = Math.cos(-.3), s = Math.sin(-.3); return [LANE0[0] + c * a - s * w, LANE0[1] + s * a + c * w] };          /* the lantern lane (Dec 23, 24) and the team's places on Christmas Eve: right of the tree, where the bridge arch does not hide them */
+function teamSlotT(k) { if (k === 8) return laneAt(4 * 2.3 + .4, 0); return laneAt(Math.floor(k / 2) * 2.3 + .2, k % 2 ? .85 : -.85) }
+function teamLand(now_) {          /* the same nine, in the same order, come down out of the sky one after another and land in their places in the lantern lane, the white reindeer first */
+  visitors.length = 0; nextVisit = 1e9; if (XD === 24 && !A.star && !teamLand.ld) { teamLand.ld = true; for (const k of ['star', 'starw', 'star2']) loadImg(k + SFX + '.webp?t=1&').then(im => { A[k] = im }).catch(() => {}) }
+  for (let k = 8; k >= 0; k--) { const [x1, y1] = teamSlotT(k), i = 8 - k, ox = rnd(4, 12), d = { kind: 'deer', P: {}, G: null, draw: drawDeer, star: k === 8, v: 3, sc: 1, x: x1, y: y1, h: -.3, sp: 1, state: now_ ? 'idle' : 'wait', t: now_ ? 1e6 : i * 1.6, dist: R() * 3, air: 0, fade: 1, fly: null, tk: null, graze: false, look: 0, team: k + 1, pt: rnd(2, 5), path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
+    if (!now_) { d.fly = { x0: x1 * .45 + ox * .4, y0: Math.max(-45, y1 - 42), x1, y1, u: 0 }; d.x = d.fly.x0; d.y = d.fly.y0; d.h = Math.atan2(y1 - d.y, x1 - d.x); d.air = 34 }
+    visitors.push(d) }
+  teamPhase = 2; if (!now_) snd.jingle(8, .045);
+}
+function teamStep(dt) {          /* when the moment comes the team leaves the stables if that camera is on, or flies straight in if the square is on */
+  if (XD !== 24 || teamPhase === 2 || T < teamAt) return;
+  if (teamPhase === 0) { if (cur === 1 && stable && stable.hasTeam()) { stable.teamTakeoff(); teamPhase = 1; teamAt = T + 9 } else teamLand(false); return }
+  if (teamPhase === 1 && cur === 0) teamLand(false);
+}
+let sdustT = 0;
+function starDust(dt) {          /* Dec 22 and 23 after dark: a slow stream of gold sparkle drifts down from the star on the big tree and settles over the sleigh, as if the star is getting it ready */
+  if (!(XD === 22 || XD === 23) || !SLF || nightAt(now()) < .3 || X !== C1) return; sdustT -= dt; if (sdustT > 0) return; sdustT = LITE ? .32 : .16;
+  const sx = NP.star[0] + rnd(-6, 6), sy = NP.star[1] + rnd(-4, 8), b = NP.slbox, tx = b[0] + (b[2] - b[0]) * rnd(.15, .85), ty = b[1] + (b[3] - b[1]) * rnd(.15, .5), life = rnd(5.5, 7.5);
+  tsparks.push([sx, sy, (tx - sx) / life, (ty - sy) / life, 0, life, 2]);
 }
 function tableSteam(dt) {          /* the pots on the cocoa tables steam */
   if (!TBC() || LITE && R() < .5) return; const o = {}; for (const tb of SQ_TB) { if (R() > dt * 5) continue; proj(tb.x, tb.y, 1.3, o); steam.push([o.x + rnd(-1.5, 1.5), o.y, rnd(-2, 2) + wind * 6, rnd(-13, -8), 0, rnd(1, 1.7), o.s * rnd(.1, .16), 1]) }
@@ -1228,6 +1259,9 @@ function sqGround() {          // the ground the cleared square frees, and the s
   const B = []; for (let i = 0; i < 26; i++) { const a = (i + .5) * TAU / 26; B.push([CX + 10.55 * Math.cos(a), CY + 10.55 * Math.sin(a), .3]) }
   for (const ch of SQ_CH) for (const [lx, ly] of [[-2.9, 1.55], [2.9, 1.55], [-3, -1.25], [3, -1.25], [0, -1.75]]) { const p = ch.at(lx, ly); B.push([p[0], p[1], .35]) }
   if (TBC()) for (const tb of SQ_TB) B.push([tb.x, tb.y, .8], [tb.px, tb.py, .3]);
+  if (SLF) { const c = Math.cos(-.3), s = Math.sin(-.3), at = (a, w) => [SL.x + c * a - s * w, SL.y + s * a + c * w];          /* the parcel mountain (Dec 22) and the lantern lane (Dec 23, 24) are solid: the elves walk round them */
+    if (XD === 22) { const q = at(-4.6 * 1.5 / 1.5, -1.6); B.push([q[0], q[1], 2.3]) }
+    if (XD >= 23) for (let k = 0; k < 6; k++) for (const w of [-2, 2]) { const q = laneAt(-1 + k * 2.3, w); B.push([q[0], q[1], .3]) } }
   return B;
 }
 let sqSide = 0, sqNext = 1e9, sqTurn = 0;
@@ -1236,7 +1270,7 @@ function choirSpots() { const ch = SQ_CH[sqSide++ % 2], sp = []; for (const [lx,
 const sqchoir = Gather({ ctx: C1, list: () => elves, spots: choirSpots, len: 26, begin() { louder(1.8) }, finish() { louder(1) } });
 const gatherNow = () => SQC() && !santaDue() && !sqchoir.now && (XMC() ? tring.start() : sqring.start()), choirNow = () => SQC() && !santaDue() && !sqring.now && sqchoir.start();
 function sqStep(dt) {
-  sqring.step(dt); sqchoir.step(dt); eveStep(dt); if (!SQC()) return; tableSteam(dt); if (eve) { sqNext = T + 30; return }
+  sqring.step(dt); sqchoir.step(dt); eveStep(dt); brushStep(); starDust(dt); if (!SQC()) return; tableSteam(dt); if (eve) { sqNext = T + 30; return }
   if (sqring.now || sqchoir.now || xm || (XMC() && tring.now)) { sqNext = T + rnd(14, 24); return }
   if (T > sqNext) { sqNext = T + 16; if (!santaDue()) dirT.soon(sqTurn++ % 2 ? 'choir' : 'gather') }
 }
@@ -1277,7 +1311,7 @@ function xmAgain() {          // back to the front for another wave
   [sp.a, sp.b].forEach((p, i) => sendElfK(C1, reds[i], p[0], p[1], Math.atan2(CAMY - p[1], CAMX - p[0]), 1.8)); camCue('0', 'redwave', true); return true;
 }
 function xmEnd() { const q = xm; xm = null; xmHold = false; for (const e of q.who) freeElf(e); for (const e of reds) { e.kiss = null; e.mv = null; e.carry = false; freeElf(e) } xmNext = T + rnd(140, 200);
-  if (q.full) { dirT.reset(3); dirT.script(openList(OPEN_T), 13.5); sqNext = T + 9 }
+  if (q.full) { dirT.reset(3); dirT.script(WORK() ? ['parade', 'decor', 'fireworks', 'parade2', 'decor2', 'tree'] : openList(OPEN_T), 13.5); sqNext = T + 9 }          /* the working days open with the parcels and the garlands */
   if (q.last) xmSail() }
 function xmSail() { xmGone = true; xmNext = 1e9; xmWant = T; for (const e of reds) { e.busy = true; e.dur = 1e4; e.t = 1e4; e.wave = true } }          // Jan 6, evening: they stay on the bridge, waving, until the ferry can come for them
 function xmFerry() {          // the ferry comes alongside and the two go down to the landing; if no boat can come for two minutes, they walk off down the lane instead. Either way they are not seen again that evening.
@@ -1310,15 +1344,15 @@ const dayEv = (c, cv, path, ring, roll, bell, hares, sp) => [
   ['lanterns', 1.3, () => lanternsNow(c, sp), 7], ['sled', 3, () => cv.start(path(R() < .5), [['deer', 0, 2], ['sled', 2.5]], 1.45) && (snd.jingle(7, .035), true), 8], ['owl', 2.5, owlNow, 9], ['fireworks', 3, fireworksNow, 10], ['balloon', 2.5, balloonNow, 11],
   ['deerline', 3, () => cv.start(path(R() < .5), [['elf', 0], ['deer', 2.2], ['deer', 4.9], ['calf', 7.2], ['deer', 9.4], ['deer', 12.1], ['calf', 14.3]], 1.2) && (snd.jingle(7, .03), true), 12], ['fountain', 2.5, fountainNow, 13], ['ring', 3, () => ring.start(), 14],
   ['hares', 2.5, () => hares.start(), 15], ['bells', 3, () => bell.start(), 16], ['wave', 2.5, waveNow, 17], ['rainbow', 2.5, rainbowNow, 18], ['comet', 2.5, cometNow, 19],
-  ['lantwalk', 3, () => cv.start(path(R() < .5), Array.from({ length: 10 }, (_, i) => ['elf', i * 1.5, 'lantern']), 1.05), 20], ['sleighfly', 3, sleighNow, 21], ['snowroll', 3, () => roll.start(), 22], ['shimmer', 2.5, shimmerNow, 23]];
+  ['treehome', 3, () => XD >= 22 && XD <= 23 && A.props && A.props.width / A.props.height > 20.5 && cv.start(path(R() < .5), [['elf', 0], ['elf', 1.3], ['treesled', 2.9], ['elf', 4.7]], .95), 22], ['lantwalk', 3, () => XD < 21 && cv.start(path(R() < .5), Array.from({ length: 10 }, (_, i) => ['elf', i * 1.5, 'lantern']), 1.05), 20], ['sleighfly', 3, sleighNow, 21], ['snowroll', 3, () => roll.start(), 22], ['shimmer', 2.5, shimmerNow, 23]];
 /* what the square opens with: an elf job first (most often the ladder and the garland), then four more happenings; a different order each time the stream is opened */
 const OPEN_T = [['decor', 'fireworks', 'train', 'market', 'team', 'carol'], ['parade', 'fireworks', 'decor', 'tree', 'train', 'market'], ['decor', 'fireworks', 'team', 'parade', 'tree', 'carol'], ['market', 'fireworks', 'decor', 'train', 'carol', 'team']],
   OPEN_S = [['sleigh', 'fireworks', 'carrot', 'parade', 'zoom', 'fire'], ['sleigh', 'fireworks', 'zoom', 'carrot', 'parade', 'fire'], ['sleigh', 'fireworks', 'carrot', 'team', 'fire', 'parade'], ['sleigh', 'fireworks', 'feed', 'zoom', 'fire', 'carrot']];          // the practice sleigh's team is called out first: it takes them a while to come down from the barn;          // after dark the fireworks are always the second thing: by day they do not start and the list moves on
 let openN = (() => { try { return (+localStorage.getItem('np_open') || 0) % 4 } catch (e) { return 0 } })();
 const openList = L => { const o = L[openN % 4]; openN++; try { localStorage.setItem('np_open', String(openN % 4)) } catch (e) {} return o };
-const dirT = Director([['boat', 2.6, () => boatVisit(false)], ['tree', 3, treeShow], ['parade', 3, () => !santaDue() && !SGONE() && tparade.start()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
+const dirT = Director([['boat', 2.6, () => boatVisit(false)], ['tree', 3, treeShow], ['parade', 3, () => !santaDue() && (SLF || !SGONE()) && tparade.start()], ['parade2', 3, () => WORK() && !santaDue() && tparade.start()], ['boat2', 2.6, () => WORK() && boatVisit(false)], ['decor2', 2.6, () => WORK() && !santaDue() && houseDeco()], ['chime', 2, clockChime], ['carol', 2.5, () => !santaDue() && carol.start()], ['market', 2.6, () => !santaDue() && market()], ['decor', 2.6, () => !santaDue() && houseDeco()], ['play', 1.2, () => tplay.due() && tplay.start()], ['train', 2, trainExpress],
   ['team', 2.5, teamFly], ['stars', 1.5, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.5, auroraFlare], ['gust', 1.5, snowGust],
-  ['gather', 3.4, gatherNow, 22], ['choir', 3.4, choirNow, 22],          /* Dec 18: the cleared square moved up to Dec 22 */
+  ['gather', 3.4, gatherNow, 24], ['choir', 3.4, choirNow, 24],          /* Dec 21: until Christmas Eve the cleared square is a place of work; the dancing and singing wait for the 24th */          /* Dec 18: the cleared square moved up to Dec 22 */
   ['run', 3, () => { if (strainT > 0 || skaters.length < 3) return false; strainT = 24; snd.jingle(4, .03); return true }, 10], ['eve', 3, () => { if (visitors.length) return false; startVisit(true, 6); return true }, 24]]
   .concat(dayEv(C1, tconvoy, rev => santaDue() ? null : lanePath(rev), tring, troll, tbell, thares, NPXD.townSpots)), [15, 24], '0');
 function populate() {
@@ -1326,10 +1360,11 @@ function populate() {
   xlT.setDay(XD, !xseen['0:' + XD]); if (tprops.some(p => p.decor && p.grow < 1) || !tprops.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt = xlT.pending || tprops.concat(hillT).some(p => p.fresh) ? T + 9 : 1e9;
   tplay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); tparade.clear(); carol.clear(); mkt = null; hdo = null; hdNext = 0; steam.length = 0; csparks.length = 0; chimeT = -1; expressT = 0; trainV = .3; dirT.reset(rnd(7, 11)); hdNear = T + 2; after(.05, () => { if (!(xm && xm.full)) dirT.script(openList(OPEN_T), 13.5) }); if (tprops.some(p => p.grow !== 1 || p.live)) setProps();
   boatsReset(); santa = null; elves.length = 0; skaters.length = 0; cars.length = 0; visitors.length = 0; tsparks.length = 0; parcels.length = 0; nextVisit = T + rnd(8, 13); flyNext = false; for (const s of SPOTS) s.busy = false;
-  const ne = Math.min(SQC() && !LITE ? 30 : 24, STORY.town.elves + (SQC() ? (LITE ? 5 : 11) : 0));          /* the cleared square is full of elves */ for (let i = 0; i < ne + 4; i++) { const e = newElf(i, C1); if (i >= ne) { e.state = 'gone'; e.t = rnd(.2, 9) } elves.push(e) }
+  const ne = Math.min(SQC() && !LITE ? 30 : 24, STORY.town.elves + (SQC() ? (LITE ? 5 : XD >= 24 ? 11 : 7) : 0));          /* the cleared square is full of elves */ for (let i = 0; i < ne + 4; i++) { const e = newElf(i, C1); if (i >= ne) { e.state = 'gone'; e.t = rnd(.2, 9) } elves.push(e) }
   for (let i = 0; i < (SQC() ? 0 : STORY.town.skaters); i++) skaters.push({ kind: 'skate', P: {}, draw: drawElf, o: i % 5, th: R() * TAU, r0: rnd(6.9, 9.1), ra: rnd(.3, .8), rk: rnd(.15, .4), v: rnd(2.2, 3.6), dir: i % 4 === 3 ? -1 : 1, ph: R() * 9, seed: 0, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
   for (let i = 0; i < 5; i++) cars.push({ kind: 'car', P: {}, draw: drawCar, row: i, x: 0, y: 0, h: 0, tm: -1, tr: 0, tg: 0, tb: 0 });
   xmPopulate(); evePopulate();
+  if (XD === 24 && teamPhase === 2) teamLand(true); else if (XD === 24 && !eve && teamAt > 1e8) teamAt = T + 20;          /* Christmas Eve: if the team is already here it stands in its places; if the ring was not sung this time, they come a little after the picture comes on */
 }
 /* ---- far off on the hill behind the village: a few elves walk the trail toward the big wheel, a lantern in one hand. Roofs and trees hide them now and then,
    and both ends of the trail are out of sight, so they are never seen arriving out of nowhere. Points are 2 m apart: x, y and the height of the ground. ---- */
@@ -1458,12 +1493,12 @@ const NDP = (window.NPDP || []).filter(p => !p.sc), dpOn = {}; let duskBaked = f
 const SQC = () => !!dpOn.sq, XMC = () => !!dpOn.xm;
 async function dpFetch(day) {
   for (const p of NDP) { if (day < p.day) break; if (p.im || dpOn[p.id] || (p.until && day > p.until)) continue;          /* until: a piece that only one day needs is not fetched after it */
-    const V = '?p=3&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
+    const V = '?p=4&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
     p.im = { n, d, t: t || n, dep: depRead(dep) } }          // if one does not arrive this stops (and is tried again next time): a later piece is never laid without the one before it
 }
 function dpApply() {
   if (!A.plateN) return false; let did = false; const tb = NP.treebox;
-  for (const p of NDP) { if (dpOn[p.id]) continue; if (XD < p.day || !p.im) break;
+  for (const p of NDP) { if (dpOn[p.id] || (p.until && XD > p.until)) continue; if (XD < p.day || !p.im) break;          /* a piece for an earlier day only is passed over, not waited for */
     const q = A.plateN.width / BW, qt = A.treeOff.width / (tb[2] - tb[0]), bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1];
     const lay = (cv, im, x, y, w_, h_) => { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, x, y, w_, h_) };          // (the cut-out step left these canvases set to keep only what is drawn over)
     lay(A.plateN, p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); lay(A.plateD, p.im.d, bx[0] * q, bx[1] * q, w * q, h * q); if (duskBaked) { const c = A.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* the lighter mode's day picture already has dusk mixed in: the piece gets the same */
@@ -1505,7 +1540,7 @@ const FW = { box: [980.25, 240.75, 1227.75, 500.25], nf: 48, rows: 6, fps: 4.8, 
    Credit: the movement data used in this project was obtained from mocap.cs.cmu.edu; that database was created with funding from NSF EIA-0196217 (the same source as the elves' and reindeer handlers' walk). For each: first picture, pictures per move, whether it repeats, how many outfits, whether each picture is shown whole (a quick move) or eased into the next (a slow one). */
 const MVS = { climb: [0, 12, 1, 5, 1], hang: [960, 12, 1, 5, 0], bend: [1920, 12, 0, 3, 0], hammer: [0, 12, 1, 3, 0, 'elvesb'], saw: [576, 12, 1, 3, 1, 'elvesb'], brush: [0, 12, 1, 3, 0, 'elvesc'], brushlow: [576, 12, 1, 3, 0, 'elvesc'], nbend: [416, 6, 0, 2, 0, 'elvesn'], nput: [608, 12, 0, 2, 0, 'elvesn'] }, CLIMB_RISE = .34;          // hammer and saw: work at the toy bench, on their own sheet          // one climbing cycle (both feet up a step) lifts the elf this many metres
 const mvOK = () => !!A.elvesm;
-function mvLoad() { sdLoad(); for (const k of ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=3&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
+function mvLoad() { sdLoad(); for (const k of SLF ? ['elvesm', 'elvesb', 'elvesc'] : ['elvesm', 'elvesb']) if (!A[k]) loadImg(k + SFX + '.webp?m=2&').then(im => { A[k] = im }).catch(() => {}); if (window.NPB && !A.boats) loadImg('boats' + SFX + '.webp?b=3&').then(im => { A.boats = im }).catch(() => {}) }          /* m: raise it when these two sheets change, so saved copies are replaced */
 async function fwLoad() {
   if (fwS || XD >= 18) return;          /* Dec 18: the fair is over and the Ferris wheel is taken down; the MERRY CHRISTMAS lights come on in its place */
   try { const FV = '?f=1&', opt = f => loadImg(f + FV).catch(() => null), [n, d, shn, shd, gln] = await Promise.all([loadImg('fw_n' + SFX + '.webp' + FV), loadImg('fw_d' + SFX + '.webp' + FV), opt('fw_sh_n.jpg'), opt('fw_sh_d.jpg'), opt('fw_gl_n.jpg')]); fwS = { n, d, shn, shd, gln } }
@@ -1533,7 +1568,7 @@ function drawWheel(n) {
 /* The merry-go-round turns out on the hill now, to the left of the clock tower, where the lantern trail passes in front of it: a background piece like the big wheel.
    It takes its turn among the elves and decorations by distance, so the walkers on the trail and anything nearer are drawn over it. */
 const HCB = { box: [501, 381.75, 627, 473.25], nf: 24, rows: 3, fps: 3.2 }, hcMix = [null, null], hcAct = { kind: 'hcar', P: {}, draw: drawHillCar, x: -57, y: 112, z: 10.4 }; let hcS = null;
-async function hcLoad() { if (hcS) return; try { const HV = '?h=1&', [n, d] = await Promise.all([loadImg('hc_n' + SFX + '.webp' + HV), loadImg('hc_d' + SFX + '.webp' + HV)]); hcS = { n, d } } catch (e) { hcS = null } }          /* if its pictures do not arrive, the hill simply has no merry-go-round */
+async function hcLoad() { if (hcS || XD >= 21) return;          /* Dec 21: the merry-go-round on the hill is taken down with the rest of the fair (a rendered piece, hc, shows the hill without it) */ try { const HV = '?h=1&', [n, d] = await Promise.all([loadImg('hc_n' + SFX + '.webp' + HV), loadImg('hc_d' + SFX + '.webp' + HV)]); hcS = { n, d } } catch (e) { hcS = null } }          /* if its pictures do not arrive, the hill simply has no merry-go-round */
 function drawHillCar(a, n) {
   if (!hcS) return; const f = (T * HCB.fps) % HCB.nf, i0 = Math.floor(f) % HCB.nf, i1 = (i0 + 1) % HCB.nf, fr = f - Math.floor(f), bx = HCB.box, w = bx[2] - bx[0], h = bx[3] - bx[1];
   if (n > .02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .2 * n; g.drawImage(warm, bx[0] + w * .1, bx[3] - h * .5, w * .8, h * .55); g.globalCompositeOperation = 'source-over' }          /* its lights on the snow bank at night */
@@ -1606,7 +1641,7 @@ function drawSleighDressed(n, dr) {
   { const q = NSD.stars[dr >= 4 ? 4 : 2]; if (dr >= 2 && q) { proj(q[0], q[1], q[2], o); const r = o.s * q[3] * (dr >= 4 ? 1.7 : 1.9) * (1 + .07 * Math.sin(T * 2.4)); g.globalAlpha = (dr >= 4 ? .6 : .5) * n; g.drawImage(glint[6], o.x - r, o.y - r, 2 * r, 2 * r);
       if (dr >= 4 && !LITE) for (let j = 0; j < 6; j++) { const a = T * .45 + j * 1.047, rr = o.s * q[3] * (1.9 + .4 * Math.sin(T * 1.3 + j)), v = .5 + .5 * Math.sin(T * 3.1 + j * 2.1), r2 = o.s * .09 * (.5 + v); g.globalAlpha = n * v * .8; g.drawImage(glint[0], o.x + Math.cos(a) * rr - r2, o.y + Math.sin(a) * rr * .85 - r2, 2 * r2, 2 * r2) } } }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
-const SGONE = () => XD === 24 && !!dpOn.sg;          /* Christmas Eve: the sleigh stands on the runway at the stables */
+const SGONE = () => SLF || (XD === 24 && !!dpOn.sg);          /* the old picture of the sleigh is not drawn while it stands in front of the tree */          /* Christmas Eve: the sleigh stands on the runway at the stables */
 function drawSleigh(n) {
   if (SGONE()) return;
   { const dr = dressOf(); if (dr > 0) { if (A.sdD && A.sdN) return drawSleighDressed(n, dr); sdLoad() } }
@@ -1661,11 +1696,13 @@ function drawCountdown(n, t, dt) {
   if (!CDB.gems.length) return; const q = cdNow(), cx = CDB.c[0], cy = CDB.c[1], ul = Math.hypot(CDB.uy[0] - cx, CDB.uy[1] - cy), nl = .45 + .55 * n;
   if (cdShown === -2) cdShown = q.s; else if (q.s !== cdShown && cdFlip < 0) { cdPrev = cdShown; cdShown = q.s; cdFlip = 0; if (state === 'live') { clockChime(); for (let i = 0; i < 46; i++) { const a = R() * TAU, v = rnd(26, 90); csparks.push([cx + Math.cos(a) * ul * 3.6, cy + Math.sin(a) * ul * 3.6, Math.cos(a) * v, Math.sin(a) * v - 20, 0, rnd(1, 2.4), R() < .5 ? 2 : 0]) } } }
   let u = 1; if (cdFlip >= 0) { cdFlip += dt; u = smooth(Math.min(1, cdFlip / 2.6)); if (cdFlip >= 2.6) cdFlip = -1 }
+  const BIGC = XD >= 21 ? 1.2 : 1; if (BIGC > 1) { g.save(); g.translate(cx, cy); g.scale(BIGC, BIGC); g.translate(-cx, -cy) }          /* Dec 21 on: the sleeps left are shown larger and brighter */
   if (u < 1) cdCell(cdPrev, 1 - u, n); cdCell(cdShown, u, n); cdDig = q.dg;
   if (cdDays(cdShown) && q.dg) cdTime(q.dg, u < 1 && !cdDays(cdPrev) ? u : 1, n);
+  if (BIGC > 1) g.restore();
   g.globalCompositeOperation = 'lighter';
   /* the number's own light on the dial, breathing slowly; brighter for a moment when the number changes */
-  const br = (.1 + .035 * Math.sin(t * .8)) * nl + (cdFlip >= 0 ? .3 * Math.sin(Math.PI * Math.min(1, cdFlip / 2.6)) : 0), rr = ul * 4.3; g.globalAlpha = br; g.drawImage(warm, cx - rr, cy - rr, 2 * rr, 2 * rr);
+  const br = (.1 + .035 * Math.sin(t * .8)) * nl * (BIGC > 1 ? 2.2 : 1) + (cdFlip >= 0 ? .3 * Math.sin(Math.PI * Math.min(1, cdFlip / 2.6)) : 0), rr = ul * 4.3; g.globalAlpha = br; g.drawImage(warm, cx - rr, cy - rr, 2 * rr, 2 * rr);
   /* the hour gems */
   const passed = 24 - q.hrs, gr = ul * .62;
   for (let i = 0; i < 24; i++) { const L = cdFlip >= 0 ? 1 : clamp(i + 1 - passed, 0, 1); if (L <= .01) continue; const p = CDB.gems[i], tw = L < 1 ? .55 + .45 * Math.sin(t * 2.2) : .86 + .14 * Math.sin(t * 1.7 + i * 1.3);
@@ -1886,12 +1923,13 @@ const stable = (() => {
   /* Dec 20 on: the reindeer's own Christmas tree in the paddock, hung with carrots and apples: a dated piece of this camera's picture (dp.js, sc 1), laid in while "connecting".
      The herd is fond of it: there are always a few reindeer round it, necks stretched up to a carrot, chewing. */
   const NDP2 = (window.NPDP || []).filter(p => p.sc === 1), RTP = NDP2.find(p => p.id === 'rt') || null, RTBLK = [], EVBLK = []; let rtOn = false, evCur = null; const RTC = () => rtOn, EVC = () => !!evCur;          /* evCur: the runway piece now in the picture (Dec 24 with the sleigh, Dec 25 on without it) */
-  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=3&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
+  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=4&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
   function dp2Plates(late) { for (const p of NDP2) { if (!p.im || p.on) continue; const q = B.plateN.width / BW, bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1]; for (const [cv, im] of [[B.plateN, p.im.n], [B.plateD, p.im.d]]) { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, bx[0] * q, bx[1] * q, w * q, h * q) }
     if (late) { const c = B.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* this camera's day picture has dusk mixed in when it loads: a piece laid in later gets the same */
     p.on = true;
     for (const i of p.drop || []) if (N2.bulbs[i]) N2.bulbs[i][0] = -999;          /* lamps the piece now hides */
-    if (p !== RTP) { evCur = p; EVBLK.length = 0; const c = Math.cos(.1), s = Math.sin(.1), at = (k, w) => [9.5 + c * k - s * w, -14.2 + s * k + c * w]; for (let k = 0; k < 13; k++) for (const w of [-2.8, 2.8]) { const q = at(k * 2.3, w); EVBLK.push([q[0], q[1], .35]) } for (const w of [-3.1, 3.1]) { const q = at(-1.6, w); EVBLK.push([q[0], q[1], .4]) } if (p.sl) for (const k of [3.4, 6.0, 8.6]) { const q = at(k, 0); EVBLK.push([q[0], q[1], 2.5]) } }
+    if (p !== RTP && p.id === 'nc') evCur = p;          /* Dec 21: the training course is taken down (no runway: on Christmas Eve the grown-up reindeer walk to the square) */
+    else if (p !== RTP) { evCur = p; EVBLK.length = 0; const c = Math.cos(.1), s = Math.sin(.1), at = (k, w) => [9.5 + c * k - s * w, -14.2 + s * k + c * w]; for (let k = 0; k < 13; k++) for (const w of [-2.8, 2.8]) { const q = at(k * 2.3, w); EVBLK.push([q[0], q[1], .35]) } for (const w of [-3.1, 3.1]) { const q = at(-1.6, w); EVBLK.push([q[0], q[1], .4]) } if (p.sl) for (const k of [3.4, 6.0, 8.6]) { const q = at(k, 0); EVBLK.push([q[0], q[1], 2.5]) } }
     if (p === RTP) { rtOn = true; const [x, y] = p.at; RTBLK.push([x, y, 1.45], [x + 1.75, y - .55, .6], [x + 2.05, y + .45, .6], [x - 1.7, y + .9, .75], [x - 1.2, y - 1.5, .5]) } } }
   function dp2Depth() { const D = ctx.DEP; for (const p of NDP2) { if (!p.on || !p.im) continue; if (D) { const bx = p.dbox, w = bx[2] - bx[0], h = bx[3] - bx[1], src = p.im.dep; for (let j = 0; j < h; j++) { const r = (bx[1] + j - ctx.DY0) * BW + bx[0]; for (let i = 0; i < w; i++) D[r + i] = src[j * w + i] } } p.im = null } }
   function dpNow() { if (!rdy) return; let got = false; for (const p of NDP2) { if (p.on || XD < p.day || (p.until && XD > p.until)) continue; if (p.im) got = true; else dp2Fetch().catch(() => {}) } if (got) { dp2Plates(true); dp2Depth(); setProps(); if (EVC()) schoolMake() } }          // called behind a camera change
@@ -1976,6 +2014,7 @@ const stable = (() => {
   }
   /* Brushing. Most of the time an elf with a grooming brush is looking after somebody: a reindeer standing in the yard, or the mother or the calf lying down together.
      The elf walks up, brushes with long strokes for a while (bending right over for one that is lying down), gives a wave and goes. */
+  const REST = () => XD >= 21 && XD <= 23;          /* Dec 21 to 23: the reindeer rest up for the big night: no practice runs, no races; brushing and feeding instead */
   let care = null, careT = 7;
   function careStart() {
     if (care || !A.elvesc) return false; const P = spare(els).filter(e => e.o < 3); if (!P.length) return false; const cs = [];
@@ -1988,7 +2027,7 @@ const stable = (() => {
     return false }
   function endCare() { if (!care) return; const q = care; care = null; q.e.mv = null; freeElf(q.e); if (!q.low) { q.d.pt = 0; if (q.d.state === 'idle') q.d.t = rnd(2, 6) } }
   function stepCare(dt) {
-    if (!care) { careT -= dt; if (careT <= 0) careT = careStart() ? rnd(5, 10) : 3; return } const q = care, d = q.d, e = q.e; q.t += dt;
+    if (!care) { careT -= dt; if (careT <= 0) careT = careStart() ? (REST() ? rnd(1, 3) : rnd(5, 10)) : 3; return }          /* Dec 21 to 23 the elves groom one reindeer after another */ const q = care, d = q.d, e = q.e; q.t += dt;
     if (d.state !== 'idle' || d.leaving || d.fed || e.kill || !els.includes(e) || (q.low && !d.pose) || (!q.low && d.pose)) return endCare();
     if (q.phase === 0) { if (!q.low) d.t = 60; if (e.state === 'idle') { q.phase = 1; q.t = 0; if (!CAMV.cue && !CAMV.shot) camCue('1', 'brush') } else if (q.t > 40) endCare(); return }
     if (!q.low) { d.t = 60; d.pt = 1e9; d.graze = false; d.look = (q.t % 9) > 6.5 ? 1 + (Math.floor(q.t / 9) & 1) : 0 }          // now and then it turns its head to see who is brushing
@@ -2153,7 +2192,9 @@ const stable = (() => {
   }
   const shuffle = d => { d.pt = rnd(2.2, 4.8); d.graze = R() < .42; d.look = d.graze ? 0 : Math.floor(R() * 3.4) };          // head up, look round, nose down: a standing reindeer keeps changing
   function chooseDeer(d) {
+    if (d.team) { d.state = 'idle'; d.t = 1e6; return }          /* the team stays in its place */
     d.graze = false; d.leaving = false; let tx, ty; if (d.rt || d.xr) { d.rt = d.xr = false; d.pose = null }
+    if (XD === 24 && teamPhase >= 1 && nightAt(now()) > .3 && R() < .8) { d.state = 'idle'; d.t = rnd(20, 40); d.pt = 1e3; d.pose = d.parent ? 'sleep' : R() < .5 ? 'lie' : 'sleep'; d.xr = true; return }          /* Christmas Eve night, the team gone: the mothers and calves curl up asleep */
     if (XD === 25 && !d.parent && !d.star && R() < .5) { d.state = 'idle'; d.t = rnd(16, 30); d.pt = 1e3; d.pose = R() < .5 ? 'lie' : 'sleep'; d.xr = true; return }          // Christmas Day: the night's work is done, and half the herd is lying down
     if (feed && feed.phase === 1 && d.fed) {          // dinner: find a place in the ring round the elf with the bell
       for (let k = 0; k < 16 && tx === undefined; k++) { const a = R() * TAU, r = rnd(2.2, 6.5), x = feed.x + r * Math.cos(a), y = feed.y + r * Math.sin(a); if (K.isWalk(x, y) && freeSpot(x, y, d)) { tx = x; ty = y } }
@@ -2166,9 +2207,11 @@ const stable = (() => {
     const p = K.route(d.x, d.y, tx, ty); if (!p) { d.state = 'idle'; d.t = rnd(2, 5); return } d.path = p; d.pi = 0; d.state = 'walk'; d.dur = d.parent ? rnd(2, 6) : rnd(5, 13); d.grazeNext = R() < .55;
   }
   function stepDeer(d, dt) {
+    if (d.state === 'toff') { const k = d.toff; k.t += dt; if (k.t < 0) return; const sp = 2.2 + 2.6 * k.t; d.h = TEAMH; d.x += Math.cos(d.h) * sp * dt; d.y += Math.sin(d.h) * sp * dt; d.dist += sp * dt * .55; d.air = 3.2 * Math.pow(Math.max(0, k.t - 1), 1.5); d.fade = clamp((6 - k.t) / 1.4, 0, 1); if (tier < 2 && R() < .5 && d.P.s) fsp.push([d.P.x + rnd(-.4, .4) * d.P.s, d.P.y - rnd(0, .4) * d.P.s, rnd(-6, 6), rnd(-12, -2), 0, rnd(.7, 1.4), 2]); if (k.t > 6) { d.state = 'gone'; d.t = 1e9; d.team = 0 } return }
     if (d.zoom > 0) { d.zoom -= dt; d.zt -= dt; if (d.zoom <= 0) d.sp = d.sp0 || d.sp; else if (d.state === 'idle' && d.zt <= 0) { d.zt = .3; if (zoomTo(d)) d.zt = 0 } }          // a calf tearing about
     if (d.state === 'gone') { d.t -= dt; if (d.t <= 0) { const o = BARN.out; d.x = o[o.length - 1][0]; d.y = o[o.length - 1][1]; d.v = Math.floor(R() * 4); d.tm = -1; d.path = [o[0], BARN.gate]; d.pi = 0; d.state = 'walk'; d.leaving = false; d.dur = .1; d.grazeNext = false; d.h = 0 } return }
     if (d.state === 'idle') { d.t -= dt; d.pt -= dt;
+      if (d.team) { const q = Math.atan2(Math.sin(TEAMH - d.h), Math.cos(TEAMH - d.h)); d.h += clamp(q, -1.5 * dt, 1.5 * dt); if (d.pt <= 0) { d.pt = rnd(2.5, 6); d.look = R() < .5 ? 0 : 1 + Math.floor(R() * 2) } return }          /* standing in harness, now and then turning the head */
       if (d.rt && rtOn) { const a = Math.atan2(RTP.at[1] - d.y, RTP.at[0] - d.x), q = Math.atan2(Math.sin(a - d.h), Math.cos(a - d.h)); d.h += clamp(q, -2.2 * dt, 2.2 * dt); if (Math.abs(q) < .35) d.pose = ((d.t + d.sp * 7) % 3.4) < 2.3 ? 'reach' : 'chew' }          /* at the tree: turn to it, stretch up for a carrot, chew */
       else if (d.pt <= 0 && d.t > 1.2) shuffle(d); if (d.t <= 0) chooseDeer(d); return }
     const wp = d.path[d.pi], dx = wp[0] - d.x, dy = wp[1] - d.y, dd = Math.hypot(dx, dy), er = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - d.h), Math.cos(Math.atan2(dy, dx) - d.h))), st = d.sp * dt * Math.max(.3, Math.cos(Math.min(er, 1.4))); d.dist += st;
@@ -2229,7 +2272,7 @@ const stable = (() => {
   const psStep2 = (e, x, y, face) => { e.face = face; e.dur = 1e4; go(e, [[x, y]]) }, psFree = () => { for (const e of [ps.e1, ps.e2]) if (e) { e.pz = 0; freeElf(e) } ps.e1 = ps.e2 = null };
   const psElves = () => { const c = ploc(4.5, -2.6), L = spare(els).filter(e => e.state !== 'gone').sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1])); return L.length >= 2 ? L.slice(0, 2) : null };
   const psAt = (e, lx, la) => { const p = ploc(lx, la); return e.state === 'idle' && Math.hypot(e.x - p[0], e.y - p[1]) < .35 };
-  function hitchNow() { if (XD === 25 || EVC()) return false;          /* Christmas Day: no flight school, the team rests */
+  function hitchNow() { if (XD >= 21 || EVC()) return false;          /* Christmas Day: no flight school, the team rests */
     const q = ps; if (q.ph !== 'park' || T < q.next || !A.psleigh || !A.psleighp || runs.some(r => r.on)) return false;
     const st = deer.find(d => d.star); if (!st || st.leaving || st.pose || st.nz || st.fed || st.zoom > 0 || st.gift || (nap && (nap.A === st || nap.C === st)) || (care && care.d === st) || (treat && treat.d === st) || (nuz && (nuz.A === st || nuz.C === st)) || (feed && feed.phase === 1)) return false;
     const es = psElves(); if (!es) return false; const t1 = ploc(4.8, -1.9), t2 = ploc(5.55, -2.5);
@@ -2285,7 +2328,7 @@ const stable = (() => {
   function psHome() { const L = ps.lead; if (!L) return; const pts = [ploc(7.2, .9), ploc(7.5, 2.4), ploc(7.4, 3.7)], l = pts[2]; let r = null; for (let k = 0; k < 8 && !r; k++) { const c = pick(PADD); r = K.route(l[0], l[1], K.wx(c), K.wy(c)) } L.path = pts.concat(r || [[0, -10]]); L.pi = 0; L.state = 'walk'; L.hit = false; L.on = false; L.leaving = false; L.air = 0; L.fade = 1; L.G = null; L.sp = rnd(.95, 1.25); L.dur = rnd(5, 12); L.grazeNext = true; L.pt = 3; L.t = 5; deer.push(L); ps.lead = null }
   function psActs() {          // where the sleigh and its team stand in the picture this frame
     const q = ps; if (q.ph === 'away' || !A.psleigh || !A.psleighp) return; const z = q.z, c = Math.cos(q.h), s = Math.sin(q.h); q.x = q.sx + c * PSC; q.y = q.sy + s * PSC; P2(q.x, q.y, z + q.air, q.P); P2(q.sx - c * .15, q.sy - s * .15, z, q.B); P2(q.sx + c * 1.6, q.sy + s * 1.6, z, LQ); q.B.r = Math.atan2(LQ.y - q.B.y, LQ.x - q.B.x);
-    P2(q.sx - c * 1.6, q.sy - s * 1.6, z + q.air + .2, q.R); P2(q.sx - c * 1.34 - s * .62, q.sy - s * 1.34 + c * .62, z + q.air + 2.0, q.L); P2(q.sx + c * PPX, q.sy + s * PPX, z + q.air, LQ); q.P.d = LQ.d; if (!EVC()) acts2.push(q);          /* from Christmas Eve the practice sleigh is put away */
+    P2(q.sx - c * 1.6, q.sy - s * 1.6, z + q.air + .2, q.R); P2(q.sx - c * 1.34 - s * .62, q.sy - s * 1.34 + c * .62, z + q.air + 2.0, q.L); P2(q.sx + c * PPX, q.sy + s * PPX, z + q.air, LQ); q.P.d = LQ.d; if (!EVC() && XD < 21) acts2.push(q);          /* Dec 21 on: the practice sleigh is put away too */          /* from Christmas Eve the practice sleigh is put away */
     for (const a of [q.far, q.near, q.lead]) if (a && a.on && a.hit && !(a.wait > 0)) { P2(a.x, a.y, a.z + a.air, a.P); if (a.air > .02) { a.G = a.G2 || (a.G2 = {}); P2(a.x, a.y, a.z, a.G) } else a.G = null; acts2.push(a) } }
   function drawPS(a, n) {
     const B = a.B, k_ = clamp(1 - a.air / 9, 0, 1) * a.fade; if (B.s > 0 && k_ > 0 && seenAt(ctx, a.sx, a.sy, .2)) { g.fillStyle = 'rgba(0,6,24,' + (.2 + .12 * (1 - n)) * k_ + ')'; g.beginPath(); g.ellipse(B.x, B.y, B.s * 1.8, B.s * .27, B.r, 0, TAU); g.fill() }          // its shadow on the snow
@@ -2462,8 +2505,8 @@ const stable = (() => {
     for (let j = spray.length - 1; j >= 0; j--) { const p = spray[j]; p[4] += dt; if (p[4] > p[5]) { spray.splice(j, 1); continue } p[0] += p[2] * dt; p[1] += p[3] * dt; p[3] += 34 * dt }
   }
   function drawSpray(n) { if (!spray.length) return; for (const p of spray) { const u = p[4] / p[5]; g.globalAlpha = (1 - u) * (.75 - .25 * n); const z = p[6] * (1 + 1.4 * u); g.drawImage(flake, p[0] - z, p[1] - z, 2 * z, 2 * z) } g.globalAlpha = 1 }
-  const dir = Director([['flight', 3.5, () => { if (XD === 25 || EVC() || runs.some(r => r.on) || psBusy()) return false; launchRuns(3); return true }], ['sleigh', 3.2, hitchNow], ['zoom', 3, zoomies], ['feed', 3, dinner], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()], ['sledrace', 2.2, sledRace],
-    ['team', 2, teamFly], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
+  const dir = Director([['flight', 3.5, () => { if (REST()) return false; if (XD === 25 || EVC() || runs.some(r => r.on) || psBusy()) return false; launchRuns(3); return true }], ['sleigh', 3.2, () => !REST() && hitchNow()], ['zoom', 3, () => !REST() && zoomies()], ['feed', 3, dinner], ['feed2', 3, () => REST() && dinner()], ['carrot2', 2.6, () => REST() && carrot()], ['carrot', 2.6, carrot], ['nap', 2.8, napStart], ['play', 1.2, () => splay.due() && splay.start()], ['fire', 2, () => camp.start()], ['parade', 2.5, () => sparade.start()], ['sledrace', 2.2, sledRace],
+    ['team', 2, () => !REST() && teamFly()], ['stars', 1.2, () => nightAt(now()) > .4 && starShower()], ['aurora', 1.2, auroraFlare], ['gust', 1.2, snowGust],
     ['run', 3, stampede, 10], ['eve', 3, () => { if (EVC()) return zoomies(); if (runs.some(r => r.on) || psBusy()) return false; launchRuns(8); return true }, 24]].concat(dayEv(ctx, sconvoy, pathUp, sring, sroll, sbell, shares, NPXD.stableSpots).map(e => e[0] === 'sleighfly' ? ['sleighfly', 3, hitchNow, 21] : e)), [14, 22], '1');
   function stepRun(dt) {          // one to three in a row, a few seconds apart
     if (!runs.some(r => r.on)) { if (T > nextRun && !psBusy()) launchRuns(STORY.stable.flightTeam); return }          // nobody takes off from the runway while a team is being hitched or unhitched: they share the way down from the barn
@@ -2474,7 +2517,7 @@ const stable = (() => {
     els.length = 0; deer.length = 0; sparks.length = 0; for (const s of ctx.SPOTS) s.busy = false;
     sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); fly.length = 0;
     if (XD === 18 && !xseen['1:' + XD]) xlS.dark(XD); else xlS.setDay(XD, !xseen['1:' + XD]); if (props2.some(p => p.decor && p.grow < 1) || !props2.some(p => p.decor) !== !(XD >= 7)) setProps(); xrevAt2 = xlS.pending || props2.concat(hillS).some(p => p.fresh) ? T + 6 : 1e9;
-    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); srd.out = !!santa || T - santaLast < 240 || (santaAt < 1e8 && santaAt - T < 45); srd.k = srd.j = srd.out ? 4 : 0; srd.f = 1; srd.next = T + rnd(4, 7); srd.back = 0; srd.act = 0; sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script(openList(OPEN_S), 13.5)); if (props2.some(p => p.live)) setProps();
+    splay.reset(rnd(150, 300) / Math.max(.2, STORY.town.play)); shw.length = 0; shNext = T + rnd(5, 8); srd.out = !!santa || T - santaLast < 240 || (santaAt < 1e8 && santaAt - T < 45); srd.k = srd.j = srd.out ? 4 : 0; srd.f = 1; srd.next = T + rnd(4, 7); srd.back = 0; srd.act = 0; sparade.clear(); camp.clear(); feed = null; treat = null; nap = null; nuz = null; nurseT = 5; nuzT = 9; care = null; careT = 7; schoolMake(); fireBoost = 0; for (const d of deer) d.gift = 0; sledInit(); dir.reset(rnd(6, 10)); after(.05, () => dir.script((REST() ? ['feed', 'fireworks', 'carrot', 'parade', 'fire', 'feed2'] : openList(OPEN_S)), 13.5)); if (props2.some(p => p.live)) setProps();
     const ne = STORY.stable.elves, nh = STORY.stable.herd, nc = Math.min(Math.max(3, STORY.stable.calves), nh);          // at least three calves: the babies are what this camera is for
     for (let i = 0; i < ne + 3; i++) { const e = newElf(i, ctx); if (i >= ne) { e.state = 'gone'; e.t = rnd(.5, 10) } els.push(e) }
     for (let i = 0; i < nh + nc; i++) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: i === nh - 1, v: i % 4, sc: 1, x: K.wx(c), y: K.wy(c), h: R() * TAU, sp: rnd(.85, 1.35), state: 'idle', t: rnd(0, 8), dist: R() * 3, graze: R() < .5, grazeNext: false, leaving: false, parent: null, dur: 5, pt: rnd(1, 4), look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 };
@@ -2483,6 +2526,22 @@ const stable = (() => {
       else for (let k = 0; k < 20; k++) { let q = GATH.length && k < 10 && R() < .6 ? nearGather() : null; if (!q) { const c2 = pick(PADD); q = [K.wx(c2), K.wy(c2)] } if (freeSpot(q[0], q[1], d)) { d.x = q[0]; d.y = q[1]; break } }
       deer.push(d) }
     for (const r of runs) r.on = false; nextRun = T + rnd(12, 25); psReset(); ps.next = 0; fortPop();
+    if (XD === 23 || (XD === 24 && teamPhase === 0)) lineUp();
+    if (XD === 24 && teamPhase >= 1) { const moms = new Set(deer.filter(d => d.parent).map(d => d.parent)); for (let i = deer.length - 1; i >= 0; i--) { const d = deer[i]; if (!d.parent && !moms.has(d)) deer.splice(i, 1) } }          /* Christmas Eve after the team has gone: only the mothers and calves are home */
+  }
+  function teamTakeoff() {          /* Christmas Eve at the stables: the team sets off together, the white reindeer first, runs along the cleared ground and lifts into the sky towards the square */
+    const tm = deer.filter(d => d.team).sort((a, b) => b.team - a.team); tm.forEach((d, i) => { d.toff = { t: -i * .35 }; d.state = 'toff' }); snd.jingle(8, .045) }
+
+  /* Dec 23: the team that will pull the sleigh stands lined up in harness on the cleared ground where the training course was, in pairs, the white reindeer in front.
+     On Christmas Eve the same nine, in the same order, go to the square. Their places: four pairs behind the leader, all facing the same way. */
+  const TEAMH = -.12, TEAM0 = [10.6, -14.6];
+  function teamSlot(k) { const c = Math.cos(TEAMH), s = Math.sin(TEAMH); if (k === 8) { const a = 4 * 2.8 + .6; return [TEAM0[0] + c * a, TEAM0[1] + s * a] } const a = Math.floor(k / 2) * 2.8, w = (k % 2 ? 1 : -1) * .9; return [TEAM0[0] + c * a - s * w, TEAM0[1] + s * a + c * w] }
+  function lineUp() {
+    const moms = new Set(deer.filter(d => d.parent).map(d => d.parent)); let ad = deer.filter(d => !d.parent); const lead = ad.find(d => d.star); ad = ad.filter(d => d !== lead && !moms.has(d));          /* the mothers stay with their calves */
+    while (ad.length < 8) { const c = pick(PADD), d = { kind: 'deer', P: {}, draw: drawDeer, star: false, v: 3, sc: 1, x: K.wx(c), y: K.wy(c), h: 0, sp: rnd(.9, 1.2), state: 'idle', t: 5, dist: R() * 3, graze: false, grazeNext: false, leaving: false, parent: null, dur: 5, pt: 3, look: 0, path: null, pi: 0, tm: -1, tr: 0, tg: 0, tb: 0 }; deer.push(d); ad.push(d) }
+    const team = ad.slice(0, 8).concat(lead ? [lead] : []);
+    team.forEach((d, k) => { const q = teamSlot(k); d.v = d.star ? d.v : 3; d.team = k + 1; d.x = q[0]; d.y = q[1]; d.h = TEAMH; d.state = 'idle'; d.t = 1e6; d.pt = rnd(2, 6); d.graze = false; d.pose = null; d.rt = false; d.path = null; d.look = 0 });
+    ad.slice(8).forEach(d => { d.v = d.v === 3 ? 0 : d.v });          /* any extra grown-ups stay with the mothers, out of harness */
   }
   function update(dt) { for (const e of els) stepElf(e, dt); for (const d of deer) stepDeer(d, dt); giveWay(ps.lead && ps.ph === 'call' && ps.lead.on ? deer.concat([ps.lead]) : deer, K.isWalk, dt); stepAside(acts2, acts2, K.isWalk, dt, d => deer.includes(d), d => { if (restOK(d) && !d.parent && !(nap && (nap.A === d || nap.B === d)) && !(treat && treat.d === d) && T - (d.shT || -9) > 4) { d.shT = T; chooseDeer(d) } }); stepRun(dt); stepPS(dt); stepFort(dt); splay.step(dt); sparade.step(dt); camp.step(dt); stepSleds(dt); stepFeed(dt); stepTreat(dt); stepNap(dt); stepNurse(dt); stepCare(dt); stepSchool(dt); dir.step(); xlS.step(dt, sparks); stepDecor([props2, hillS], dt, sparks); sconvoy.step(dt); shares.step(dt); sring.step(dt); sroll.step(dt); sbell.step(dt);
     if (T > xrevAt2) { xrevAt2 = 1e9; xseen['1:' + XD] = true; const a = xlS.start(), b = growDecor([props2, hillS]); if (a || b) snd.arp(); if (DAILY[XD]) after(8, () => { try { if (!dir.ran(DAILY[XD][0], 90)) dir.soon(DAILY[XD][0]) } catch (e) {} }) } }
@@ -2522,7 +2581,7 @@ const stable = (() => {
     drawSmoke(n, t, N2.chims); santaSmoke(n, t); xlS.draw(n, t); decorGlow([props2, hillS], n, t); lights(n, t, dt); if ((rtOn || evCur) && n > .05) { g.globalCompositeOperation = 'lighter'; if (rtOn) dpGlow(RTP, n, t, true); if (evCur) dpGlow(evCur, n, t, true); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' } fortGlow(n); drawFortFx(n, dt); sconvoy.glow(n); drawWave([[BU, BU.length], xlS.span], N2.star[0], N2.star[1]); drawFly(n, dt); drawFwLight(dt); drawSnow(n, t, dt);
     drawVig(n);
   }
-  return { dpNow, evc: () => evCur ? evCur.id : null, chairEmpty: () => srd.out, ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
+  return { teamTakeoff, hasTeam: () => deer.some(d => d.team && d.state !== 'gone'), dpNow, evc: () => evCur ? evCur.id : null, chairEmpty: () => srd.out, ctx, label: 'North Pole Cam 2 · Reindeer Stables', get nuz() { return nuz }, get care() { return care }, ps, hitchNow, psNear, fort: FQ, srd, sfa, shw, shadowNow, SWIN, jumpers, get coach() { return coach }, ready: () => rdy, load, populate, update, render, clear() { els.length = 0; deer.length = 0; sparks.length = 0; for (const r of runs) r.on = false; splay.clear(); sparade.clear(); camp.clear(); sconvoy.clear(); shares.clear(); sring.clear(); sroll.clear(); sbell.clear(); feed = null; fireBoost = 0 }, deer, els, run, runs, K, setProps, SLOT2, dir, xl: xlS, get props() { return props2 }, get hill() { return hillS }, get dsp() { return DSP2 }, splay, sparade, camp, gifts, zoomOne, acts2, sleds, sledRace, get feed() { return feed }, get treat() { return treat }, get nap() { return nap }, napSpots: () => [PADD.length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .5)).length, PADD.filter(c => seenAt(ctx, K.wx(c), K.wy(c), .15)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8)).length, PADD.filter(c => open_(K.wx(c), K.wy(c), .8) && Math.abs(K.wx(c)) <= 15 && K.wy(c) >= -20 && K.wy(c) <= 3).length], fly() { for (const r of runs) r.on = false; nextRun = 0 } };
 })();
 const SCENES = stable ? [town, stable] : [town]; let cur = 0, nextSwitch = 1e9, switching = false;
 /* ---------- a tap (or a click) on the picture: a puff of sparkle where it landed, and whoever is nearest notices.
@@ -2643,7 +2702,7 @@ function render(dt) {
 }
 function update(dt) {
   wind = .55 * Math.sin(T * .05) + .3 * Math.sin(T * .13 + 2);
-  X = SCENES[cur].ctx; SCENES[cur].update(dt); stepTurn(dt); stepCam(dt);
+  X = SCENES[cur].ctx; SCENES[cur].update(dt); try { teamStep(dt) } catch (e) {} stepTurn(dt); stepCam(dt);          /* the team's moment is watched for on either camera */
   const n = nightAt(now());
   stepFx(dt);
   stepDaily(dt);
@@ -2656,7 +2715,7 @@ function setCam(i) {
   nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
-  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 22 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD && (xd >= 21 && xd <= 24) !== SLF && !/[?&]day=/.test(location.search)) { try { sessionStorage.setItem('np_back', '1'); location.reload() } catch (e) {} return }          /* the sleigh moves to the front of the tree on Dec 21 and goes home on Dec 25: a screen left on overnight starts afresh at the next change of camera */ if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 22 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
       if (cur === 1 && i === 0 && santaAt < 1e8 && !stable.chairEmpty()) santaAt = Math.max(santaAt, T + 75);          /* somebody was just seen reading in the house: the visitor does not walk into the square for a good minute */
       if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
     cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
@@ -2805,7 +2864,8 @@ if (zb) zb.addEventListener('click', () => { if (CAMV.shot) zoomOut(); else if (
 $('fs').addEventListener('click', toggleFs); if (!document.fullscreenEnabled) $('fs').hidden = true;
 document.addEventListener('fullscreenchange', () => $('fs').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'live') { if (Date.now() - lastInput > IDLE_MS && !document.fullscreenElement && !stayOn && !APPMODE) rest(); else { lockOn(); last = performance.now() } } });
-touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(true); if (hint) hint.hidden = false } }).catch(() => {});
+const BACK = (() => { try { const b = sessionStorage.getItem('np_back') === '1'; sessionStorage.removeItem('np_back'); return b } catch (e) { return false } })();          /* reloaded by the page itself overnight: carry straight on, no tap needed */
+touch(); loadAll().then(() => { still(); if (AUTO) { stayOn = true; connect(true); if (hint) hint.hidden = false } else if (BACK) connect(true) }).catch(() => {});
 window.__np = { get eve() { return eve ? [eve.ph, +eve.t.toFixed(1), eve.who.length] : null }, get song() { return music.song ? music.song.name : null }, get alt() { return ALT }, get evc() { return stable && stable.evc ? stable.evc() : null }, get santaIn() { return santaAt < 1e8 ? +(santaAt - T).toFixed(0) : null }, get party() { const c = {}; for (const e of elves) if (e.party) c[e.party] = (c[e.party] || 0) + 1; return c }, BQ, boatVisit, boatsOK, reds, tsparks, xmPlace, xmOK, isWalk, spareN: () => spare(elves).length, get sqdbg() { return { santaDue: santaDue(), sqNext: +(sqNext - T).toFixed(1), spare: spare(elves).length, walkR: [8.7, 9.2, 12.4].map(r => { let n = 0; for (let i = 0; i < 48; i++) if (isWalk(CX + r * Math.cos(i * TAU / 48), CY + r * Math.sin(i * TAU / 48))) n++; return n }), choir: SQ_CH.map(ch => [[-1.65, -.55], [0, .5]].map(q => { const p = ch.at(q[0], q[1]); return isWalk(p[0], p[1]) ? 1 : 0 })), log: dirT.log.slice(-8) } }, get dp() { return { on: Object.keys(dpOn), bulbs: BU.length } }, get xm() { return xm ? { ph: xm.ph, t: +xm.t.toFixed(1), full: xm.full, last: xm.last, who: xm.who.length } : null }, get xmGone() { return xmGone }, get sq() { return { ring: sqring.now ? sqring.now.phase : -1, choir: sqchoir.now ? sqchoir.now.phase : -1, tring: tring.now ? tring.now.phase : -1 } }, get nElves() { return elves.filter(e => e.state !== 'gone').length }, get cd() { return { shown: cdShown, prev: cdPrev, flip: cdFlip, ok: !!cdS, dust: cdDust.length, dig: cdDig, corner: $('count').style.visibility !== 'hidden' } }, CDB, get mkt() { return mkt }, get hdo() { return hdo }, get HSD() { return HSD }, RIV, sealUp, riverPts, sealPts, set freeze(v) { frozen = v }, set night(v) { forceNight = v }, set date(v) { forceDate = v; builtDay = -1 }, SEEN, altStop, get altU() { return fwU }, get fw() { return fwS }, tapAt, CAMV, zoomIn, zoomOut, perches, exits: () => SCENES.map(sc => sc.ctx.EXITS.map(ex => ex.out.concat([ex.gate]).map(p => { const o = {}; sc.ctx.proj(p[0], p[1], 0, o); return [p[0], p[1], Math.round(o.x), Math.round(o.y), seenAt(sc.ctx, p[0], p[1], .8) ? 1 : 0] }))), get alt() { return ALT }, set alt(v) { forceAlt = v; return altLoad() }, altLoad, ALTS, get state() { return state }, get ready() { return ready }, get mvReady() { return !!A.elvesm }, tree, deerFly, shoot, elves, skaters, step(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } render(dt) }, sim(n, dt) { for (let i = 0; i < n; i++) { T += dt; update(dt) } }, EXITS, SPOTS, SLEIGH_SPOTS, proj, route, K1, SLOT1, STORY, applyStory, setProps, buildTicker, visitors, startVisit, get santa() { return santa }, santaNow() { santaAt = T }, get play() { return tplay.now }, prints, breaths, playNow() { tplay.soon() }, ev(k) { return SCENES[cur].dir.now(k) }, acts: () => cur === 0 ? acts : stable.acts2, fly, DAILY, fly, skyEv, tconvoy, thares, tring, troll, tbell, xlT, get hillT() { return hillT }, get dsp1() { return DSP1 }, get XD() { return XD }, xseen, tplay, tparade, carol, dirT, hikers, hikeStart, TRAIL, benchers, bstack, get bcour() { return bcour }, set bcourNext(v) { bcourNext = v }, BN, seenAt, C1, cars, get fx() { return { flareT, gustT, chimeT, expressT, later: later.length } }, balls: tplay.balls, get tprops() { return tprops }, stable, setCam, music, CAROLS, get cam() { return cur }, get T() { return T }, set T(v) { T = v }, get tier() { return tier }, set tier(v) { tier = v }, get res() { return resI }, LITE };
 /* keep a copy on the device, so a tap still connects when the Wi-Fi is slow or drops */
 try { if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
