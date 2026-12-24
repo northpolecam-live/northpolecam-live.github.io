@@ -114,8 +114,9 @@ if (SLF) { const a = -.3; NP.sleighM = [[1.5 * Math.cos(a), -1.5 * Math.sin(a), 
 const SPOTS = [], SL = (() => { const M = NP.sleighM; return { x: M[0][3], y: M[1][3], c: M[0][0], s: M[1][0] } })();
 const standNear = (px, py, dist, max) => K1.standNear(SPOTS, px, py, dist, max);
 for (let az = 200; az <= 340; az += 10) { const a = az * Math.PI / 180, x = CX + 11.7 * Math.cos(a), y = CY + 11.7 * Math.sin(a); if (isWalk(x, y)) SPOTS.push([x, y, a + Math.PI]) }          // watching the tree and the skaters
-standNear(-6, -6.6, 1.9, 2); standNear(-8.6, -6.4, 1.2, 1); standNear(-14.2, 3.8, 1.9, 2); standNear(SL.x, SL.y, 3.1, 2); standNear(6, -4.4, 1.5, 1); standNear(-9.77, -2.85, 4.4, 3);
-standNear(4.7, -6.3, 1.5, 1); standNear(-4.7, -6.3, 1.5, 1);
+const NOFR = (() => { try { const q = new URLSearchParams(location.search).get('day'), d = new Date(), day = q ? +q : d.getMonth() === 11 ? d.getDate() : 0; return day >= 24 } catch (e) { return false } })();          /* from Christmas Eve the toy soldiers, snowman, mailbox and signpost in front are gone: nobody stops to look at them */
+if (!NOFR) { standNear(-6, -6.6, 1.9, 2); standNear(-8.6, -6.4, 1.2, 1) } standNear(-14.2, 3.8, 1.9, 2); standNear(SL.x, SL.y, 3.1, 2); if (!NOFR) standNear(6, -4.4, 1.5, 1); standNear(-9.77, -2.85, 4.4, 3);
+if (!NOFR) { standNear(4.7, -6.3, 1.5, 1); standNear(-4.7, -6.3, 1.5, 1) }
 for (const x of [-22, -16, -11, 10, 15, 21, 26]) { const y = riverY(x) + 3.85; if (isWalk(x, y)) SPOTS.push([x, y, -Math.PI / 2]) }                                                       // leaning on the river railing
 SPOTS.push([.75, -12, 0], [-.75, -12.6, Math.PI]);                                                                                                                                        // on the bridge
 const SLEIGH_SPOTS = [[-.4, -1.7], [1.0, -1.9], [.3, -2.3], [-1.3, -1.9]].map(([lx, ly]) => { const x = SL.x + SL.c * lx - SL.s * ly, y = SL.y + SL.s * lx + SL.c * ly, c = nearest(x, y); return isWalk(x, y) ? [x, y] : [wx(c), wy(c)] });
@@ -640,8 +641,8 @@ const SANTA_SIZE = 1.25, SANTA_STRIDE = 1.211 * SANTA_SIZE, SLROT = Math.atan2(S
 let santa = null, santaSheet = null, santaAt = 1e9, santaLast = -1e9;          // santaLast: when the special visitor was last in the square (the chair in the house window stays empty for a while after)
 const santaDays = d => /[?&]santa\b/.test(location.search) || (d.getMonth() === 11 && d.getDate() >= 21 && d.getDate() <= 24);
 const slPoint = (lx, ly) => { const x = SL.x + SL.c * lx - SL.s * ly, y = SL.y + SL.s * lx + SL.c * ly; if (isWalk(x, y)) return [x, y]; const c = nearest(x, y); return [wx(c), wy(c)] };
-function drawSanta(a, n) { const d = dir16(a), c = a.dist / SANTA_STRIDE, k = a.state === 'walk' ? Math.floor((c % 1) * 12) % 12 : a.pose === 'check' ? 13 + (Math.floor(T * .7) & 1) : a.pose === 'hips' ? 15 : 12, w = santaSheet.width / 16, h = santaSheet.height / 16;
-  if (a.state === 'walk') { a.bf = (c % 1) * 12 - Math.floor((c % 1) * 12); a.bx = ((k + 1) % 12) * w; a.by = d * h; gaitBody(a, c, facing(a), clamp(a.sp / Math.max(.2, a.v * .6), 0, 1), .05, .03) } else { a.bf = 0; a.bz = 0; a.rk = .008 * Math.sin(T * .7) }          /* a big man's rolling walk */
+function drawSanta(a, n) { const NC = Math.round(santaSheet.width / santaSheet.height * 16 * 1.6178), WF = NC - 4, d = dir16(a), c = a.dist / SANTA_STRIDE, k = a.state === 'walk' ? Math.floor((c % 1) * WF) % WF : a.pose === 'check' ? WF + 1 + (Math.floor(T * .7) & 1) : a.pose === 'hips' ? WF + 3 : WF, w = santaSheet.width / NC, h = santaSheet.height / 16;          /* Dec 23: the sheet has 24 steps to the stride (was 12); the count is read from the sheet's shape */
+  if (a.state === 'walk') { a.bf = (c % 1) * WF - Math.floor((c % 1) * WF); a.bx = ((k + 1) % WF) * w; a.by = d * h; gaitBody(a, c, facing(a), clamp(a.sp / Math.max(.2, a.v * .6), 0, 1), .05, .03) } else { a.bf = 0; a.bz = 0; a.rk = .008 * Math.sin(T * .7) }          /* a big man's rolling walk */
   blit(santaSheet, k * w, d * h, w, h, a, w / 1.7, .88, SANTA_SIZE, n, .4) }
 function santaNext(a) {
   const st = a.plan[a.step++]; if (!st) { santa = null; return }
@@ -1537,7 +1538,7 @@ const NDP = (window.NPDP || []).filter(p => !p.sc), dpOn = {}; let duskBaked = f
 const SQC = () => !!dpOn.sq, XMC = () => !!dpOn.xm;
 async function dpFetch(day) {
   for (const p of NDP) { if (day < p.day) break; if (p.im || dpOn[p.id] || (p.until && day > p.until)) continue;          /* until: a piece that only one day needs is not fetched after it */
-    const V = '?p=5&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
+    const V = '?p=6&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
     p.im = { n, d, t: t || n, dep: depRead(dep) } }          // if one does not arrive this stops (and is tried again next time): a later piece is never laid without the one before it
 }
 function dpApply() {
@@ -1967,7 +1968,7 @@ const stable = (() => {
   /* Dec 20 on: the reindeer's own Christmas tree in the paddock, hung with carrots and apples: a dated piece of this camera's picture (dp.js, sc 1), laid in while "connecting".
      The herd is fond of it: there are always a few reindeer round it, necks stretched up to a carrot, chewing. */
   const NDP2 = (window.NPDP || []).filter(p => p.sc === 1), RTP = NDP2.find(p => p.id === 'rt') || null, RTBLK = [], EVBLK = []; let rtOn = false, evCur = null; const RTC = () => rtOn, EVC = () => !!evCur;          /* evCur: the runway piece now in the picture (Dec 24 with the sleigh, Dec 25 on without it) */
-  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=5&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
+  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=6&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
   function dp2Plates(late) { for (const p of NDP2) { if (!p.im || p.on) continue; const q = B.plateN.width / BW, bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1]; for (const [cv, im] of [[B.plateN, p.im.n], [B.plateD, p.im.d]]) { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, bx[0] * q, bx[1] * q, w * q, h * q) }
     if (late) { const c = B.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* this camera's day picture has dusk mixed in when it loads: a piece laid in later gets the same */
     p.on = true;
@@ -2759,7 +2760,7 @@ function setCam(i) {
   nextSwitch = T + CAM_SWITCH_S; if (i === cur || switching || state !== 'live' || !SCENES[i]) return;
   const sc = SCENES[i]; if (!sc.ready()) { nextSwitch = T + 20; sc.load().catch(() => {}); return }
   switching = true; $('static-text').textContent = 'Switching camera'; stat.classList.add('on');
-  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD && (xd >= 21 && xd <= 24) !== SLF && !/[?&]day=/.test(location.search)) { try { sessionStorage.setItem('np_back', '1'); location.reload() } catch (e) {} return }          /* the sleigh moves to the front of the tree on Dec 21 and goes home on Dec 25: a screen left on overnight starts afresh at the next change of camera */ if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 22 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
+  setTimeout(() => { SCENES[cur].clear(); const xd = xday(now()), was = ALT; if (xd !== XD && ((xd >= 21 && xd <= 24) !== SLF || (xd >= 24) !== NOFR) && !/[?&]day=/.test(location.search)) { try { sessionStorage.setItem('np_back', '1'); location.reload() } catch (e) {} return }          /* the sleigh moves to the front of the tree on Dec 21 and goes home on Dec 25: a screen left on overnight starts afresh at the next change of camera */ if (xd !== XD) { XD = xd; buildTicker(); dpFetch(XD).catch(() => {}); if (XD >= 22 && !A.elvesp) loadImg('elvesp' + SFX + '.webp?r=1&').then(im => { A.elvesp = im }).catch(() => {}); if (XD >= 25 && !A.elvesr) loadImg('elvesr' + SFX + '.webp?r=1&').then(im => { A.elvesr = im }).catch(() => {}) } try { if (dpApply()) setProps() } catch (e) {} try { if (stable && stable.dpNow) stable.dpNow() } catch (e) {}
       if (cur === 1 && i === 0 && santaAt < 1e8 && !stable.chairEmpty()) santaAt = Math.max(santaAt, T + 75);          /* somebody was just seen reading in the house: the visitor does not walk into the square for a good minute */
       if (i !== 0) altLoad().then(() => { if (ALT !== was) buildTicker() });          // a screen left on overnight: the new day, and the square's new centre-piece, arrive behind a camera change
     cur = i; skyEv.length = 0; fwFlash.length = 0; fwE.length = 0; fwShow = 0; later.length = 0; fly.length = 0; fsp.length = 0; turning.length = 0; camReset(); X = sc.ctx; prints.length = 0; breaths.length = 0; sc.populate(); if (sc.arrive) sc.arrive(); sc.update(.01); camButtons(); snd.chime(PENT[5], 0, .4, .05); setTimeout(() => { stat.classList.remove('on'); switching = false }, 260) }, 240);
@@ -2867,7 +2868,7 @@ function frame(ts) {
 }
 function connect(auto) { if (auto === true) gcEvent('auto-connect', 'Opened already connected'); else gcEvent('tap-to-connect', 'Tap to connect');
   if (state !== 'standby') return; state = 'connecting'; snd.init(); pollStory();
-  if (santaDays(now()) && !santaSheet) loadImg('santa' + SFX + '.webp').then(i => { santaSheet = i }).catch(() => {}); goBtn.hidden = true; $('dial').hidden = false;
+  if (santaDays(now()) && !santaSheet) loadImg('santa' + SFX + '.webp?v=24').then(i => { santaSheet = i }).catch(() => {}); goBtn.hidden = true; $('dial').hidden = false;
   const txt = $('dial-text'), bar = $('dial-bar'), steps = ['Finding the satellite…', 'Pointing at the North Pole…', 'Signal locked']; bar.style.width = '0'; const t0 = performance.now();
   steps.slice(0, 2).forEach((s, i) => setTimeout(() => { if (state !== 'connecting') return; txt.textContent = s; bar.style.width = ((i + 1) / 3 * 100) + '%'; snd.chime(PENT[2 + i * 2], 0, .5, .06) }, i * 850 + 30));
   loadAll().then(altLoad).then(fwLoad).then(hcLoad).then(cdLoad).then(() => { mvLoad(); setTimeout(() => { if (state !== 'connecting') return; txt.textContent = steps[2]; bar.style.width = '100%'; snd.chime(PENT[6], 0, .5, .06); setTimeout(goLive, 900) }, Math.max(0, 1750 - (performance.now() - t0))) })
