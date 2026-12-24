@@ -1543,7 +1543,7 @@ const NDP = (window.NPDP || []).filter(p => !p.sc), dpOn = {}; let duskBaked = f
 const SQC = () => !!dpOn.sq, XMC = () => !!dpOn.xm;
 async function dpFetch(day) {
   for (const p of NDP) { if (day < p.day) break; if (p.im || dpOn[p.id] || (p.until && day > p.until)) continue;          /* until: a piece that only one day needs is not fetched after it */
-    const V = '?p=6&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
+    const V = '?p=7&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, t, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), p.tn ? null : loadImg(f('t')), loadImg('dp_' + p.id + '_dep.png' + V, true)]);
     p.im = { n, d, t: t || n, dep: depRead(dep) } }          // if one does not arrive this stops (and is tried again next time): a later piece is never laid without the one before it
 }
 function dpApply() {
@@ -1973,7 +1973,7 @@ const stable = (() => {
   /* Dec 20 on: the reindeer's own Christmas tree in the paddock, hung with carrots and apples: a dated piece of this camera's picture (dp.js, sc 1), laid in while "connecting".
      The herd is fond of it: there are always a few reindeer round it, necks stretched up to a carrot, chewing. */
   const NDP2 = window.__ndp2 = (window.NPDP || []).filter(p => p.sc === 1), RTP = NDP2.find(p => p.id === 'rt') || null, RTBLK = [], EVBLK = []; let rtOn = false, evCur = null; const RTC = () => rtOn, EVC = () => !!evCur;          /* evCur: the runway piece now in the picture (Dec 24 with the sleigh, Dec 25 on without it) */
-  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=6&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
+  async function dp2Fetch() { for (const p of NDP2) { if (XD < p.day || p.im || p.on || (p.until && XD > p.until)) continue; const V = '?p=7&', f = k => 'dp_' + p.id + '_' + k + SFX + '.webp' + V, [n, d, dep] = await Promise.all([loadImg(f('n')), loadImg(f('d')), loadImg('dp_' + p.id + '_dep.png' + V, true)]); p.im = { n, d, dep: depRead(dep) } } }
   function dp2Plates(late) { for (const p of NDP2) { if (!p.im || p.on) continue; const q = B.plateN.width / BW, bx = p.box, w = bx[2] - bx[0], h = bx[3] - bx[1]; for (const [cv, im] of [[B.plateN, p.im.n], [B.plateD, p.im.d]]) { const c = cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(im, bx[0] * q, bx[1] * q, w * q, h * q) }
     if (late) { const c = B.plateD.getContext('2d'); c.globalAlpha = DUSK; c.drawImage(p.im.n, bx[0] * q, bx[1] * q, w * q, h * q); c.globalAlpha = 1 }          /* this camera's day picture has dusk mixed in when it loads: a piece laid in later gets the same */
     p.on = true;
